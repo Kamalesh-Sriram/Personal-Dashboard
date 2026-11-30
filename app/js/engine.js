@@ -104,7 +104,9 @@ export function sessionsOn(date, includeRunning = true) {
   }
   return out.sort((x, y) => x.s.start - y.s.start);
 }
-export const focusMsOn = date => sessionsOn(date).reduce((n, { a, s }) => n + (countsAsFocus(a) ? s.dur : 0), 0);
+/** Focus hours are Deep work only. Upkeep still earns its half rate and builds the combo,
+ *  but it is not focus. */
+export const focusMsOn = date => sessionsOn(date).reduce((n, { a, s }) => n + (isDeep(a) ? s.dur : 0), 0);
 export const trackedMsOn = date => sessionsOn(date).reduce((n, { s }) => n + s.dur, 0);
 export const actMsOn = (a, date) => sessionsOn(date).reduce((n, x) => n + (x.a === a ? x.s.dur : 0), 0);
 
@@ -139,6 +141,7 @@ export function completeGoalTask(id) {
   const f = findGoalTask(id);
   if (!f || f.t.done) return false;
   f.t.done = true;
+  S().game.notif.lastTaskAt = Date.now();
   f.m.done = (f.m.tasks || []).length ? f.m.tasks.every(x => x.done) : true;
   stampMilestone(f.m);
   touch(f.g);
@@ -233,6 +236,9 @@ export function startActivity(id, { cardId = null, taskId = null } = {}) {
   const a = S().activities.find(x => x.id === id);
   if (!a) return null;
   S().activities.forEach(o => { if (o.isRunning && o !== a) stopOne(o); });
+  // switching to another task under the same activity closes the block so far (it stays with the
+  // task it was for) and starts a new one from zero; the same task keeps running
+  if (a.isRunning && ((a.runCardId || null) !== cardId || (a.runTaskId || null) !== taskId)) stopOne(a);
   if (!a.isRunning) { a.isRunning = true; a.lastStart = Date.now(); }
   a.runCardId = cardId;
   a.runTaskId = taskId;
@@ -245,12 +251,29 @@ export const HOLD_GRACE_MS = 45 * 60000;        // after which the break is your
 /** Is a break about to be challenged? Every time, by default (Settings >
  *  Game: always, during a campaign, or off), except on a rest day and in the
  *  while after holding the line for the 15 minutes asked. */
+export const EARNED_MS = 30 * 60000;           // a break this soon after real work is earned, not an escape
 export function needsEscapeChallenge(a) {
-  const st = S(), mode = st.settings.breakCheck || 'always';
-  if (!isEscape(a) || isRest(today()) || mode === 'off') return false;
+  const st = S(), mode = st.settings.breakCheck || 'always', t = today(), now = Date.now();
+  if (!isEscape(a) || isRest(t) || mode === 'off') return false;
   if (mode === 'campaign' && !st.game.campaign.on) return false;
-  const until = st.game.notif.holdUntil || 0, now = Date.now();
-  return !(now >= until && now < until + HOLD_GRACE_MS);
+  const until = st.game.notif.holdUntil || 0;
+  if (now >= until && now < until + HOLD_GRACE_MS) return false;          // held the line: the break is yours
+  return !breakEarned();
+}
+/** Is a break earned right now? When the day's focus target is reached, or
+ *  within 30 minutes of finishing a Deep block (five minutes or longer, the
+ *  one running now included) or of completing a task. */
+export function breakEarned() {
+  const st = S(), t = today(), now = Date.now();
+  if (focusMsOn(t) >= Math.max(0.5, Number(st.settings.targets.hours) || 6) * 3600000) return true;
+  if (now - (st.game.notif.lastTaskAt || 0) < EARNED_MS) return true;
+  return sessionsOn(t).some(({ a, s }) => isDeep(a) && s.dur >= COMBO.minMs && (s.live || now - s.end < EARNED_MS));
+}
+/** This week's record against breaks, Monday to Sunday: it starts again each week. */
+export function breakWeek() {
+  const g = S().game, t = today(), monday = addDays(t, -((parseYmd(t).getDay() + 6) % 7));
+  if (!g.breakWeek || g.breakWeek.week !== monday) g.breakWeek = { week: monday, holds: 0, folds: 0 };
+  return g.breakWeek;
 }
 
 /** Timers left running across midnight or past the cap are closed where
@@ -313,15 +336,32 @@ export function moveCard(id, toCol, toIndex = null) {
   st.cards[f.col].splice(f.index, 1);
   const dest = st.cards[toCol] || (st.cards[toCol] = []);
   if (toCol === 'done') {
-    if (!f.card.doneAt) f.card.doneAt = today();
+    if (!f.card.doneAt) { f.card.doneAt = today(); f.card.pace = paceMult(f.card); }
+    S().game.notif.lastTaskAt = Date.now();
     completeGoalTask(f.card.goalTask);                   // it came from a goal: tick it there too
-  } else delete f.card.doneAt;
+  } else { delete f.card.doneAt; delete f.card.pace; }
   dest.splice(toIndex === null ? dest.length : clamp(toIndex, 0, dest.length), 0, touch(f.card));
   invalidate(); save();
 }
 /** Tasks completed on a date: the ones still sitting in Done, plus any
  *  that were cleared out of it since (counted when they were cleared). */
 export const tasksDoneOn = date => (S().cards.done || []).filter(c => c.doneAt === date).length + ((S().days[date] || {}).tasksArchived || 0);
+
+/** What finishing a task pays against its estimate, as a multiple of the usual task XP.
+ *  Done in the estimate or less pays more: +1% for each 1% of the estimate to spare, up to
+ *  +50% at half the estimate or under. Over it pays less: -0.5% for each 1% over, down to
+ *  25% at two and a half times the estimate. A task with no estimate, or with under a minute
+ *  timed against it, pays the usual. */
+export const PACE_MAX = 1.5, PACE_MIN = 0.25;
+export function paceMult(c, ms = cardMs(c.id)) {
+  const est = Number(c.est) || 0;
+  if (!est || ms < 60000) return 1;
+  const r = ms / (est * 60000);
+  return Math.round((r <= 1 ? Math.min(PACE_MAX, 2 - r) : Math.max(PACE_MIN, 1 - (r - 1) / 2)) * 100) / 100;
+}
+/** Tasks completed on a date in task XP units: each counts its pace, fixed when it was finished. */
+export const taskUnitsOn = date => (S().cards.done || []).reduce((n, c) => n + (c.doneAt === date ? (c.pace ?? 1) : 0), 0)
+  + ((S().days[date] || {}).tasksArchived || 0) + ((S().days[date] || {}).tasksPace || 0);
 
 /** Empty the Done column. `before` limits it to tasks finished before that
  *  date; the day each one was finished keeps the credit. */
@@ -332,6 +372,7 @@ export function clearDone(before = null) {
     if (before && (c.doneAt || '') >= before) return true;
     const d = c.doneAt || today(), day = st.days[d] || (st.days[d] = {});
     day.tasksArchived = (day.tasksArchived || 0) + 1;
+    if (c.pace != null && c.pace !== 1) day.tasksPace = Math.round(((day.tasksPace || 0) + c.pace - 1) * 100) / 100;   // its pace goes with it
     tombstone(c.id); n++;
     return false;
   });
@@ -396,7 +437,7 @@ export function setRest(date, on) {
     st.habits.forEach(h => {
       if (!isHabitDueOn(h, date)) return;
       if (on && h.history[date] !== 'done') { h.history[date] = 'rest'; touch(h); }
-      if (!on && h.history[date] === 'rest') { h.history[date] = 'missed'; touch(h); }
+      if (!on && h.history[date] === 'rest' && !(h.frozen && h.frozen[date])) { h.history[date] = 'missed'; touch(h); }
     });
     delete st.game.days[date];      // re-settled below under the new rule
   }
@@ -413,7 +454,27 @@ export function isHabitDueOn(h, date) {
   if (sch.type === 'weekdays') return (sch.days || []).includes(parseYmd(date).getDay());
   return true;
 }
-export const habitsDue = date => S().habits.filter(h => isHabitDueOn(h, date));
+/** Due on a date, leaving out a habit frozen that day: a frozen habit is asked nothing. */
+export const habitsDue = date => S().habits.filter(h => isHabitDueOn(h, date) && h.history[date] !== 'rest');
+/** Frozen for a day with a reason (ill, an emergency): no miss, the streak holds. */
+export const frozenReason = (h, date = today()) => (h.history[date] === 'rest' && h.frozen && h.frozen[date]) || '';
+export function freezeHabit(id, reason, date = today()) {
+  const h = S().habits.find(x => x.id === id);
+  if (!h || h.history[date] === 'done') return false;
+  h.history[date] = 'rest';
+  h.frozen = { ...(h.frozen || {}), [date]: String(reason).trim().slice(0, 200) };
+  touch(h); invalidate(); save();
+  return true;
+}
+export function unfreezeHabit(id, date = today()) {
+  const h = S().habits.find(x => x.id === id);
+  if (!h || h.history[date] !== 'rest') return false;
+  if (date === today()) delete h.history[date];
+  else h.history[date] = isRest(date) ? 'rest' : 'missed';
+  if (h.frozen) delete h.frozen[date];
+  touch(h); invalidate(); save();
+  return true;
+}
 export const habitsDoneOn = date => S().habits.filter(h => h.history[date] === 'done').length;
 
 export function streakBonus(streak) {
@@ -560,7 +621,7 @@ export function dayScore(date) {
     let focus = 0;
     walk.list.forEach(it => { focus += (it.s.dur / 3600000) * TIERS[tierOf(it.a)].mult * it.mult * blockRate(it.a, it.s) * x.perHour; });
     const habits = habitsDoneOn(date) * x.habit;
-    const tasks = tasksDoneOn(date) * x.task;
+    const tasks = Math.round(taskUnitsOn(date) * x.task);
     const eff = (efficiencyOn(date) || 0) * x.efficiency;
     const sweep = sweepBonus(date);
     const log = logbook(date).count * x.log;
@@ -869,7 +930,7 @@ export function serviceRecord() {
   return memo('service', () => {
     const st = S(), g = st.game;
     let hours = 0, blocks = 0;
-    st.activities.forEach(a => { if (countsAsFocus(a)) (a.sessions || []).forEach(s => { hours += s.dur / 3600000; blocks++; }); });
+    st.activities.forEach(a => { if (isDeep(a)) (a.sessions || []).forEach(s => { hours += s.dur / 3600000; blocks++; }); });
     const stats = st.habits.map(habitStats);
     const ex = Object.values(g.days).map(d => d.ex).filter(v => v != null);
     const tt = Object.values(g.days).map(d => d.tt).filter(v => v != null);
@@ -1051,7 +1112,7 @@ export function levelDay(date, mult = 1) {
     // the goal itself: every milestone done, and the last of them today
     if (cleared && ms.length && ms.every(m => (m.tasks || []).length ? m.tasks.every(t => t.done) : m.done) && !ms.some(m => (m.doneAt || '') > date)) p.milestones += c.goal;
   });
-  if (c.task) p.tasks = tasksDoneOn(date) * c.task;
+  if (c.task) p.tasks = Math.round(taskUnitsOn(date) * c.task);
   const v = (st.game.days[date] || {}).v;
   p.result = v === 'W' ? c.win : v === 'L' ? -c.loss : 0;
   if (mult !== 1) Object.keys(p).forEach(k => { p[k] = Math.round(p[k] * mult); });

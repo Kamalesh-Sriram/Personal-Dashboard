@@ -271,13 +271,13 @@ function refreshDebrief() {
 /* ══════════════════════ BREAK CHALLENGE ══════════════════════ */
 let escTimer = null;
 function escapeChallenge(a) {
-  const g = S().game, line = E.voice('escape'), until = g.notif.holdUntil || 0, holding = until > Date.now();
+  const g = S().game, wk = E.breakWeek(), line = E.voice('escape'), until = g.notif.holdUntil || 0, holding = until > Date.now();
   const at = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   openModal({
     title: holding ? 'Your 15 minutes are not up yet' : 'Taking a break already?', cancel: '',
-    body: `<div class="esc-score" style="--won:${g.holds + g.folds ? (g.holds / (g.holds + g.folds) * 100).toFixed(1) : 50}%">
-        <div class="esc-n good"><b class="num">${g.holds}</b><span>Stayed strong</span></div>
-        <div class="esc-n bad"><b class="num">${g.folds}</b><span>Gave in</span></div>
+    body: `<div class="esc-score" style="--won:${wk.holds + wk.folds ? (wk.holds / (wk.holds + wk.folds) * 100).toFixed(1) : 50}%" title="This week, Monday to Sunday">
+        <div class="esc-n good"><b class="num">${wk.holds}</b><span>Stayed strong</span></div>
+        <div class="esc-n bad"><b class="num">${wk.folds}</b><span>Gave in</span></div>
         <div class="esc-bar" aria-hidden="true"><i></i></div>
       </div>
       ${line ? `<blockquote class="quote">${esc(line)}<cite>${esc(shadowName())}</cite></blockquote>` : ''}
@@ -364,7 +364,13 @@ registerActions({
   'card.complete': (d, e, el) => {
     // the round tick already had its flourish; the board's small button gets one here
     if (el && !el.classList.contains('check')) { fx.burst(el); fx.sound('tick'); }
-    if (el) fx.float(el, `+${S().settings.xp.task} XP`);
+    const f = E.findCard(d.id), x = S().settings.xp.task;
+    const pace = f && f.col !== 'done' ? E.paceMult(f.card) : 1, xp = Math.round(x * pace);
+    if (el) fx.float(el, `+${xp} XP`);
+    if (f && pace !== 1) {
+      const took = `${fmtDur(E.cardMs(d.id))} against ${fmtMins(f.card.est)}`;
+      toast(pace > 1 ? 'Done early' : 'Over the estimate', `${took}: ${xp} XP instead of ${x}.`, { kind: pace > 1 ? 'good' : '', ms: 4500 });
+    }
     completeCard(d.id);
   },
   'brief.open': openBrief,
@@ -374,7 +380,7 @@ registerActions({
     closeModal();
     const g = S().game, now = Date.now();
     if ((g.notif.holdUntil || 0) > now) { toast('Good', 'Your break is yours when the 15 minutes are up.', { kind: 'good', ms: 4000 }); return; }
-    g.holds++; g.notif.holdUntil = now + E.HOLD_MS; save();
+    g.holds++; E.breakWeek().holds++; g.notif.holdUntil = now + E.HOLD_MS; save();
     // the follow-up arrives at the right time even with the app closed; while open, the page says it too
     const title = '15 minutes done', body = 'Take your break now if you still want it.';
     const pushed = await pushEvent(`hold:${now}`, title, body, { tag: 'hq-break', at: now + E.HOLD_MS });
@@ -383,7 +389,7 @@ registerActions({
     toast('Good call', 'Do 15 minutes of work, then the break is yours.', { kind: 'good', ms: 5000 });
   },
   'escape.fold': d => {
-    closeModal(); const g = S().game; g.folds++; save();
+    closeModal(); const g = S().game; g.folds++; E.breakWeek().folds++; save();
     E.logFriction();
     E.startActivity(d.id);
     toast('Break started', 'Your combo has been reset.', { ms: 5000 });

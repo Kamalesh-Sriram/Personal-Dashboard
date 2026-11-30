@@ -163,7 +163,7 @@ function gameHtml() {
       <p class="hint" style="margin-top:12px">Every line he and the notifications can say is editable: Settings > Notifications > What they say.</p>
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Breaks</span></div>
-      ${row('Challenge a break before it starts', 'Starting a break asks you to work 15 minutes first; either choice is fine and recorded. After holding the line, the break is yours, unchallenged, for 45 minutes.', seg('settings.breakCheck', [['always', 'Always'], ['campaign', 'During a campaign'], ['off', 'Off']], s.breakCheck || 'always'))}
+      ${row('Challenge a break before it starts', 'Starting a break asks you to work 15 minutes first; either choice is recorded, and the count starts again each week. It does not ask within 30 minutes of a Deep block or a finished task, once your focus target is met, or for 45 minutes after you held the line.', seg('settings.breakCheck', [['always', 'Always'], ['campaign', 'During a campaign'], ['off', 'Off']], s.breakCheck || 'always'))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Rest days</span></div>
       ${row('Allowed in any 7 days', 'A rest day is not scored at all: no win or loss, and habit streaks freeze instead of breaking. The allowance is what stops it becoming an escape hatch.', num('settings.restPerWeek', s.restPerWeek, 0, 7))}

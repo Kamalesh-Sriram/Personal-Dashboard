@@ -16,7 +16,8 @@ function fresh(mutate) {
 }
 const activity = (id, weight = 'deep', isEscape = false) => ({ id, name: id, emoji: '', color: '#2BD4F0', weight, isEscape, isRunning: false, lastStart: 0, sessions: [] });
 const at = (date, h, m = 0) => parseYmd(date).getTime() + (h * 60 + m) * 60000;
-const session = (date, h0, m0, h1, m1, extra = {}) => ({ date, start: at(date, h0, m0), end: at(date, h1, m1), dur: at(date, h1, m1) - at(date, h0, m0), eff: null, ...extra });
+// rated 5/5 unless a test says otherwise, so a sample block pays in full whatever today's date is
+const session = (date, h0, m0, h1, m1, extra = {}) => ({ date, start: at(date, h0, m0), end: at(date, h1, m1), dur: at(date, h1, m1) - at(date, h0, m0), eff: 1, ...extra });
 const habit = (id, start, history = {}) => ({ id, name: id, emoji: '', difficulty: 'easy', schedule: { type: 'daily' }, color: '#F0A44B', startDate: start, history });
 
 test('habit streak and XP are folded from history, and a rest day freezes the streak', () => {
@@ -99,7 +100,7 @@ test('a rest day is settled as nothing: no win, no loss, no reputation change', 
   assert.equal(r.settled.length, 2);
   const g = S().game.days;
   assert.equal(g[D2].v, 'L');                    // 28 XP against a calibrating rival
-  assert.equal(g[D2].x, 28);
+  assert.equal(g[D2].x, 28 + S().settings.xp.efficiency + S().settings.xp.log);   // two hours at 14, a 5/5 rating's efficiency bonus, and the logbook entry for rating it
   assert.equal(g[Y].v, 'R');
   assert.equal(g[Y].rd, 0);
   const sb = E.scoreboard();
@@ -451,7 +452,7 @@ test('merge: the last announced day only moves forward', () => {
 
 test('a deep block pays by its focus rating; an unrated one as a 3/5', () => {
   const a = activity('deep');
-  const s = session(T, 9, 0, 10, 0);
+  const s = session(T, 9, 0, 10, 0, { eff: null });
   fresh(st => { st.activities.push(a); a.sessions.push(s); });
   const full = S().settings.xp.perHour;
   assert.equal(E.dayScore(T).focus, Math.round(full * E.UNRATED_RATE));
@@ -505,4 +506,94 @@ test('before a replace, what each copy holds that the other does not is counted'
   assert.equal(P.describe(lose), '1 task and 1 goal');
   assert.equal(P.total(P.missingFrom(b, a)), 0);
   assert.equal(P.total(P.missingFrom(a, null)), 4);                        // an empty account would lose everything
+});
+
+/* ── 5.7 ── */
+test('a break is earned, and not challenged, soon after real work or once the focus target is met', () => {
+  const brk = activity('break', 'tracked', true), work = activity('deep'), now = Date.now();
+  fresh(st => { st.activities.push(brk, work); });
+  assert.equal(E.needsEscapeChallenge(brk), true);
+  work.sessions.push({ date: T, start: now - 40 * 60000, end: now - 10 * 60000, dur: 30 * 60000, eff: 1 }); E.invalidate();
+  assert.equal(E.needsEscapeChallenge(brk), false);                        // a deep block ended 10 minutes ago
+  work.sessions[0] = { date: T, start: now - 90 * 60000, end: now - 60 * 60000, dur: 30 * 60000, eff: 1 }; E.invalidate();
+  assert.equal(E.needsEscapeChallenge(brk), true);                         // an hour ago is too long
+  S().game.notif.lastTaskAt = now - 5 * 60000;
+  assert.equal(E.needsEscapeChallenge(brk), false);                        // a task just finished
+  S().game.notif.lastTaskAt = 0;
+  S().settings.targets.hours = 0.5; E.invalidate();
+  assert.equal(E.needsEscapeChallenge(brk), false);                        // the day's focus target is met
+});
+
+test('focus hours count Deep work only', () => {
+  const deep = activity('deep'), upkeep = activity('admin', 'upkeep');
+  fresh(st => { st.activities.push(deep, upkeep); deep.sessions.push(session(T, 9, 0, 10, 0)); upkeep.sessions.push(session(T, 10, 0, 11, 0)); });
+  assert.equal(E.focusMsOn(T), 3600000);
+});
+
+test('the break record starts again each week', () => {
+  fresh();
+  const wk = E.breakWeek(); wk.holds = 3; wk.folds = 2;
+  assert.equal(E.breakWeek().holds, 3);
+  S().game.breakWeek.week = addDays(T, -14);                               // a fortnight ago
+  assert.deepEqual([E.breakWeek().holds, E.breakWeek().folds], [0, 0]);
+});
+
+test('a habit frozen for the day with a reason is not due, keeps its streak, and can be unfrozen', () => {
+  const a = habit('a', addDays(T, -2), { [addDays(T, -2)]: 'done', [Y]: 'done' }), b = habit('b', Y, { [Y]: 'done' });
+  fresh(st => st.habits.push(a, b));
+  assert.equal(E.freezeHabit('a', '  Down with a cold '), true);
+  assert.equal(E.frozenReason(a), 'Down with a cold');
+  assert.deepEqual(E.habitsDue(T).map(h => h.id), ['b']);                  // only b is asked of today
+  assert.equal(E.habitStats(a).streak, 2);
+  assert.equal(E.habitStats(a).frozen, true);
+  b.history[T] = 'done'; E.invalidate();
+  assert.equal(E.isSweep(T), true);                                        // a frozen habit does not spoil a sweep
+  assert.equal(E.unfreezeHabit('a'), true);
+  assert.equal(a.history[T], undefined);
+  assert.equal(E.frozenReason(a), '');
+  assert.equal(E.isSweep(T), false);
+});
+
+test('starting another task under the running activity starts a new block from zero, and each task keeps its time', () => {
+  const a = activity('deep');
+  fresh(st => st.activities.push(a));
+  E.startActivity(a.id, { cardId: 'c1' });
+  a.lastStart = Date.now() - 20 * 60000;                                   // c1 has run for 20 minutes
+  E.startActivity(a.id, { cardId: 'c2' });
+  assert.ok(Date.now() - a.lastStart < 1000);                              // the timer starts again from zero
+  assert.equal(a.runCardId, 'c2');
+  assert.ok(Math.abs(E.cardMs('c1') - 20 * 60000) < 1000);                 // c1 keeps its 20 minutes
+  const was = a.lastStart;
+  E.startActivity(a.id, { cardId: 'c2' });
+  assert.equal(a.lastStart, was);                                          // the same task keeps running
+});
+
+test('a task done inside its estimate pays more, and one that runs over pays less', () => {
+  const a = activity('deep');
+  const card = (id, est, mins) => { a.sessions.push({ date: T, start: at(T, 8, 0) - mins * 60000 * (a.sessions.length + 1), end: at(T, 8, 0) - mins * 60000 * a.sessions.length, dur: mins * 60000, eff: 1, cardId: id }); return { id, text: id, est }; };
+  fresh(st => { st.activities.push(a); });
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 30 * 60000), 1.5);       // half the estimate: +50%
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 48 * 60000), 1.2);
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 90 * 60000), 0.75);      // half again over: -25%
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 300 * 60000), 0.25);     // never below a quarter
+  assert.equal(E.paceMult({ id: 'x' }, 30 * 60000), 1);                  // no estimate, no change
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 0), 1);                  // nothing timed, no change
+  const quick = card('quick', 60, 30), slow = card('slow', 60, 120);
+  S().cards.today = [quick, slow]; E.invalidate();
+  E.moveCard('quick', 'done'); E.moveCard('slow', 'done');
+  assert.deepEqual([quick.pace, slow.pace], [1.5, 0.5]);
+  assert.equal(E.dayScore(T).tasks, Math.round(2 * S().settings.xp.task));
+  E.clearDone();                                                           // cleared out of Done, the pace stays with the day
+  assert.equal(E.dayScore(T).tasks, Math.round(2 * S().settings.xp.task));
+  assert.equal(E.taskUnitsOn(T), 2);
+});
+
+test('a half-year review syncs whole: the copy written to last wins', () => {
+  fresh();
+  const a = deepClone(S()), b = deepClone(S());
+  a.halfReviews = { '2026-H2': { wins: 'old', ratings: { Health: 2 }, at: 1 } };
+  b.halfReviews = { '2026-H2': { ratings: { Health: 4 }, at: 2 }, '2026-H1': { wins: 'spring', at: 1 } };
+  const m = mergeStates(a, b);
+  assert.deepEqual(m.halfReviews['2026-H2'], { ratings: { Health: 4 }, at: 2 });   // a cleared answer stays cleared
+  assert.equal(m.halfReviews['2026-H1'].wins, 'spring');
 });

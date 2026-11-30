@@ -189,6 +189,9 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .pri svg { width: 15px; height: 15px; fill: color-mix(in srgb, var(--p) 30%, transparent); stroke-width: 2.2; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--p) 45%, transparent)); }
 .kcard-top .tag + .pri { margin-left: 8px; }
 .kcard-top .tag { min-width: 0; } .kcard-top .tag i, .kcard-top .pri { flex: none; }
+/* the note takes only the room left over, so the tag, flag and buttons never move */
+.kcard-note { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; margin: 0 4px 0 8px; font-size: 11.5px; color: var(--text-3); }
+.kcard-note svg { width: 12px; height: 12px; flex: none; opacity: .8; }
 /* High: a semi-bold title. Every title keeps the same brightness. */
 .kcard.p-high .kcard-t { font-weight: 600; }
 /* High tasks breathe (Settings > Layout): a soft glow in the tag's colour that
@@ -200,6 +203,10 @@ button.hud-cell:hover { border-color: var(--line-2); }
   50% { box-shadow: inset 0 0 22px -10px var(--c), 0 0 16px -3px color-mix(in srgb, var(--c) 55%, transparent); border-top-color: color-mix(in srgb, var(--c) 80%, transparent); border-right-color: color-mix(in srgb, var(--c) 80%, transparent); border-bottom-color: color-mix(in srgb, var(--c) 80%, transparent); }
 }
 :root[data-motion="off"] .board.breathe .kcard.p-high { animation: none; }
+/* a running task is outlined in green all the way round, over its tag's colour and the High breathing */
+.task.live, .task.tagged.live, .kcard.live, .kcard.tagged.live, .kcard.tagged.live:hover { border-color: var(--good); }
+.task.tagged.live.sel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 60%, transparent); }
+.board.breathe .kcard.p-high.live { animation: none; }
 .board.breathe .kcard.p-high.dragging { animation: none; }
 /* on Home's top tasks the flag sits right after the name, and nothing else changes */
 .task-t .pri { margin-left: 6px; vertical-align: -2px; }
@@ -327,7 +334,28 @@ button.month:hover .month-s { color: var(--text); }
 .tl-b { position: absolute; top: 0; height: 28px; border: 0; border-radius: 5px; padding: 0; font-size: 13px; line-height: 28px; overflow: hidden; min-width: 3px; }
 
 /* ── habits ── */
-.hab-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+/* the map and today's ring share one card: their headers on one line, the ring set off by a
+   hairline and sitting level with the grid, the map filling the width up to it */
+.hab-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; }
+.hab-top > .card-h { margin-bottom: 0; padding-bottom: 12px; }
+.hab-top-h { grid-column: 1; grid-row: 1; justify-content: flex-start; gap: 16px; padding-right: 24px; }
+.hab-top-h .eyebrow { margin-right: 0; }
+.hab-top-map { grid-column: 1; grid-row: 2; min-width: 0; padding-right: 24px; }
+.hab-today-h, .hab-today { grid-column: 2; border-left: 1px solid var(--line); padding-left: 28px; padding-right: 6px; }
+.hab-today-h { grid-row: 1; }
+.hab-today { grid-row: 2; display: flex; align-items: flex-end; justify-content: center; }
+.hab-ring { position: relative; width: 128px; height: 128px; }
+.hab-ring svg { display: block; width: 100%; height: 100%; }
+.hr-arc { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .95s cubic-bezier(.22, 1, .36, 1), stroke .3s; }
+.hab-ring.all .hr-arc { stroke: var(--good); }
+.hr-arc.empty { stroke-opacity: 0; }
+.entering .hr-arc { transition-delay: .28s; }
+:root[data-motion="off"] .hr-arc { transition: none; }
+.hab-ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.hab-ring-in b { font-size: 30px; line-height: 1; }
+.hab-ring-in b small { font: 500 15px/1 var(--font-sans); color: var(--text-3); letter-spacing: 0; }
+.hab-ring-in span { font-size: 12px; color: var(--text-3); }
+.hab-ring.all .hab-ring-in span { color: var(--good); }
 .habs { display: flex; flex-direction: column; gap: 10px; }
 .hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; background: var(--card-grad, var(--card)); border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: var(--r-card); box-shadow: var(--shadow); }
 :root[data-bg="on"] .hab { background: color-mix(in srgb, var(--card) var(--glass), transparent); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
@@ -350,12 +378,26 @@ button.month:hover .month-s { color: var(--text); }
 .wk.on i { background: var(--c); box-shadow: 0 0 8px -1px var(--c); } .wk.miss i { background: color-mix(in srgb, var(--bad) 45%, var(--card-3)); } .wk.rest i { background: color-mix(in srgb, var(--info) 45%, var(--card-3)); }
 .wk.nd i { background: transparent; border: 1.5px dashed var(--line-2); }
 .wk.now i { outline: 2px solid var(--text-3); outline-offset: 1px; } .wk.now.on i { outline-color: var(--c); }
-.hab-streak { text-align: center; display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; border-radius: var(--r-ctl); background: var(--card-2); color: var(--text-3); }
-.hab-streak svg { width: 22px; height: 22px; }
-.hab-streak b { font-size: 26px; color: var(--text); }
-.hab-streak span { font-size: 11px; }
-.hab-streak.hot { background: color-mix(in srgb, var(--warn) 13%, var(--card-2)); } .hab-streak.hot svg { color: var(--warn); }
-.hab-streak.frozen svg { color: var(--info); }
+/* the streak: its colour climbs with the streak (--sc), the flame fills in (--heat), the ring runs to the next bonus */
+.hab-streak { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px 7px; border-radius: var(--r-ctl);
+  background: color-mix(in srgb, var(--sc) calc(6% + var(--heat) * 10%), var(--card-2)); color: var(--text-3); text-align: center; }
+.hs-ring { position: relative; width: 58px; height: 58px; }
+.hs-ring svg { display: block; width: 100%; height: 100%; }
+.hs-trk { fill: none; stroke: color-mix(in srgb, var(--sc) 16%, var(--card-3)); stroke-width: 4.5; }
+.hs-arc { fill: none; stroke: var(--sc); stroke-width: 4.5; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.22, 1, .36, 1); }
+.hs-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.hs-in svg { width: 15px; height: 15px; color: var(--sc); fill: color-mix(in srgb, var(--sc) calc(var(--heat) * 70%), transparent); }
+.hs-in b { font-size: 19px; line-height: 1; color: var(--sc); }
+.hab-streak .hs-l { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--sc) 70%, var(--text-2)); }
+.hab-streak .hs-best { font-size: 10.5px; color: var(--text-3); }
+.hab-streak.zero .hs-in b { color: var(--text-3); } .hab-streak.zero .hs-l { color: var(--text-3); }
+.hab-streak.frozen .hs-in svg { fill: none; }
+.hab-why { color: var(--info); }
+.hab.iced { border-left-color: color-mix(in srgb, var(--info) 70%, transparent); }
+.hab-act .icon-btn.frz { color: var(--info); }
+.frz-chips { gap: 6px; margin-top: 10px; }
+.frz-chips .pill { cursor: pointer; }
+.frz-chips .pill:hover { color: var(--text); border-color: var(--line-2); }
 .hab-xp { display: flex; flex-direction: column; gap: 6px; font-size: 13px; min-width: 0; }
 .hab-xp .bar { height: 8px; border-radius: 4px; }
 .xp-gain { color: var(--good); font-weight: 700; }
@@ -445,6 +487,28 @@ button.month:hover .month-s { color: var(--text); }
 /* ── review ── */
 .li.jr { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; color: inherit; text-align: left; align-items: flex-start; }
 .li.jr:hover { background: var(--card-2); }
+/* a journal entry opened to read */
+.je-stats { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+@media (max-width: 560px) { .je-stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); background: var(--card-2); } }
+.je-part { margin-top: 16px; }
+.je-part p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; color: var(--text); }
+.je-part .label { display: flex; align-items: center; gap: 7px; }
+.je-part.good .label::before, .je-part.bad .label::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.je-part.bad .label::before { background: var(--bad); }
+/* the half-year review */
+.half-nav { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; margin-left: 6px; font-size: 13.5px; }
+.half-nav b { font-weight: 600; white-space: nowrap; }
+.half-nav .icon-btn:disabled { opacity: .35; cursor: default; }
+.half .card-h .eyebrow { margin-right: 0; }
+.half-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.half-body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; margin-top: 18px; align-items: start; }
+.half-wheel { display: flex; flex-direction: column; gap: 4px; padding-right: 28px; border-right: 1px solid var(--line); }
+.half-wheel .label { margin-bottom: 6px; }
+.half-area { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 13.5px; }
+.half-area .rate button.was:not(.on) { border-color: var(--text-3); border-style: dashed; }
+.half-qs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.half-qs .field.wide { grid-column: 1 / -1; }
+.half-qs textarea { min-height: 84px; }
 
 /* ── settings ── */
 .set-tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: var(--gap); padding-bottom: 2px; }
@@ -611,7 +675,6 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .home-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hab { grid-template-columns: auto minmax(0, 1fr) 104px auto; }
   .hab-xp { grid-column: 2 / -1; }
-  .hab-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1040px) { .goals-wrap { grid-template-columns: minmax(0, 1fr); } .goals-side { position: static; } }
 @media (max-width: 900px) { .track, .gym-grid, .gym-ways, .fin-grid { grid-template-columns: minmax(0, 1fr); } .gym-num { min-width: 64px; } .gym-spark { display: none; } .gym-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .shop-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -619,11 +682,20 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .home, .home-row { grid-template-columns: minmax(0, 1fr); }
   .hud { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .hud-cell.wide { grid-column: 1 / -1; }
-  .hab-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .half-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .half-wheel { padding-right: 0; border-right: 0; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .half-qs { grid-template-columns: minmax(0, 1fr); }
+  .half .card-h { flex-wrap: wrap; }
+  .hab-top { grid-template-columns: minmax(0, 1fr); }
+  .hab-top-h, .hab-top-map { padding-right: 0; }
+  .hab-top-h { flex-wrap: wrap; gap: 6px 16px; }
+  .hab-today-h, .hab-today { grid-column: 1; border-left: 0; padding-left: 0; padding-right: 0; }
+  .hab-today-h { grid-row: 3; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .hab-today { grid-row: 4; justify-content: center; }
   .stat { flex-direction: column; align-items: stretch; gap: 10px; overflow: hidden; }
   .stat > div:first-child { align-self: flex-start; }
   .hab { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 12px; }
-  .hab-streak { grid-column: 1 / 2; grid-row: 2; padding: 6px; } .hab-streak b { font-size: 22px; } .hab-streak span.dim { display: none; }
+  .hab-streak { grid-column: 1 / 2; grid-row: 2; padding: 5px 4px; } .hs-ring { width: 46px; height: 46px; } .hs-in b { font-size: 16px; } .hs-in svg { width: 12px; height: 12px; } .hab-streak .hs-best { display: none; }
   .hab-xp { grid-column: 2 / -1; grid-row: 2; }
   .hab-act { grid-row: 1; grid-column: 3; flex-direction: row; }
   .board { scroll-snap-type: x proximity; margin: 0 calc(-1 * clamp(14px, 3vw, 32px)); padding: 0 clamp(14px, 3vw, 32px) 10px; }

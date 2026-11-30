@@ -136,6 +136,7 @@ export function defaultState() {
     days: {},          // date -> { sleep:{start,end,hrs}, efficacy, emojis:[], rest, goals:[{t,done}], tasksArchived }
     journal: {},       // date -> { w, l, f, e, sm }
     weekRatings: {},   // isoWeek -> { category: 1..5 }
+    halfReviews: {},   // '2026-H2' -> { ratings: { area: 1..5 }, wins, learn, plan, more, less, next, dir, at }
     game: {
       start: t,                                          // scoreboard start
       campaign: { on: false, name: 'War Mode', start: t, len: 60, no: 1 },

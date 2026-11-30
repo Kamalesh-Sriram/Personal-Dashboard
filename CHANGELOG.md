@@ -2,6 +2,31 @@
 
 Each entry may end with an **After updating** line: something to do once, after your copy has the new version.
 
+## Unreleased
+
+### Fixed
+
+- **Home, Gym and Finance redrew several times** the first time they were opened after the dashboard loaded, as sync and their own data arrived during the entrance. Those updates now wait for the entrance to finish, so each tab draws in once.
+- **Focus hours counted every kind of work.** Only Deep time counts now, toward the daily target, the break rules and the stats.
+- **Starting a task while its activity was already running** carried on the running clock, and the time already counted was credited to the new task. A different task now closes the block so far (it stays with its task) and starts from zero.
+- **A running task** is outlined in green on every side, over its tag's colour.
+- **Log time by hand refused the time it suggested.** The start was filled in where the last block ended, but the time field holds minutes, so it fell a few seconds inside that block and was called an overlap. A start or end within a minute of another block now lands on its edge.
+
+### Added
+
+- **Habits:** freeze a habit for today with a reason (Sick, Emergency, Travel, Injury or your own). It is not due, and its streak holds.
+- **Habits:** the streak is a ring that changes colour as it grows, from day 1 to 66, and fills toward the next streak bonus.
+- **Habits:** a ring beside the habit map shows today's habits done and left. It draws in as the tab opens and runs to its new place when you tick a habit. The map's legend sits beside its title, and a line sets the ring apart from the map.
+- **Tasks:** a task's notes show beside its tag, cut short to fit.
+- **Review: half-year review**, January to June and July to December. Its numbers fill in from the dashboard. You rate six areas of life against the half before, and answer seven questions drawn from the After Action Review, Tim Ferriss's Past Year Review and lifestyle-centric planning. Marked Due near the end of each half.
+- **Review: a saved journal entry opens to read**, with that day's numbers, arrows to the entries either side, and Edit.
+- **Tasks pay by their estimate:** done inside it pays up to +50%, running over pays less, down to a quarter. Settled when the task is ticked off, with a message saying what it came to.
+
+### Changed
+
+- **Break challenge:** a break is not challenged within 30 minutes of a Deep block or a finished task, or once the day's focus target is met. Stayed strong and Gave in count this week only, starting again each Monday.
+- **Habits:** the row of cards at the top is gone.
+
 ## 5.6.3
 
 ### Changed

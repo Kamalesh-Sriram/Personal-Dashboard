@@ -1,9 +1,9 @@
 /* REVIEW: the week in numbers, the journal, and the long record. */
 import { S, save } from '../store.js';
 import * as E from '../engine.js';
-import { registerActions, toast } from '../ui.js';
+import { registerActions, toast, openModal, closeModal } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, parseYmd, fmtDate, fmtMins, avg, clamp } from '../util.js';
+import { esc, today, addDays, parseYmd, fmtDate, fmtMins, fmtDur, avg, clamp } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { L } from '../flows.js';
 
@@ -14,6 +14,115 @@ function weekKey(date = today()) {
   const first = new Date(d.getFullYear(), 0, 4);
   const wk = 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getDay() + 6) % 7)) / 7);
   return `${d.getFullYear()}-W${String(wk).padStart(2, '0')}`;
+}
+
+/* ── HALF-YEAR REVIEW ──
+   Twice a year, January to June and July to December. The numbers come from the
+   dashboard; the writing follows four well-tried methods: a Wheel of Life rating of
+   each area (compared with the half before), an After Action Review (what was meant
+   to happen against what did, and why), Tim Ferriss's Past Year Review (what gave
+   energy and what drained it), and a check that the direction still holds. */
+const HALF_AREAS = ['Work and study', 'Health', 'Relationships', 'Money', 'Growth', 'Fun and rest'];
+const HALF_QS = [
+  ['wins', 'Wins worth remembering', 'What went well, big or small'],
+  ['learn', 'What I know now that I did not six months ago', 'Lessons, about the work and about myself'],
+  ['plan', 'What I set out to do, what actually happened, and why they differ', 'The plan at the start of the half against how it went'],
+  ['more', 'What gave me energy: do more of it', 'The people, work and habits behind the best weeks'],
+  ['less', 'What drained me: do less of it, or stop', 'The people, work and habits behind the worst weeks'],
+  ['next', 'The few things that matter most in the next six months', 'Three at most'],
+  ['dir', 'Is this still the direction I want? What changes?', 'The life this is meant to build, and whether the work still leads there']
+];
+const halfOf = date => `${date.slice(0, 4)}-H${+date.slice(5, 7) <= 6 ? 1 : 2}`;
+const halfRange = key => { const y = key.slice(0, 4), h = key.slice(-1) === '1'; return { from: `${y}-${h ? '01-01' : '07-01'}`, to: `${y}-${h ? '06-30' : '12-31'}` }; };
+const halfShift = (key, n) => { let y = +key.slice(0, 4), h = +key.slice(-1) - 1 + n; y += Math.floor(h / 2); h = ((h % 2) + 2) % 2; return `${y}-H${h + 1}`; };
+const halfName = key => { const y = key.slice(0, 4); return key.slice(-1) === '1' ? `January to June ${y}` : `July to December ${y}`; };
+const halfWritten = r => !!r && (HALF_QS.some(([k]) => (r[k] || '').trim()) || Object.keys(r.ratings || {}).length > 0);
+/** The half to show: the current one, unless the last one ended under a month ago and is not written yet. */
+function halfDefault() {
+  const t = today(), cur = halfOf(t), prev = halfShift(cur, -1);
+  return t <= addDays(halfRange(prev).to, 31) && !halfWritten(S().halfReviews[prev]) ? prev : cur;
+}
+/** Is a half's review due: its last two weeks, or the month after it, with nothing written. */
+function halfDue(key) {
+  const t = today(), { to } = halfRange(key);
+  return t >= addDays(to, -13) && t <= addDays(to, 31) && !halfWritten(S().halfReviews[key]);
+}
+function halfStats(key) {
+  const st = S(), g = st.game, { from, to } = halfRange(key), end = to < today() ? to : today();
+  let focus = 0, tasks = 0, due = 0, done = 0, w = 0, l = 0, days = 0, ms = 0;
+  const sleep = [], months = {};
+  for (let d = from; d <= end; d = addDays(d, 1)) {
+    days++;
+    const f = E.focusMsOn(d); focus += f; months[d.slice(0, 7)] = (months[d.slice(0, 7)] || 0) + f;
+    tasks += E.tasksDoneOn(d);
+    const v = g.days[d]; if (v) { if (v.v === 'W') w++; else if (v.v === 'L') l++; }
+    if (!E.isRest(d)) { const dd = E.habitsDue(d); due += dd.length; done += dd.filter(h => h.history[d] === 'done').length; }
+    const log = st.days[d] || {}; if (log.sleep && log.sleep.hrs) sleep.push(log.sleep.hrs);
+  }
+  st.goals.forEach(gl => (gl.milestones || []).forEach(m => { if (m.doneAt && m.doneAt >= from && m.doneAt <= end) ms++; }));
+  const best = Object.entries(months).sort((a, b) => b[1] - a[1])[0];
+  return { days: Math.max(0, days), focus, tasks, w, l, ms, habitPct: due ? Math.round(done / due * 100) : null,
+    sleep: sleep.length ? Math.round(avg(sleep) * 10) / 10 : null, best: best && best[1] > 0 ? best : null, started: from <= today() };
+}
+function halfHtml() {
+  const st = S(), key = ui.halfKey || halfDefault(), r = st.halfReviews[key] || {}, prev = st.halfReviews[halfShift(key, -1)] || {};
+  const cur = halfOf(today()), x = halfStats(key), lastR = prev.ratings || {}, rt = r.ratings || {};
+  const monthName = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long' });
+  const cell = (label, value, sub = '') => `<div><span>${label}</span><b class="num">${value}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
+  return `<section class="card half" style="margin-top:var(--gap)"><div class="card-h"><span class="eyebrow">Half-year review</span>
+      <span class="half-nav"><button class="icon-btn sm" data-act="half.go" data-key="${halfShift(key, -1)}" aria-label="The half before">${icon('left')}</button>
+        <b>${esc(halfName(key))}</b>${halfDue(key) ? '<span class="pill warn tiny-pill">Due</span>' : ''}
+        <button class="icon-btn sm" data-act="half.go" data-key="${halfShift(key, 1)}" ${key >= cur ? 'disabled' : ''} aria-label="The half after">${icon('right')}</button></span>
+      <button class="btn sm ghost" data-act="half.copy" data-key="${key}">${icon('copy')} Copy as text</button></div>
+    <div class="telemetry half-stats">
+      ${cell('Deep focus', Math.round(x.focus / 3600000) + 'h', x.best ? `best month ${monthName(x.best[0])}, ${Math.round(x.best[1] / 3600000)}h` : '')}
+      ${st.settings.modules.shadow ? cell(`vs ${esc(L().shadow)}`, `${x.w}-${x.l}`, 'days won - lost') : ''}
+      ${cell('Habits kept', x.habitPct === null ? '-' : x.habitPct + '%')}
+      ${cell('Tasks done', x.tasks)}
+      ${cell('Milestones cleared', x.ms)}
+      ${cell('Sleep', x.sleep === null ? '-' : x.sleep + 'h', x.sleep === null ? '' : 'average a night')}
+    </div>
+    <div class="half-body">
+      <div class="half-wheel"><div class="label">Where each area stands</div>
+        ${HALF_AREAS.map(a => `<div class="half-area"><span>${esc(a)}</span>
+          <span class="rate big" role="group" aria-label="${esc(a)}">${[1, 2, 3, 4, 5].map(n => `<button class="${(rt[a] || 0) >= n ? 'on' : ''} ${lastR[a] === n ? 'was' : ''}" data-act="half.rate" data-key="${key}" data-a="${esc(a)}" data-v="${n}" aria-label="${n} of 5"${lastR[a] === n ? ' title="Last half"' : ''}></button>`).join('')}</span></div>`).join('')}</div>
+      <div class="half-qs">${HALF_QS.map(([k, label, ph]) => `<div class="field ${k === 'plan' ? 'wide' : ''}"><label for="hq-${key}-${k}">${esc(label)}</label>
+        <textarea class="input" id="hq-${key}-${k}" data-change="half.text" data-key="${key}" data-k="${k}" data-fk="hq-${key}-${k}" maxlength="4000" placeholder="${esc(ph)}">${esc(r[k] || '')}</textarea></div>`).join('')}</div>
+    </div></section>`;
+}
+function halfText(key) {
+  const st = S(), r = st.halfReviews[key] || {}, x = halfStats(key), rt = r.ratings || {};
+  const lines = [`${st.profile.name || 'Dashboard'}: half-year review, ${halfName(key)}`, '',
+    `Deep focus: ${Math.round(x.focus / 3600000)}h`, `Days won - lost: ${x.w}-${x.l}`, `Habits kept: ${x.habitPct === null ? 'n/a' : x.habitPct + '%'}`,
+    `Tasks done: ${x.tasks}`, `Milestones cleared: ${x.ms}`, `Average sleep: ${x.sleep === null ? 'not logged' : x.sleep + 'h'}`, '',
+    'Where each area stands (1-5): ' + HALF_AREAS.map(a => `${a} ${rt[a] || '-'}`).join(', ')];
+  HALF_QS.forEach(([k, label]) => { if ((r[k] || '').trim()) lines.push('', label, r[k].trim()); });
+  return lines.join('\n');
+}
+
+/* ── a journal entry, opened to read ── */
+const journalDays = () => Object.keys(S().journal).filter(d => { const e = S().journal[d]; return e && (e.w || e.l || e.f); }).sort();
+function openEntry(date) {
+  const st = S(), e = st.journal[date] || {}, v = st.game.days[date], all = journalDays(), i = all.indexOf(date);
+  const older = i > 0 ? all[i - 1] : null, newer = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+  const due = E.habitsDue(date), hd = due.filter(h => h.history[date] === 'done').length;
+  const part = (label, text, cls = '') => text ? `<div class="je-part ${cls}"><div class="label">${label}</div><p>${esc(text)}</p></div>` : '';
+  openModal({
+    title: fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), cancel: '',
+    body: `<div class="telemetry je-stats" style="--n:${2 + !!v + !!due.length + !!e.e}">
+        ${v ? `<div><span>The day</span><b class="tone-${v.v === 'W' ? 'good' : v.v === 'L' ? 'bad' : 'info'}">${v.v === 'W' ? 'Won' : v.v === 'L' ? 'Lost' : 'Rest'}</b><i>${v.x} XP</i></div>` : ''}
+        <div><span>Deep focus</span><b>${fmtDur(E.focusMsOn(date))}</b></div>
+        <div><span>Tasks done</span><b>${E.tasksDoneOn(date)}</b></div>
+        ${due.length ? `<div><span>Habits</span><b>${hd}/${due.length}</b></div>` : ''}
+        ${e.e ? `<div><span>Energy</span><b>${e.e}/5</b></div>` : ''}
+      </div>
+      ${part('What went right', e.w, 'good')}${part('What went wrong', e.l, 'bad')}${part('The fix for tomorrow', e.f)}`,
+    footer: `<button type="button" class="icon-btn" data-act="journal.open" data-date="${older || ''}" ${older ? '' : 'disabled'} aria-label="Older entry" title="Older entry">${icon('left')}</button>
+      <button type="button" class="icon-btn" data-act="journal.open" data-date="${newer || ''}" ${newer ? '' : 'disabled'} aria-label="Newer entry" title="Newer entry">${icon('right')}</button>
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-act="journal.edit" data-date="${date}">${icon('edit')} Edit</button>
+      <button type="button" class="btn primary" data-act="modal.close">Close</button>`
+  });
 }
 
 function weekStats() {
@@ -117,7 +226,7 @@ function recordsHtml() {
 export default {
   render() {
     return `<div class="view-h"><h2>Review</h2></div>${weekHtml()}
-      <div class="grid g2">${ratingsHtml()}${journalHtml()}</div>${recordsHtml()}`;
+      <div class="grid g2">${ratingsHtml()}${journalHtml()}</div>${halfHtml()}${recordsHtml()}`;
   },
   mount(root) {
     const f = root.querySelector('form[data-journal]');
@@ -146,7 +255,27 @@ registerActions({
     catch { toast('Could not reach the clipboard', 'Your browser blocked it.', { kind: 'bad' }); }
   },
   'journal.date': (d, e, el) => { ui.journalDate = el.value || null; refresh(); },
-  'journal.open': d => { ui.journalDate = d.date; refresh(); window.scrollTo({ top: 0 }); },
+  'journal.open': d => { if (!d.date) return; closeModal(); openEntry(d.date); },
+  'journal.edit': d => {
+    closeModal(); ui.journalDate = d.date; refresh();
+    requestAnimationFrame(() => { const f = document.querySelector('form[data-journal]'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.elements.w.focus({ preventScroll: true }); } });
+  },
+  'half.go': d => { ui.halfKey = d.key; refresh(); },
+  'half.rate': d => {
+    const st = S(), r = st.halfReviews[d.key] || (st.halfReviews[d.key] = {}), rt = r.ratings || (r.ratings = {});
+    if (rt[d.a] === +d.v) delete rt[d.a]; else rt[d.a] = +d.v;
+    r.at = Date.now(); save();
+  },
+  'half.text': (d, e, el) => {
+    const st = S(), r = st.halfReviews[d.key] || (st.halfReviews[d.key] = {}), v = el.value.trim();
+    if ((r[d.k] || '') === v) return;
+    if (v) r[d.k] = v; else delete r[d.k];
+    r.at = Date.now(); save();
+  },
+  'half.copy': async d => {
+    try { await navigator.clipboard.writeText(halfText(d.key)); toast('Half-year review copied', '', { kind: 'good', ms: 3000 }); }
+    catch { toast('Could not reach the clipboard', 'Your browser blocked it.', { kind: 'bad' }); }
+  },
   'journal.search': (d, e, el) => { ui.journalQuery = el.value; refresh(); },
   'journal.export': () => {
     const st = S(), days = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return e && (e.w || e.l || e.f); }).sort();

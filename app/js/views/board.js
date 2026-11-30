@@ -18,6 +18,11 @@ const DONE_SHOWN = 25;
 /** Priority: green low, yellow medium, red high. Shown as a small flag in
  *  that colour: a different shape from the tag's dot, so the two never mix. */
 export const PRIORITY = { low: { label: 'Low' }, med: { label: 'Medium' }, high: { label: 'High' } };
+/** A task's note, first line only, in the room left beside its tag; cut with "…" when it does not fit. */
+function noteLine(notes) {
+  const t = String(notes || '').trim().split('\n')[0];
+  return t ? `<span class="kcard-note" title="${esc(String(notes).trim())}">${icon('note')}<span class="ell">${esc(t)}</span></span>` : '<span class="grow"></span>';
+}
 export function priHtml(p, withLabel = false) {
   const P = PRIORITY[p];
   if (!P) return '';
@@ -30,7 +35,7 @@ function cardHtml(c, colId) {
   const run = E.runningActivity(), live = run && run.runCardId === c.id;
   const dl = c.deadline ? daysBetween(today(), c.deadline) : null;
   return `<article class="kcard ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" ${tag ? `style="--c:${safeColor(tag.color)}"` : ''} data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
-    <div class="kcard-top">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}" title="${esc(tag.name)}"><i></i><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}<span class="grow"></span>
+    <div class="kcard-top">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}" title="${esc(tag.name)}"><i></i><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
         ${colId !== 'done' ? `<button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="${esc(L().lockIn)} on this task" aria-label="Start timer">${icon(live ? 'zap' : 'play')}</button>
         <button class="icon-btn sm" data-act="card.complete" data-id="${esc(c.id)}" title="Mark done" aria-label="Mark done">${icon('check')}</button>` : ''}</div>
     <div class="kcard-t">${esc(c.text)}</div>

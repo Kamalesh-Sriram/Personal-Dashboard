@@ -165,6 +165,8 @@ const BLOCKS = '.card, .hud-cell, .kcol, .hab, .run-bar, .view-h, .set-tabs, .mo
 let enterTimer = 0, enterUntil = 0;
 /** True while the tab on screen is still making its entrance. */
 export const entering = () => performance.now() < enterUntil;
+/** How long the entrance still has to run, in ms. */
+export const enteringLeft = () => Math.max(0, enterUntil - performance.now());
 export function enter(root) {
   const level = motion();
   // One entrance at a time: the timer of a tab opened a moment ago must not

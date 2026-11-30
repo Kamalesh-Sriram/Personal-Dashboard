@@ -58,7 +58,9 @@ function mergeHabit(p, s) {
   const newer = newerOf(p, s), older = newer === p ? s : p;
   const history = { ...(older.history || {}) };
   delete history[today()];
-  return { ...older, ...newer, history: { ...history, ...(newer.history || {}) } };
+  const frozen = { ...(older.frozen || {}) };
+  delete frozen[today()];
+  return { ...older, ...newer, history: { ...history, ...(newer.history || {}) }, frozen: { ...frozen, ...(newer.frozen || {}) } };
 }
 
 /** A card can sit in a different column on each device. Its placement is
@@ -146,6 +148,9 @@ export function mergeStates(local, remote, deviceId = '') {
   out.days = mergeMapDeep(p.days, s.days);
   out.journal = mergeMap(p.journal, s.journal);
   out.weekRatings = mergeMap(p.weekRatings, s.weekRatings);
+  // a half-year review: the copy written to last wins, whole, so a cleared answer stays cleared
+  out.halfReviews = { ...(s.halfReviews || {}) };
+  Object.entries(p.halfReviews || {}).forEach(([k, v]) => { const o = out.halfReviews[k]; if (!o || (v.at || 0) >= (o.at || 0)) out.halfReviews[k] = v; });
 
   const pg = p.game || {}, sg = s.game || {};
   out.game = {
@@ -156,6 +161,9 @@ export function mergeStates(local, remote, deviceId = '') {
     combo: mergeMax(pg.combo, sg.combo),
     notif: mergeNotif(pg.notif, sg.notif),
     holds: Math.max(pg.holds || 0, sg.holds || 0),
+    // this week's break record: the later week wins; the same week keeps the higher of each count
+    breakWeek: (() => { const a = pg.breakWeek, b = sg.breakWeek; if (!a || !b) return a || b || undefined; if (a.week !== b.week) return a.week > b.week ? a : b;
+      return { week: a.week, holds: Math.max(a.holds || 0, b.holds || 0), folds: Math.max(a.folds || 0, b.folds || 0) }; })(),
     folds: Math.max(pg.folds || 0, sg.folds || 0),
     campaigns: (pg.campaigns || []).length >= (sg.campaigns || []).length ? (pg.campaigns || []) : (sg.campaigns || [])
   };

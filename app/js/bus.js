@@ -16,6 +16,7 @@ export const ui = {
   goalNotesShut: new Set(), // Goals: notes and links folded away
   journalDate: null,
   journalQuery: '',
+  halfKey: null,          // Review: the half-year on show (null: the one due, else the current one)
   settingsTab: 'look',
   shopQuery: '', shopKind: '', shopAll: false,   // Shopping: search, the list new items go to
   gymQuery: '', gymAll: false,          // Gym: exercise search, show the full list

@@ -233,12 +233,21 @@ function openSession(a, s) {
       if (!target || !d.date || !d.start || !d.end) return false;
       // on a late day, a time after midnight belongs to the night of the date picked
       const at = hm => new Date(`${hmToMin(hm) < dayOffsetMin() ? addDays(d.date, 1) : d.date}T${hm}:00`).getTime();
-      const start = at(d.start);
+      let start = at(d.start);
       let end = at(d.end);
       if (end <= start) end = dayEndTs(d.date);
       end = Math.min(end, Date.now());
       if (end - start < E.MIN_SESSION_MS) { toast('That session is in the future or has no length', '', { kind: 'bad', ms: 4000 }); return false; }
-      const overlap = E.sessionsOn(d.date, false).some(x => x.s !== s && start < x.s.end && end > x.s.start);
+      // The time fields hold minutes only, so a session filled in to start where the last one
+      // ended begins up to 59 seconds before it. Within a minute of a neighbour's edge, a start
+      // or end is moved onto that edge instead of being refused as an overlap.
+      const others = E.sessionsOn(d.date, false).filter(x => x.s !== s).map(x => x.s);
+      others.forEach(o => {
+        if (start < o.end && o.end - start < 60000) start = o.end;
+        if (end > o.start && end - o.start < 60000) end = o.start;
+      });
+      if (end - start < E.MIN_SESSION_MS) { toast('That session is in the future or has no length', '', { kind: 'bad', ms: 4000 }); return false; }
+      const overlap = others.some(o => start < o.end && end > o.start);
       if (overlap) { toast('That overlaps another session', 'Adjust the times, or edit the other one first.', { kind: 'bad', ms: 5000 }); return false; }
       if (s) { a.sessions = a.sessions.filter(x => x !== s); tombstone('s:' + s.start); touch(a); }
       const eff = d.eff === '' ? (s ? s.eff : null) : Math.max(1, Math.min(5, parseInt(d.eff))) / 5;

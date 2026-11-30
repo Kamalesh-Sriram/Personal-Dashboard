@@ -1,7 +1,7 @@
 /* HABITS: streaks and XP made impossible to miss, plus the habit map. */
 import { S, save, touch, tombstone } from '../store.js';
 import * as E from '../engine.js';
-import { registerActions, openModal, closeModal, confirmDialog, ringHtml } from '../ui.js';
+import { registerActions, openModal, closeModal, confirmDialog, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc, today, addDays, uid, fmtDate, safeColor, parseYmd, clamp } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -9,7 +9,34 @@ import { makeSortable, reorderWithin } from '../drag.js';
 
 const COLORS = ['#F0A44B', '#F26D63', '#EE5D8C', '#8B7CF6', '#6FB1F0', '#2BC4E0', '#56CFB2', '#5FCB8B', '#E0B25A', '#9AA0A8'];
 const WEEKS = 18;
+let ringWas = null;
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+/** A streak changes colour as it grows, from a first spark to a violet flame
+ *  at 66 days, and its ring fills toward the next streak bonus. */
+const STREAK_TIERS = [
+  { min: 66, name: 'Mastered', c: '#A68BFA' },
+  { min: 30, name: 'Blue flame', c: '#6FB1F0' },
+  { min: 14, name: 'Blazing', c: '#EE5D8C' },
+  { min: 7, name: 'Burning', c: '#F26D4B' },
+  { min: 3, name: 'Kindled', c: '#F29A3E' },
+  { min: 1, name: 'Spark', c: '#E9B44C' }
+];
+const FREEZE_WHY = ['Sick', 'Emergency', 'Travel', 'Injury'];
+
+function streakHtml(s) {
+  const tier = STREAK_TIERS.find(x => s.streak >= x.min), i = tier ? STREAK_TIERS.length - STREAK_TIERS.indexOf(tier) : 0;
+  const next = s.milestone, pct = next ? s.streak / next : 1;
+  const R = 25, C = 2 * Math.PI * R;
+  const color = s.frozen ? 'var(--info)' : tier ? tier.c : 'var(--text-3)';
+  const tip = s.frozen ? 'Streak frozen' : tier ? `${tier.name}: ${s.streak} day${s.streak === 1 ? '' : 's'}${next ? `. ${next}-day bonus in ${next - s.streak}` : ''}` : 'No streak yet';
+  return `<div class="hab-streak ${s.frozen ? 'frozen' : ''} ${s.streak ? '' : 'zero'}" style="--sc:${color};--heat:${(i / STREAK_TIERS.length).toFixed(2)}" title="${esc(tip)}">
+      <div class="hs-ring"><svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="${R}" class="hs-trk"/>
+        <circle cx="29" cy="29" r="${R}" class="hs-arc" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - (s.streak ? pct : 0))).toFixed(2)}" transform="rotate(-90 29 29)"/></svg>
+        <div class="hs-in">${icon(s.frozen ? 'snow' : 'flame')}<b class="num">${s.streak}</b></div></div>
+      <span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>
+      <span class="hs-best">best ${s.longest}${s.bonus > 1 ? ` · ${s.bonus}× XP` : ''}</span>
+    </div>`;
+}
 
 function scheduleLabel(sch) {
   if (!sch || sch.type === 'daily') return 'Every day';
@@ -62,6 +89,7 @@ function habitMap(h) {
 
 function habitHtml(h, dueToday) {
   const s = E.habitStats(h), t = today(), diff = E.HABIT_DIFF[h.difficulty] || E.HABIT_DIFF.easy;
+  const iced = h.history[t] === 'rest' && !E.isRest(t), why = E.frozenReason(h, t);
   const week = [];
   for (let i = 6; i >= 0; i--) {
     const d = addDays(t, -i), v = h.history[d], due = E.isHabitDueOn(h, d);
@@ -70,18 +98,14 @@ function habitHtml(h, dueToday) {
   const gained = s.doneToday ? Math.round(diff.gain * s.bonus) : 0;
   const toNext = s.milestone ? s.milestone - s.streak : null;
   const openMap = ui.habOpen.has(h.id), openNotes = ui.habNotes.has(h.id), hasNotes = !!(h.notes || '').trim();
-  return `<article class="hab ${s.doneToday ? 'done' : ''} ${dueToday ? '' : 'off'}" data-id="${esc(h.id)}" data-flip="h-${esc(h.id)}" style="--c:${safeColor(h.color)}">
+  return `<article class="hab ${s.doneToday ? 'done' : ''} ${dueToday && !iced ? '' : 'off'} ${iced ? 'iced' : ''}" data-id="${esc(h.id)}" data-flip="h-${esc(h.id)}" style="--c:${safeColor(h.color)}">
     <button class="check lg ${s.doneToday ? 'on' : ''}" data-act="habit.toggle" data-id="${esc(h.id)}" ${dueToday ? '' : 'title="Not due today, but doing it still earns XP"'} aria-pressed="${s.doneToday}" aria-label="${esc(h.name)}">${icon('check')}</button>
     <div class="hab-main">
       <div class="hab-n-row"><div class="hab-n">${esc(E.label(h))}</div>${hasNotes && !openNotes ? `<button class="hab-note-peek ell" data-act="habit.notes" data-id="${esc(h.id)}" title="${esc(h.notes.trim())}">${icon('note')}<span class="ell">${esc(h.notes.trim().split('\n')[0])}</span></button>` : ''}</div>
-      <div class="tiny dim">${esc(scheduleLabel(h.schedule))} · ${diff.label}${h.lvXp > 0 ? ` · <span class="tone-accent">+${Math.round(h.lvXp * E.levelState().gain)} level XP</span>` : ''}${dueToday ? '' : s.doneToday ? ' · done on a day off' : ' · not due today'}</div>
+      <div class="tiny dim">${esc(scheduleLabel(h.schedule))} · ${diff.label}${h.lvXp > 0 ? ` · <span class="tone-accent">+${Math.round(h.lvXp * E.levelState().gain)} level XP</span>` : ''}${iced ? ` · <span class="hab-why">Frozen today${why ? `: ${esc(why)}` : ''}</span>` : dueToday ? '' : s.doneToday ? ' · done on a day off' : ' · not due today'}</div>
       <div class="hab-week">${week.join('')}</div>
     </div>
-    <div class="hab-streak ${s.streak >= 7 ? 'hot' : ''} ${s.frozen ? 'frozen' : ''}" title="${s.frozen ? 'Frozen for a rest day' : 'Current streak'}">
-      <div class="row" style="gap:4px;justify-content:center">${icon(s.frozen ? 'snow' : 'flame')}<b class="num">${s.streak}</b></div>
-      <span>${s.frozen ? 'streak frozen' : 'day streak'}</span>
-      <span class="dim">best ${s.longest}${s.bonus > 1 ? ` · ${s.bonus}× XP` : ''}</span>
-    </div>
+    ${streakHtml(s)}
     <div class="hab-xp">
       <div class="row between"><span><b>${s.lv.name}</b> <span class="dim">Lv ${s.lv.level}</span></span>
         <span class="${gained ? 'xp-gain' : 'dim'}">${gained ? `+${gained} XP today` : `+${s.nextGain} XP when done`}</span></div>
@@ -91,6 +115,7 @@ function habitHtml(h, dueToday) {
     </div>
     <div class="hab-act">
       <button class="icon-btn sm ${openNotes ? 'on' : ''} ${hasNotes ? 'has' : ''}" data-act="habit.notes" data-id="${esc(h.id)}" title="${hasNotes ? 'Notes' : 'Add notes'}" aria-expanded="${openNotes}" aria-label="Notes">${icon('note')}</button>
+      ${iced || (dueToday && !s.doneToday && !E.isRest(t)) ? `<button class="icon-btn sm ${iced ? 'on frz' : ''}" data-act="habit.freeze" data-id="${esc(h.id)}" title="${iced ? 'Unfreeze' : 'Freeze for today'}" aria-pressed="${iced}" aria-label="${iced ? 'Unfreeze' : 'Freeze for today'}">${icon('snow')}</button>` : ''}
       <button class="icon-btn sm ${openMap ? 'on' : ''}" data-act="habit.map" data-id="${esc(h.id)}" title="Habit map" aria-expanded="${openMap}" aria-label="Show map">${icon('calendar')}</button>
       <button class="icon-btn sm" data-act="habit.edit" data-id="${esc(h.id)}" title="Edit" aria-label="Edit habit">${icon('edit')}</button>
     </div>
@@ -100,26 +125,17 @@ function habitHtml(h, dueToday) {
   </article>`;
 }
 
-function summaryHtml() {
-  const st = S(), t = today(), due = E.habitsDue(t), done = due.filter(h => h.history[t] === 'done').length;
-  const sw = E.sweepStatus(), stats = st.habits.map(h => ({ h, s: E.habitStats(h) }));
-  const totalXp = stats.reduce((n, x) => n + x.s.xp, 0);
-  const todayXp = stats.reduce((n, x) => n + (x.s.doneToday ? Math.round((E.HABIT_DIFF[x.h.difficulty] || E.HABIT_DIFF.easy).gain * x.s.bonus) : 0), 0);
-  const best = stats.slice().sort((a, b) => b.s.streak - a.s.streak)[0];
-  let dueN = 0, doneN = 0;
-  for (let i = 1; i <= 30; i++) { const d = addDays(t, -i); if (E.isRest(d)) continue; const dd = E.habitsDue(d); dueN += dd.length; doneN += dd.filter(h => h.history[d] === 'done').length; }
-  const rest = E.isRest(t);
-  return `<div class="hab-sum">
-    <div class="card stat"><div>${ringHtml(due.length ? done / due.length * 100 : 0, { size: 62, stroke: 7, label: `${done} of ${due.length} habits done` })}</div>
-      <div><span class="eyebrow">Today</span><b class="num">${done}<small>/${due.length}</small></b><span>${rest ? 'Rest day, streaks are frozen' : done === due.length && due.length ? 'All done' : `${due.length - done} to go`}</span></div></div>
-    <div class="card stat ${sw.done ? 'lit' : ''}"><div class="stat-ico">${icon('flame')}</div>
-      <div><span class="eyebrow">Clean-sweep chain</span><b class="num">${sw.chain}<small> day${sw.chain === 1 ? '' : 's'}</small></b>
-        <span>${!due.length ? 'no habits due' : sw.done ? `+${sw.bonus} XP earned today` : `Do all ${due.length} today for +${sw.bonus} XP`}</span></div></div>
-    <div class="card stat"><div class="stat-ico">${icon('zap')}</div>
-      <div><span class="eyebrow">Habit XP</span><b class="num">${totalXp}</b><span>${todayXp ? `+${todayXp} earned today` : 'Nothing earned yet today'}</span></div></div>
-    <div class="card stat"><div class="stat-ico">${icon('gauge')}</div>
-      <div><span class="eyebrow">Longest live streak</span><b class="num">${best ? best.s.streak : 0}<small> days</small></b><span class="ell">${best && best.s.streak ? esc(best.h.name) : '-'} · 30-day rate ${dueN ? Math.round(doneN / dueN * 100) + '%' : '-'}</span></div></div>
-  </div>`;
+/** Today's habits as a ring: done against what is due (a frozen habit is not due). */
+function todayRing() {
+  const t = today(), due = E.habitsDue(t), done = due.filter(h => h.history[t] === 'done').length, left = due.length - done;
+  const all = due.length > 0 && !left, rest = E.isRest(t), p = due.length ? done / due.length : 0;
+  // drawn from where it last stood (or from empty as the tab comes in), then run to today's share in mount()
+  const from = ui.entering || ringWas == null ? 0 : ringWas;
+  return `<div class="hab-ring ${all ? 'all' : ''}" role="img" aria-label="${done} of ${due.length} habits done today">
+      <svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="58" class="ring-track" stroke-width="10"/>
+        <circle cx="64" cy="64" r="58" class="hr-arc ${!p && !from ? 'empty' : ''}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - from).toFixed(4)}" data-to="${(1 - p).toFixed(4)}" data-p="${p}" transform="rotate(-90 64 64)"/></svg>
+      <div class="hab-ring-in"><b class="num">${done}<small>/${due.length}</small></b><span>${rest ? 'rest day' : !due.length ? 'none due' : all ? 'all done' : `${left} left`}</span></div>
+    </div>`;
 }
 
 function openHabit(h) {
@@ -170,6 +186,15 @@ export default {
   // the newest weeks are on the right: start there when the map has to scroll
   mount(root) {
     root.querySelectorAll('.heat').forEach(el => { el.scrollLeft = el.scrollWidth; });
+    // the ring runs from where it stood to today's share; in from empty as the tab comes in
+    const arc = root.querySelector('.hr-arc');
+    if (arc) {
+      ringWas = +arc.dataset.p;
+      if (arc.getAttribute('stroke-dashoffset') !== arc.dataset.to) {
+        void getComputedStyle(arc).strokeDashoffset;          // settle the start, so the change below is a transition
+        arc.classList.remove('empty'); arc.style.strokeDashoffset = arc.dataset.to;
+      }
+    }
     // drag a habit to reorder it inside its own section
     const lists = root.querySelector('#hab-lists');
     if (lists) makeSortable(lists, {
@@ -186,18 +211,22 @@ export default {
     const due = st.habits.filter(h => E.isHabitDueOn(h, t)), off = st.habits.filter(h => !E.isHabitDueOn(h, t) && h.history[t] !== 'done');
     // a habit that has been ticked moves down to its own section, out of the way of what is left;
     // one done on a day it was not due joins it there
-    const todo = due.filter(h => h.history[t] !== 'done'), done = st.habits.filter(h => h.history[t] === 'done');
+    const iced = E.isRest(t) ? [] : due.filter(h => h.history[t] === 'rest');
+    const todo = due.filter(h => h.history[t] !== 'done' && !iced.includes(h)), done = st.habits.filter(h => h.history[t] === 'done');
     if (!st.habits.length) return `<div class="view-h"><h2>Habits</h2></div>
       <div class="card empty" style="padding:48px 16px">No habits yet. Start with one or two you can actually keep.<br><button class="btn primary" data-act="habit.new">${icon('plus')} Add a habit</button></div>`;
     return `<div class="view-h"><h2>Habits</h2><button class="btn sm primary" data-act="habit.new">${icon('plus')} Habit</button></div>
-      ${summaryHtml()}
-      <section class="card" style="margin:var(--gap) 0"><div class="card-h"><span class="eyebrow">Habit map · all habits · last ${WEEKS} weeks</span>
-        <span class="heat-legend tiny dim">none <i class="hc"></i><i class="hc" style="background:color-mix(in srgb, var(--accent) 45%, var(--card-3))"></i><i class="hc full" style="background:var(--accent)"></i> all · <i class="hc rest"></i> rest</span></div>
-        ${overallMap()}</section>
+      <section class="card hab-top" style="margin:0 0 var(--gap)">
+        <div class="card-h hab-top-h"><span class="eyebrow">Habit map · all habits · last ${WEEKS} weeks</span>
+          <span class="heat-legend tiny dim">none <i class="hc"></i><i class="hc" style="background:color-mix(in srgb, var(--accent) 45%, var(--card-3))"></i><i class="hc full" style="background:var(--accent)"></i> all · <i class="hc rest"></i> rest</span></div>
+        <div class="card-h hab-today-h"><span class="eyebrow">Today</span></div>
+        <div class="hab-top-map">${overallMap()}</div>
+        <div class="hab-today">${todayRing()}</div></section>
       <div id="hab-lists">
         ${todo.length ? `<div class="habs">${todo.map(h => habitHtml(h, true)).join('')}</div>`
-          : due.length ? `<div class="card empty hab-clear">${icon('check')} Every habit due today is done.</div>` : ''}
+          : due.length > iced.length ? `<div class="card empty hab-clear">${icon('check')} Every habit due today is done.</div>` : ''}
         ${done.length ? `<div class="eyebrow hab-sec">Done today · ${done.length}</div><div class="habs">${done.map(h => habitHtml(h, E.isHabitDueOn(h, t))).join('')}</div>` : ''}
+        ${iced.length ? `<div class="eyebrow hab-sec">Frozen today · ${iced.length}</div><div class="habs">${iced.map(h => habitHtml(h, true)).join('')}</div>` : ''}
         ${off.length ? `<div class="eyebrow hab-sec">Not due today</div><div class="habs">${off.map(h => habitHtml(h, false)).join('')}</div>` : ''}
       </div>`;
   }
@@ -208,6 +237,25 @@ registerActions({
   'habit.edit': d => { const h = S().habits.find(x => x.id === d.id); if (h) openHabit(h); },
   'habit.notes': d => { ui.habNotes.has(d.id) ? ui.habNotes.delete(d.id) : ui.habNotes.add(d.id); refresh(); },
   'habit.noteSave': (d, e, el) => { const h = S().habits.find(x => x.id === d.id); if (!h || (h.notes || '') === el.value.trim()) return; h.notes = el.value.trim(); touch(h); save(); },
+  'habit.freeze': d => {
+    const h = S().habits.find(x => x.id === d.id); if (!h) return;
+    if (h.history[today()] === 'rest') { E.unfreezeHabit(h.id); toast('Unfrozen', `${h.name} is due today again.`, { ms: 3000 }); return; }
+    openModal({
+      title: `Freeze ${E.label(h)} for today`, submit: 'Freeze today',
+      body: `<div class="field"><label for="frz-why">Reason</label>
+          <input class="input" id="frz-why" name="reason" maxlength="200" required autofocus placeholder="e.g. Down with a cold">
+          <div class="row wrap frz-chips">${FREEZE_WHY.map(w => `<button type="button" class="pill" data-why="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`,
+      onMount: el => el.querySelector('.frz-chips').addEventListener('click', e => {
+        const b = e.target.closest('[data-why]'); if (!b) return;
+        const inp = el.querySelector('#frz-why'); inp.value = b.dataset.why; inp.focus();
+      }),
+      onSubmit: f => {
+        const why = (f.reason || '').trim(); if (!why) return false;
+        E.freezeHabit(h.id, why);
+        toast('Frozen for today', `${h.name}: your streak holds.`, { kind: 'good', ms: 3500 });
+      }
+    });
+  },
   'habit.map': d => { ui.habOpen.has(d.id) ? ui.habOpen.delete(d.id) : ui.habOpen.add(d.id); refresh(); },
   'habit.delete': async d => {
     const st = S(), h = st.habits.find(x => x.id === d.id); if (!h) return;

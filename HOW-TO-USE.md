@@ -211,6 +211,8 @@ A kanban board (it used to be called Board). Drag tasks between columns. On a ph
 - **Activity.** A task can also name its own activity, which wins over its tag's. Leave it on "Follow the tag" for the usual behaviour.
 - **Priority.** Open a task and pick **Low**, **Medium** or **High**. A flag shows it beside the tag, in green, yellow or red (on Home's top tasks, right after the task's name). On the Tasks tab a High task also has a bold title, and High tasks breathe: a soft glow in their tag's colour swells and settles every few seconds. Turn it off under **Settings > Layout > High tasks breathe**. Home's top tasks show only the flag. A task goes to the top of its column when it is added as High, raised to High, or moved to another column while High; you can still drag it anywhere after that. **None** hides it.
 - **Steps.** Open a task and add steps. The task shows a progress bar. Click the bar to tick steps off without opening the task.
+- **Running a task** starts its timer from zero, even if the same activity is already running for another task: that task keeps the time it had, and the time goes to each task's total.
+- **Notes on the card.** A task's notes show beside its tag, cut short with ... when they do not fit; point at them for the whole note.
 - **Duplicate.** Open a task and press **Duplicate**. A new task opens with the same name, tag, estimate, deadline, notes and steps, ready to edit.
 - **Columns** can be renamed, recoloured, reordered, added and removed. With **Settings > Layout > Colour each column** on (the default), each column takes a faint tint of its own colour; turn it off for plain columns.
 - The **Done** column empties itself each morning. Turn that off under **Settings > Day & scoring** if you prefer to clear it by hand.
@@ -228,21 +230,27 @@ A kanban board (it used to be called Board). Drag tasks between columns. On a ph
 - Rate each session of a **Deep** activity from 1 to 5 with the dots. The rating decides how much XP the block pays (5/5 is full; see [XP](#xp)), and feeds your efficiency figure and the logbook. Upkeep and Tracked time are not rated.
 - **Colours.** An activity's editor has nineteen colours, red included, and the last swatch (the rainbow) opens your system's colour picker for any colour at all.
 
-Each activity has a weight: **Deep** earns full XP, **Upkeep** half, **Tracked** a token amount. Mark meals, naps and scrolling as a **break**: breaks never count as work and reset the combo.
+Each activity has a weight: **Deep** earns full XP, **Upkeep** half, **Tracked** a token amount. Mark meals, naps and scrolling as a **break**: breaks never count as work and reset the combo. Only **Deep** time counts toward your **focus hours** and the daily focus target.
 
-**Starting a break is challenged.** Press a break and you are asked to work 15 minutes first. **Take it anyway** starts it at once; **Work 15 minutes first** sends you a notification when the 15 minutes are up, and the break is then yours, unchallenged, for 45 minutes. Either choice is recorded. Choose when this happens under **Settings > Game > Breaks**: always (the default), only during a campaign, or never.
+**Starting a break is challenged.** Press a break and you are asked to work 15 minutes first. **Take it anyway** starts it at once; **Work 15 minutes first** sends you a notification when the 15 minutes are up, and the break is then yours, unchallenged, for 45 minutes. Either choice is recorded as **Stayed strong** or **Gave in**, and the count starts again each Monday. Choose when this happens under **Settings > Game > Breaks**: always (the default), only during a campaign, or never.
+
+A break you have earned is not challenged: within 30 minutes of finishing a Deep block (five minutes or longer) or a task, or once the day's focus hours reach your target.
+
+**Logging by hand.** The start is filled in where your last block ended. The time fields hold minutes only, so a start or end within a minute of another block's edge is moved onto that edge rather than refused as an overlap.
 
 ### Habits
 
 ![The Habits tab](docs/images/habits.jpg)
 
 - Each habit shows its **streak** and its **XP level** in full view, and what checking it today will earn.
+- **The streak changes as it grows.** Its colour climbs from the first day: amber for 1 to 2 days, orange from 3, red-orange from 7, pink from 14, blue from 30 and violet from 66. Its ring fills toward the next streak bonus (7, 14, 21, 30 and 66 days). Point at it for its name and how far the next bonus is.
+- **Freeze a habit for today.** Ill, an emergency, travelling? Press the snowflake on a habit that is due and give the reason (or pick Sick, Emergency, Travel or Injury). The habit moves to **Frozen today** with its reason, is no longer counted as due, and its streak holds instead of breaking. Press the snowflake again to unfreeze it. Ticking a frozen habit still counts.
 - **Not due today?** You can still tick it, and it still earns its XP. It moves to **Done today** marked "done on a day off". Unticking it leaves no miss behind.
 - **Notes.** Press the page icon on a habit to open its notes: why it matters, how you do it, what makes it easier. They save when you click away. Once written, the first line shows faintly beside the habit's name; press it to open the notes.
 - A habit can also pay **level XP** directly. Open the habit's editor and fill in **Level XP when done**: that amount goes to your level every day you tick it, on top of the share for habits as a whole.
 - A habit you tick moves down to **Done today**. Drag a habit to change the order within its section. On a phone, press and hold first.
 - The **clean-sweep chain** counts consecutive days on which you did every habit that was due. Each day in the chain adds to the bonus.
-- The **habit map** at the top shows all habits together. Press the calendar icon on a habit for its own map. Click any past day on a habit's own map to correct it.
+- The **habit map** at the top shows all habits together, with a ring beside it for today: how many of the habits due are done, and how many are left. Press the calendar icon on a habit for its own map. Click any past day on a habit's own map to correct it.
 - Longer streaks multiply the XP of a check-off: 1.1x from 7 days, 1.25x from 14, 1.5x from 21, 1.75x from 30, 2x from 66.
 
 ### Goals
@@ -438,6 +446,13 @@ Anything that bills on a schedule. It shows what you pay per month and per year 
 
 The week in numbers, a weekly self-rating, the journal, and your long-term record. **Copy weekly report** puts the whole week on the clipboard as plain text.
 
+- **Journal entries.** Press a saved entry to open it: the day's result and XP, Deep focus, tasks, habits and energy above what went right, what went wrong and the fix. The arrows step to the entry before or after. **Edit** puts it back in the form above.
+- **Half-year review**, twice a year: January to June and July to December. It opens on the half that is due (the one just ended, for a month after, until it is written), else the current one, and the arrows step between halves. **Due** shows in its last two weeks and the month after, until you write it.
+  - **The numbers** are filled in for you: Deep focus hours and the best month, days won and lost, habits kept, tasks done, milestones cleared and average sleep.
+  - **Where each area stands.** Rate work and study, health, relationships, money, growth, and fun and rest from 1 to 5. Last half's rating shows as a dashed dot, so you see what moved.
+  - **The questions** come from tried review methods: wins worth remembering and what you learned; what you set out to do against what happened, and why they differ (the After Action Review); what gave you energy and what drained you, to do more and less of (Tim Ferriss's Past Year Review); the few things that matter most next; and whether this is still the direction you want.
+  - Everything saves as you go. **Copy as text** puts the whole review on the clipboard.
+
 ## 8. How the scoring works
 
 ### XP
@@ -448,7 +463,7 @@ The week in numbers, a weekly self-rating, the journal, and your long-term recor
 | An hour of Upkeep | 7 |
 | An hour of Tracked time | about 2 |
 | A habit checked | 12 |
-| A task completed | 9 |
+| A task completed | 9, more if done inside its estimate, less if over (see below) |
 | Efficiency (average session rating) | up to 10 |
 | Clean sweep (every due habit done) | 15, plus 3 for each day in the chain, up to 45 |
 | Each logbook entry | 3 |
@@ -456,6 +471,8 @@ The week in numbers, a weekly self-rating, the journal, and your long-term recor
 | Social media beyond 20 minutes | minus 0.4 per minute |
 
 **Deep work pays by how focused it was.** From 23 November 2026, a Deep block of five minutes or more pays its full XP only when you rate it 5/5; 4/5 pays 80%, 3/5 60%, 2/5 40% and 1/5 20%. A block you have not rated yet, the running one included, pays as a 3/5, so rating is always worth doing: a 4 or a 5 earns more. The same share applies to the level XP for Deep work. Blocks from before that date keep paying as they always did, so your level does not move.
+
+**Tasks pay by how they went against their estimate.** Give a task an estimate and time it, and finishing it pays more the sooner you finish: 1% more for each 1% of the estimate left over, up to +50% at half the estimate or less. Running over pays less: 0.5% less for each 1% over, down to a quarter of the usual at two and a half times the estimate. A task with no estimate, or with under a minute timed against it, pays the usual. The amount is settled the moment you tick the task off, and a message says what it came to.
 
 Back-to-back work blocks (at most 10 minutes apart, at least 5 minutes each) build a **combo**: 1.2x for the second block, 1.4x for the third, up to 3x. A longer gap or a break resets it.
 

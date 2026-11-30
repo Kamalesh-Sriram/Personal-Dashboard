@@ -108,7 +108,8 @@ function renderView(entering = false) {
   // The tab makes its entrance again when what was drawn is replaced while it
   // was still coming in, or when it was only a loading placeholder: otherwise
   // the real content would snap into place with no motion at all.
-  if (!entering && (fx.entering() || root.querySelector('[data-loading]'))) entering = true;
+  // A loading placeholder being replaced by the real content is the tab's entrance.
+  if (!entering && root.querySelector('[data-loading]')) entering = true;
   // keep inner scroll positions, the focused field and unsaved typing across a re-render
   const scrolls = {}, typed = {};
   root.querySelectorAll('[data-scroll]').forEach(el => { scrolls[el.dataset.scroll] = [el.scrollLeft, el.scrollTop]; });
@@ -144,10 +145,23 @@ function scheduleRender(kind) {
   // Nor may it replace a button between the press and the release: the
   // click would land on nothing and whatever was being added would be lost.
   if (remote && (pressing || dragging())) { deferred = true; return; }
+  // While a tab is making its entrance, redraws that nobody asked for (a sync
+  // landing, data finishing loading in the background) wait until it is done,
+  // then glide in. Redrawing at once restarted the entrance, so a tab opened for
+  // the first time seemed to load two or three times. A redraw the owner caused
+  // (a press or a key in the last moment) still happens at once, unless the tab
+  // is replacing its loading placeholder.
+  if (fx.entering() && performance.now() - lastInput > 600 && !$('view').querySelector('[data-loading]')) {
+    clearTimeout(afterEntrance);
+    afterEntrance = setTimeout(() => scheduleRender(kind), Math.max(30, fx.enteringLeft() + 30));
+    return;
+  }
   if (queued) return;
   queued = true;
   requestAnimationFrame(() => { queued = false; deferred = false; renderAll(); });
 }
+let afterEntrance = 0, lastInput = 0;
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { lastInput = performance.now(); }, true));
 const flushDeferred = () => setTimeout(() => { if (deferred && !pressing) scheduleRender('ui'); }, 80);
 document.addEventListener('pointerdown', () => { pressing = true; }, true);
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pressing = false; if (deferred) flushDeferred(); }, true));

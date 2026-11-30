@@ -13,7 +13,7 @@ import { today, uid, slug, deepClone, setDayOffset, dayOffsetFor } from './util.
 import { mergeStates } from './merge.js';
 import { DEFAULT_CATS } from './fincalc.js';
 
-export const APP_VERSION = '5.6.3';
+export const APP_VERSION = '5.7.0';
 export const LS_KEY = 'hq.v5.state';
 const DEVICE_KEY = 'hq.v5.device';
 
@@ -44,8 +44,8 @@ export const DEFAULT_RANKS = [
   { lv: 6,  at: 25,  name: 'Apprentice',   color: '#4ADE80' },
   { lv: 16, at: 60,  name: 'Expert',       color: '#38BDF8' },
   { lv: 31, at: 120, name: 'Elite',        color: '#A78BFA' },
-  { lv: 51, at: 200, name: 'Master',       color: '#F5B544' },
-  { lv: 76, at: 320, name: 'Grand Master', color: '#FF5D73' }
+  { lv: 51, at: 200, name: 'Master',       color: '#FF5D73' },
+  { lv: 76, at: 320, name: 'Grand Master', color: '#F2C14C' }
 ];
 export const RANK_COLORS = DEFAULT_RANKS.map(r => r.color);
 /* What earns level XP. See the LEVEL section of engine.js. */
@@ -129,7 +129,7 @@ export function defaultState() {
     activities: [],
     habits: [],
     goals: [],
-    gym: { split: [], focus: [], weekGoal: 3 },            // your split, in order, and the lifts you follow (the history itself is on the device: see gym.js)
+    gym: { split: [], focus: [], track: [], targets: {}, weekGoal: 3 },  // your split, the lifts you followed, the ones on charts { key, m }, and targets: key -> measure -> { v, at, hit } (the history itself is on the device: see gym.js)
     shopping: [],                              // { id, name, kind, qty, bought, boughtAt, expires, life, expired }
     finance: { cats: deepClone(DEFAULT_CATS), rules: [] },   // the transactions themselves are not in this document (see fin.js)
     subs: [],
@@ -220,6 +220,9 @@ export function normalize(st) {
     rk.forEach((r, i) => { r.lv = i === 0 ? 1 : even ? DEFAULT_RANKS[i].lv : Math.min(99, 1 + Math.round(99 * Math.pow(i / rk.length, 1.7))); });
   }
   rk.forEach((r, i) => { if (!/^#[0-9a-f]{6}$/i.test(r.color || '')) r.color = RANK_COLORS[Math.min(RANK_COLORS.length - 1, Math.round(i / Math.max(1, rk.length - 1) * (RANK_COLORS.length - 1)))]; });
+  // Master and Grand Master swapped colours, so the top rank is gold. Only ranks still on the old defaults move.
+  const ms = rk.find(r => r.name === 'Master' && /^#f5b544$/i.test(r.color)), gm = rk.find(r => r.name === 'Grand Master' && /^#ff5d73$/i.test(r.color));
+  if (ms && gm) { ms.color = '#FF5D73'; gm.color = '#F2C14C'; }
   // Level values from the trial of this version, which had its own cost per level: start from the defaults.
   if (fresh.settings.level.base !== undefined || fresh.settings.level.step !== undefined) fresh.settings.level = { ...DEFAULT_LEVEL };
   return fresh;

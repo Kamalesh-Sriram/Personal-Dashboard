@@ -1,7 +1,7 @@
 /* Engine and merge tests. No browser needed:  npm test  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultState, _setStateForTests, S, resyncClock } from '../app/js/store.js';
+import { defaultState, _setStateForTests, S, resyncClock, normalize } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, ymd, deepClone } from '../app/js/util.js';
@@ -596,4 +596,17 @@ test('a half-year review syncs whole: the copy written to last wins', () => {
   const m = mergeStates(a, b);
   assert.deepEqual(m.halfReviews['2026-H2'], { ratings: { Health: 4 }, at: 2 });   // a cleared answer stays cleared
   assert.equal(m.halfReviews['2026-H1'].wins, 'spring');
+});
+
+test('Master and Grand Master on the old default colours swap, so the top rank is gold; your own colours stay', () => {
+  const old = defaultState();
+  old.settings.ranks.find(r => r.name === 'Master').color = '#F5B544';
+  old.settings.ranks.find(r => r.name === 'Grand Master').color = '#FF5D73';
+  const n = normalize(deepClone(old)).settings.ranks;
+  assert.equal(n.find(r => r.name === 'Master').color, '#FF5D73');
+  assert.equal(n.find(r => r.name === 'Grand Master').color, '#F2C14C');
+  old.settings.ranks.find(r => r.name === 'Master').color = '#123456';
+  const mine = normalize(deepClone(old)).settings.ranks;
+  assert.equal(mine.find(r => r.name === 'Master').color, '#123456');
+  assert.equal(mine.find(r => r.name === 'Grand Master').color, '#FF5D73');
 });

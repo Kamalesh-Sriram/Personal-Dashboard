@@ -4,7 +4,7 @@ import { S, save, touch, tombstone } from '../store.js';
 import * as E from '../engine.js';
 import { registerActions, openModal, closeModal, confirmDialog, segHtml, toast } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, uid, fmtDur, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
+import { esc, today, addDays, uid, fmtDur, fmtMins, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { dayRing } from '../charts.js';
 import { makeSortable, reorderWithin } from '../drag.js';
@@ -88,7 +88,7 @@ function ringHtmlFor(date, draw = false) {
     <div class="ring-stats">
       <div><span>Focus</span><b>${fmtDur(E.focusMsOn(date))}</b></div>
       <div><span>Largest gap</span><b class="tone-${biggest >= 120 ? 'bad' : biggest >= 60 ? 'warn' : 'good'}">${fmtDur(biggest * 60000)}</b>${biggest > 0 ? `<i>from ${fmtMinOfDay(at, h24())}</i>` : ''}</div>
-      <div><span>First deep block</span><b>${E.ttfbFor(date) === null ? '-' : '+' + E.ttfbFor(date) + 'm'}</b></div>
+      <div><span>First deep block</span><b>${E.ttfbFor(date) === null ? '-' : '+' + fmtMins(E.ttfbFor(date))}</b></div>
     </div>`;
 }
 /** The middle of the ring: the day's total, or the block pointed at or

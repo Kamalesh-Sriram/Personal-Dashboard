@@ -217,24 +217,25 @@ let lvTimer = 0;
 /** Covers the page for a few seconds: the old number leaves, the new one lands, the rank and the bar
  *  follow. A press, Escape or Enter ends it early. Returns false when motion is off or the page is
  *  not being looked at, so the caller can say it another way. */
-export function levelUp({ from, to, rank, color, ranked = false, pct = 0, next = '' }) {
+export function levelUp({ from, to, rank, color, ranked = false, pct = 0, next = '', kicker = '', cls = '' }) {
   const m = motion();
   if (m === 'off' || document.hidden) return false;
   clearTimeout(lvTimer);
   document.querySelectorAll('.lvup').forEach(x => x.remove());
   const el = document.createElement('div');
-  el.className = 'lvup' + (ranked ? ' ranked' : '') + (m === 'subtle' ? ' calm' : '');
+  el.className = 'lvup' + (ranked ? ' ranked' : '') + (cls ? ' ' + cls : '') + (m === 'subtle' ? ' calm' : '');
   el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
   if (color) el.style.setProperty('--rk', color);
   let rays = '<u></u><u></u>';
   for (let i = 0; i < 14; i++) rays += `<i style="--a:${Math.round(i * (360 / 14))}deg"></i>`;
   el.innerHTML = `<div class="lvup-in">
-      <div class="lvup-k">${ranked ? 'Rank up' : 'Level up'}</div>
+      <div class="lvup-k"></div>
       <div class="lvup-n"><span class="lvup-rays" aria-hidden="true">${rays}</span><span class="lvup-old" aria-hidden="true"></span><b></b></div>
       <div class="lvup-line"></div>
       <div class="lvup-rank"></div>
       <div class="lvup-bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></div>
       <div class="lvup-s"></div></div>`;
+  el.querySelector('.lvup-k').textContent = kicker || (ranked ? 'Rank up' : 'Level up');
   el.querySelector('.lvup-old').textContent = from;
   el.querySelector('.lvup-n b').textContent = to;
   el.querySelector('.lvup-rank').textContent = rank;

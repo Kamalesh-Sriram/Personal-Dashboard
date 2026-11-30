@@ -453,5 +453,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 @keyframes lvup-ring { from { transform: scale(.45); opacity: .9; } to { transform: scale(2.8); opacity: 0; } }
 @keyframes lvup-ray { 0% { opacity: 0; transform: rotate(var(--a)) translateY(96px) scaleY(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(250px) scaleY(1); } }
 /* the calmer setting: the same words, faded in, nothing flying */
+/* a gym target reached: the same moment, sized for a weight instead of a level */
+.lvup.target .lvup-n { height: clamp(90px, 17vw, 150px); }
+.lvup.target .lvup-old, .lvup.target .lvup-n b { font-size: clamp(54px, 11vw, 112px); white-space: nowrap; }
 .lvup.calm .lvup-rays, .lvup.calm .lvup-old { display: none; }
 .lvup.calm .lvup-in > *, .lvup.calm .lvup-n b, .lvup.calm .lvup-bar i { animation: fade .5s ease both; }

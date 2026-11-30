@@ -411,14 +411,88 @@ registerActions({
 
 
 /* ══════════════════════ LEVEL: the window behind the top-bar badge ══════════════════════ */
+/* a picked column or point (the level week, the gym weeks, a lift chart) lets go when you click anywhere else */
+document.addEventListener('click', e => {
+  if (e.target.closest('.xw-col, .gym-week-bar, .lt-hit')) return;
+  document.querySelectorAll('.xw-col.sel, .gym-week-bar.sel, .lt-hit.sel').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('.xw-plot.picking, .gym-weeks.picking, .lt-plot.picking').forEach(p => p.classList.remove('picking'));
+});
+/** Today's XP against yesterday's: the number and which way it went. */
+function xpCompare(lv) {
+  const t = lv.today.total, y = lv.days.length > 1 ? lv.days[lv.days.length - 2].total : 0, diff = t - y;
+  const dir = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
+  return `<div class="xp-cmp">
+      <div><span class="label">XP today</span><div class="xc-num ${t < 0 ? 'neg' : ''}">${xpSign(t)}<small>XP</small></div></div>
+      <div class="xc-trend ${dir}">${dir === 'flat' ? 'Level with yesterday' : `${icon(dir)}${xpSign(diff)} XP<small>vs yesterday</small>`}</div>
+    </div>`;
+}
+/* Each rank's colour as a two-stop gradient, the same in every theme. The second stop is an
+ * analogous hue 30 to 60 degrees round the wheel and deeper than the first, so the blend
+ * (done in OKLCH) stays clean instead of passing through grey. The line is a warm or cool
+ * colour opposite the pair, so it reads over the columns. */
+const RANK_PAIRS = {
+  '#9aa7b4': ['#B7C4D8', '#5A67A8', '#F2B24C'],   // Novice: silver into slate indigo
+  '#4ade80': ['#4ADE80', '#0E9F8E', '#F2B24C'],   // Apprentice: green into teal
+  '#38bdf8': ['#38BDF8', '#5B4BF5', '#F2B24C'],   // Expert: sky into indigo
+  '#a78bfa': ['#A78BFA', '#C935B4', '#F2C14C'],   // Elite: violet into magenta
+  '#ff5d73': ['#FF6A5C', '#C41E3A', '#F2C14C'],   // Master: coral red into crimson
+  '#f2c14c': ['#F7D774', '#C08A1E', '#38BDF8'],   // Grand Master: gold, pale into deep
+  '#f5b544': ['#F7D774', '#C08A1E', '#38BDF8']    // the old amber reads as gold too
+};
+function rankGrad(color) {
+  const hex = String(color || '').trim().toLowerCase(), m = /^#([0-9a-f]{6})$/.exec(hex);
+  if (RANK_PAIRS[hex]) { const [c1, c2, ln] = RANK_PAIRS[hex]; return { c1, c2, ln }; }
+  if (!m) return { c1: '#38BDF8', c2: '#5B4BF5', ln: '#F2B24C' };
+  // a colour of your own: pair it the same way
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn, sat = dd ? dd / (1 - Math.abs(2 * l - 1)) : 0;
+  const h = ((!dd ? 220 : mx === r ? 60 * (((g - b) / dd) % 6) : mx === g ? 60 * ((b - r) / dd + 2) : 60 * ((r - g) / dd + 4)) + 360) % 360;
+  const warm = h < 75 || h > 300;
+  return { c1: hex, c2: `hsl(${Math.round((h + (warm ? -40 : 50) + 360) % 360)} ${sat < .25 ? 40 : 78}% 50%)`, ln: warm ? '#38BDF8' : '#F2B24C' };
+}
+const xpSign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString();
+/** The last seven days as columns, with the seven-day average drawn over them as a line,
+ *  and when level 100 falls at this week's pace. Tap a column for its XP. */
+function xpWeek(lv) {
+  const by = Object.fromEntries(lv.days.map(x => [x.d, x.total])), t = today();
+  const avgTo = d => { const v = []; for (let i = 0; i < 7; i++) { const k = addDays(d, -i); if (k in by) v.push(by[k]); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(t, i - 6); return { d, v: d in by ? by[d] : null, avg: d in by ? avgTo(d) : null }; });
+  const avg = avgTo(t) || 0, prev = avgTo(addDays(t, -7));
+  const vals = week.flatMap(x => x.v == null ? [] : [x.v, x.avg]);
+  const lo = Math.min(0, ...vals), hi = Math.max(1, ...vals) * 1.18, pos = v => (v - lo) / (hi - lo) * 100;
+  const pts = week.map((x, i) => x.avg == null ? null : [i * 100 + 50, 100 - pos(x.avg)]).filter(Boolean);
+  // a Catmull-Rom curve through the points, as cubic Béziers
+  const path = pts.map((p, i) => { if (!i) return `M${p[0]},${p[1].toFixed(2)}`;
+    const a = pts[i - 2] || pts[i - 1], b = pts[i - 1], c = p, d = pts[i + 1] || p;
+    return `C${b[0] + (c[0] - a[0]) / 6},${(b[1] + (c[1] - a[1]) / 6).toFixed(2)} ${c[0] - (d[0] - b[0]) / 6},${(c[1] - (d[1] - b[1]) / 6).toFixed(2)} ${c[0]},${c[1].toFixed(2)}`; }).join(' ');
+  const trend = prev == null || Math.round(avg) === Math.round(prev) ? '' : `<em class="${avg > prev ? 'up' : 'down'}">${icon(avg > prev ? 'up' : 'down')}${xpSign(avg - prev)}</em>`;
+  // level 100 at this week's pace
+  const left = Math.max(0, E.levelStart(E.LEVEL_MAX) - lv.xp);
+  let eta;
+  if (lv.level >= E.LEVEL_MAX) eta = 'You have reached level 100.';
+  else if (avg <= 0) eta = 'At this rate, you will not reach level 100.';
+  else { const n = Math.ceil(left / avg);
+    eta = `At this rate, you will reach level 100 in <b>${n > 365 ? `${(n / 365).toFixed(1)} years` : `${n} ${n === 1 ? 'day' : 'days'}`}</b>, around ${fmtDate(addDays(t, n), { month: 'long', year: 'numeric' })}.`; }
+  const g = rankGrad(lv.rank.cur.color);
+  return `<div class="xw" style="--c1:${g.c1};--c2:${g.c2};--ln:${g.ln}">
+      <div class="xw-head"><span class="label"><i class="xw-key"></i>Weekly average</span><div class="xw-num">${xpSign(avg)}<small>XP a day</small>${trend}</div></div>
+      <div class="xw-plot">
+        ${lo < 0 ? `<div class="xw-zero" style="bottom:${pos(0)}%"></div>` : ''}
+        ${week.map((x, i) => x.v == null ? `<div class="xw-col"></div>` : `<button type="button" class="xw-col${x.d === t ? ' now' : ''}" style="--d:${i}" data-act="xw.pick" aria-label="${esc(fmtDate(x.d))}: ${xpSign(x.v)} XP">
+            <i class="gbar${x.v < 0 ? ' neg' : ''}" style="bottom:${pos(Math.min(0, x.v))}%;height:${Math.max(1.5, Math.abs(pos(x.v) - pos(0)))}%"></i>
+            <b class="xw-val" style="bottom:${pos(Math.max(0, x.v))}%">${xpSign(x.v)} XP</b></button>`).join('')}
+        ${pts.length > 1 ? `<svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" vector-effect="non-scaling-stroke"/></svg>` : ''}
+        ${week.map((x, i) => x.avg == null ? '' : `<span class="xw-pt" style="--d:${i};left:${(i + .5) / 7 * 100}%;bottom:${pos(x.avg)}%"></span>`).join('')}
+      </div>
+      <div class="xw-days">${week.map(x => `<span class="${x.d === t ? 'now' : ''}">${x.d === t ? 'Today' : fmtDate(x.d, { weekday: 'short' })}</span>`).join('')}</div>
+      <div class="xw-eta">${eta}</div>
+    </div>`;
+}
 const LV_PARTS = [['mission', 'Mission'], ['habits', 'Habits kept'], ['linked', 'Linked habits'], ['deep', 'Deep work'], ['milestones', 'Milestones'], ['tasks', 'Tasks'], ['result', 'Day result']];
 export function openLevel() {
   const st = S(), lv = E.levelState();
   const ranks = [...st.settings.ranks].sort((a, b) => (a.lv || 1) - (b.lv || 1));
   const parts = LV_PARTS.filter(([k]) => lv.today.parts[k] !== 0);
-  const max = Math.max(1, ...lv.days.map(x => Math.abs(x.total)));
-  const sb = E.scoreboard(), deepH = st.activities.filter(E.isDeep).reduce((n, a) => n + (a.sessions || []).reduce((k, s) => k + s.dur, 0), 0) / 3600000;
-  const cleared = st.goals.reduce((n, g) => n + (g.milestones || []).filter(m => m.doneAt).length, 0);
   openModal({
     title: `Level ${lv.level}`, cancel: 'Close', wide: true,
     left: `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns XP</button>`,
@@ -428,18 +502,10 @@ export function openLevel() {
           <div class="lv-bar" style="height:5px;margin:10px 0 7px"><i style="width:${lv.pct}%"></i></div>
           <div class="row between small muted"><span>${lv.level >= E.LEVEL_MAX ? 'The top level' : `${lv.into} of ${lv.need} XP to level ${lv.level + 1}`}</span><span>${lv.xp.toLocaleString()} XP in total</span></div></div>
       </div>
-      <div class="telemetry three">
-        <div><span>Today</span><b class="${lv.today.total < 0 ? 'tone-bad' : 'tone-good'}">${lv.today.total >= 0 ? '+' : ''}${lv.today.total} XP</b><i>so far</i></div>
-        <div><span>Next rank</span><b>${lv.rank.next ? esc(lv.rank.next.name) : 'None left'}</b><i>${lv.rank.next ? `at level ${lv.rank.next.lv}, ${lv.toNextRank.toLocaleString()} XP away` : 'you hold the highest'}</i></div>
-        <div><span>Days won</span><b>${sb.w}</b><i>${sb.l} lost</i></div>
-        <div><span>Deep work</span><b>${Math.round(deepH)}h</b><i>logged in total</i></div>
-        <div><span>Milestones</span><b>${cleared}</b><i>cleared</i></div>
-        <div><span>Earned and lost</span><b>${lv.earned.toLocaleString()}</b><i>${lv.lost ? `${lv.lost.toLocaleString()} lost to bad days` : 'nothing lost yet'}</i></div>
-      </div>
+      ${xpCompare(lv)}
       <div><div class="label" style="margin-bottom:6px">Where today's XP came from</div>
         <div class="row wrap">${parts.map(([k, n]) => `<span class="pill ${lv.today.parts[k] < 0 ? 'bad' : ''}">${n} ${lv.today.parts[k] > 0 ? '+' : ''}${lv.today.parts[k]}</span>`).join('') || '<span class="muted">Nothing yet today.</span>'}</div></div>
-      <div><div class="label" style="margin-bottom:6px">Last ${lv.days.length} days</div>
-        <div class="lv-days">${lv.days.map((x, i) => `<div style="--d:${i}" title="${esc(fmtDate(x.d))}: ${x.total >= 0 ? '+' : ''}${x.total} XP"><i class="${x.total < 0 ? 'neg' : ''}" style="height:${Math.max(x.total ? 6 : 2, Math.abs(x.total) / max * 100)}%"></i><span>${fmtDate(x.d, { weekday: 'narrow' })}</span></div>`).join('')}</div></div>
+      <div><div class="label" style="margin-bottom:6px">Last week</div>${xpWeek(lv)}</div>
       <div><div class="label" style="margin-bottom:6px">Ranks</div>
         <div class="lv-ranks">${ranks.map((r, i) => { const to = ranks[i + 1] ? ranks[i + 1].lv - 1 : E.LEVEL_MAX, on = r === lv.rank.cur, past = lv.level > to;
           return `<div class="${on ? 'on' : past ? 'past' : ''}" style="--rk:${safeColor(r.color, 'var(--accent)')}"><b>${esc(r.name)}</b><span>${r.lv === to ? `level ${r.lv}` : `levels ${r.lv} to ${to}`}</span></div>`; }).join('')}</div></div>`
@@ -447,6 +513,8 @@ export function openLevel() {
 }
 registerActions({
   'level.open': () => openLevel(),
+  // a column of the week tapped: show its XP above it (tap again to hide)
+  'xw.pick': (d, e, el) => { const on = !el.classList.contains('sel'); el.parentElement.querySelectorAll('.xw-col.sel').forEach(c => c.classList.remove('sel')); el.classList.toggle('sel', on); el.parentElement.classList.toggle('picking', on); },
   'level.settings': () => { closeModal(); ui.settingsTab = 'game'; location.hash = '#/settings'; refresh(); }
 });
 

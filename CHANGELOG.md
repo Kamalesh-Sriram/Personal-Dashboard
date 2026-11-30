@@ -2,7 +2,7 @@
 
 Each entry may end with an **After updating** line: something to do once, after your copy has the new version.
 
-## Unreleased
+## 5.7.0
 
 ### Fixed
 
@@ -10,10 +10,17 @@ Each entry may end with an **After updating** line: something to do once, after 
 - **Focus hours counted every kind of work.** Only Deep time counts now, toward the daily target, the break rules and the stats.
 - **Starting a task while its activity was already running** carried on the running clock, and the time already counted was credited to the new task. A different task now closes the block so far (it stays with its task) and starts from zero.
 - **A running task** is outlined in green on every side, over its tag's colour.
+- **Track:** the first deep block read in minutes only (+689m). It reads in hours and minutes now (+11h 29m).
+- **Level window:** the rank tiles had no left border. They are outlined on every side again.
 - **Log time by hand refused the time it suggested.** The start was filled in where the last block ended, but the time field holds minutes, so it fell a few seconds inside that block and was called an overlap. A start or end within a minute of another block now lands on its edge.
 
 ### Added
 
+- **Level window:** today's XP and how it compares with yesterday's, with an arrow for which way it went. It replaces the six figures that sat there (next rank, days won, Deep work, milestones, earned and lost).
+- **Level window:** the last week as glowing columns, one a day, with the seven-day average drawn over them as a line and the weekly average above. Tap a column for that day's XP. Each rank has its own two-colour pair, the same in every theme and campaign. Below the chart, when you reach level 100 at this week's pace, in days, or in years past a year.
+- **Ranks:** Grand Master is gold and Master is rose (they were the other way round). Ranks still on the old colours move over by themselves; colours you chose yourself stay.
+- **Gym: lift charts** replace Your regular lifts. Each follows one exercise you pick, plotting the top set, the estimated max or the volume, with axes in kg (or reps, or time). The line goes green as it climbs and red as it falls, point at or tap any session for its date, value and set. Set a target with the crosshair: it shows as a dashed line, gold until you reach it and green after, and reaching it gets the same moment as a level up. Add as many as you like: two to a row, an odd one out full width. Changing or adding one draws in only that chart. The four numbers under the 12 weeks are gone; the weeks won among them sit beside the title.
+- **Gym:** the last 12 weeks are glowing columns that fade into the card: green when the goal was met, rose when it was not. The week under way follows the same rule. Tap a week for its workouts, volume and start date.
 - **Habits:** freeze a habit for today with a reason (Sick, Emergency, Travel, Injury or your own). It is not due, and its streak holds.
 - **Habits:** the streak is a ring that changes colour as it grows, from day 1 to 66, and fills toward the next streak bonus.
 - **Habits:** a ring beside the habit map shows today's habits done and left. It draws in as the tab opens and runs to its new place when you tick a habit. The map's legend sits beside its title, and a line sets the ring apart from the map.

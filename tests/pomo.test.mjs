@@ -7,7 +7,7 @@ import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
-import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps } from '../app/js/pomocalc.js';
+import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
 const F = () => defaultSettings().focus;
@@ -715,4 +715,35 @@ test('the ladder steps parse and clamp', () => {
   assert.deepEqual(parseSteps('1,2'), [5, 5]);
   assert.equal(parseSteps('10,20,30,40,50,60,70,80,90,100').length, 8);
   assert.deepEqual(parseSteps('nothing'), []);
+});
+
+test('pomoAlerts plans block end, break end and grace end', () => {
+  const plan = planFrom({ ...F(), preset: 'classic' });
+  const focus = { ...fphase(t0, 25), end: null };
+  const f = pomoAlerts({ id: 'a', plan, phases: [focus] }, t0 + MIN, { graceMin: 2 });
+  assert.equal(f.length, 1);
+  assert.equal(f[0].key, 'pomo:a:0:block');
+  assert.equal(f[0].at, t0 + 25 * MIN);
+  assert.equal(f[0].title, 'Your block is done.');
+  assert.equal(f[0].body, 'Keep going, or take 5 minutes off.');
+  const brk = { k: 'b', start: t0 + 25 * MIN, planMs: 5 * MIN, end: null, step: null, long: false, choice: null, over: false, rate: null };
+  const p = { id: 'a', plan, phases: [fphase(t0, 25, { choice: 'break' }), brk] };
+  const b = pomoAlerts(p, t0 + 26 * MIN, { graceMin: 2, next: 'Email supervisor' });
+  assert.deepEqual(b.map(x => [x.key, x.at]), [['pomo:a:1:break', t0 + 30 * MIN], ['pomo:a:1:grace', t0 + 32 * MIN]]);
+  assert.equal(b[0].title, 'Your break is over.');
+  assert.equal(b[0].body, 'Next up: Email supervisor.');
+  assert.equal(b[1].body, 'After this, your break counts as an escape.');
+  assert.equal(pomoAlerts(p, t0 + 26 * MIN, { graceMin: 2 })[0].body, 'Time for your next block.');
+  assert.equal(pomoAlerts(p, t0 + 26 * MIN, { graceMin: 2, comboText: '×1.4' })[1].body, 'Come back now to keep your ×1.4 combo.');
+});
+
+test('pomoAlerts keeps only future moments and skips kept or closed phases', () => {
+  const plan = planFrom({ ...F(), preset: 'classic' });
+  const brk = { k: 'b', start: t0, planMs: 5 * MIN, end: null, step: null, long: false, choice: null, over: false, rate: null };
+  const p = { id: 'a', plan, phases: [fphase(t0 - 30 * MIN, 25, { choice: 'break' }), brk] };
+  assert.deepEqual(pomoAlerts(p, t0 + 6 * MIN, { graceMin: 2 }).map(x => x.key), ['pomo:a:1:grace']);
+  assert.equal(pomoAlerts(p, t0 + 8 * MIN, { graceMin: 2 }).length, 0);
+  const kept = { id: 'a', plan, phases: [{ ...fphase(t0, 25, { choice: 'keep' }), end: null }] };
+  assert.equal(pomoAlerts(kept, t0 + MIN, { graceMin: 2 }).length, 0);
+  assert.equal(pomoAlerts({ id: 'a', plan, phases: [fphase(t0, 25)] }, t0 + MIN, { graceMin: 2 }).length, 0);
 });

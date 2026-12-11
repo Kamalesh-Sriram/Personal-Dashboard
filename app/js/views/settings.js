@@ -234,6 +234,7 @@ function notifyHtml() {
       ${row('Night debrief', `Opens at this time. ${n.debriefAt ? 'Clear the time to go back to 30 minutes before your window closes.' : 'It stays 30 minutes before your window closes until you pick a time.'}`,
         `<div class="row">${toggle('settings.notify.debrief', n.debrief)}<input class="input" type="time" value="${minToHm(E.debriefMin())}" data-change="set.time" data-path="settings.notify.debriefAt" aria-label="Night debrief time"></div>`)}
       ${row('Subscription payments', 'The day before, at 10:00.', toggle('settings.notify.subs', n.subs))}
+      ${row('Pomodoro alerts', 'When a block or a break ends.', toggle('settings.notify.pomo', n.pomo !== false))}
       ${row('Running timer', 'Keeps a notification showing what is running and for how long. It refreshes about once a minute and cannot tick live.', toggle('settings.notify.timer', n.timer))}
     </section>
     ${linesHtml()}`;

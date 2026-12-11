@@ -71,6 +71,21 @@ export function overrunAt(p, graceMin) {
   return ph && ph.k === 'b' ? ph.start + ph.planMs + graceMin * MIN : null;
 }
 
+/** Phone alerts still ahead for the open phase: block end, break end, and the end of the grace. */
+export function pomoAlerts(p, now, { graceMin = 2, next = '', comboText = '' } = {}) {
+  const i = p.phases.findIndex(ph => ph.end == null);
+  if (i < 0) return [];
+  const ph = p.phases[i], end = ph.start + ph.planMs, row = (kind, at, title, body) => ({ key: `pomo:${p.id}:${i}:${kind}`, at, title, body });
+  const out = [];
+  if (ph.k === 'f') {
+    if (ph.choice !== 'keep') out.push(row('block', end, 'Your block is done.', `Keep going, or take ${Math.round(breakFor(p, i, ph.planMs).ms / MIN)} minutes off.`));
+  } else {
+    out.push(row('break', end, 'Your break is over.', next ? `Next up: ${next}.` : 'Time for your next block.'));
+    out.push(row('grace', end + graceMin * MIN, 'Come back now.', comboText ? `Come back now to keep your ${comboText} combo.` : 'After this, your break counts as an escape.'));
+  }
+  return out.filter(x => x.at > now);
+}
+
 /** The session ring as arcs: a ladder is one cycle of steps and breaks sized by the plan, a preset one arc for the open phase.
     from/to are fractions of the ring clockwise from the top; ci is the block colour 0..4 (-1 for breaks). */
 export function ringSegments(p, now) {

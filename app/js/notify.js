@@ -25,6 +25,8 @@ import * as E from './engine.js';
 import { toast, runAction, modalOpen } from './ui.js';
 import { today, debounce, ymd, parseYmd, dateOf, minOfDay, clockToDayMin } from './util.js';
 import * as Sync from './sync.js';
+import * as Pomo from './pomo.js';
+import { pomoAlerts } from './pomocalc.js';
 
 const hasNotif = typeof Notification !== 'undefined';
 const hasSW = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
@@ -306,6 +308,12 @@ function buildPlan() {
       add({ dedupe_key: `sub:${x.id}:${ymd(due)}`, send_at: atMin(at), title: 'Payment tomorrow', body: `${x.name} will charge ${x.amount} ${x.currency || st.settings.currency} tomorrow.`, tag: 'hq-sub' });
     });
   }
+  const pomo = g.pomo;
+  if (cfg.pomo && pomo) {
+    const mult = E.dayScore(t).combo.mult, next = (Pomo.entries(pomo).find(e => !e.done) || {}).text || '';
+    pomoAlerts(pomo, Date.now(), { graceMin: st.settings.focus.grace, next, comboText: mult > 1 ? `×${mult.toFixed(1)}` : '' })
+      .forEach(a => add({ dedupe_key: a.key, send_at: new Date(a.at).toISOString(), title: a.title, body: a.body, tag: 'hq-pomo' }));
+  }
   if (cfg.timer) {
     if (running) {
       const end = parseYmd(t); end.setMinutes(w.end);
@@ -333,7 +341,8 @@ function fingerprint() {
   return [t, st.game.campaign.on, st.settings.window.start, st.settings.window.end, st.settings.nudgeMins, JSON.stringify(st.settings.notify), Math.round(E.focusMsOn(t) / 900000),
     r ? r.id + '@' + r.lastStart + '@' + E.runningTaskName(r) : '-', E.hasMission(t), E.isRest(t), st.game.notif.debrief === t,
     E.habitsDue(t).filter(h => h.history[t] !== 'done').length, Math.round(E.dayXP(t) / 25), st.game.notif.ahead === t, Math.round(E.dayScore(t).combo.mult * 10),
-    (st.subs || []).map(x => x.id + ':' + x.anchor + ':' + (x.remind !== false)).join(',')].join('|');
+    (st.subs || []).map(x => x.id + ':' + x.anchor + ':' + (x.remind !== false)).join(','),
+    st.game.pomo ? st.game.pomo.id + ':' + st.game.pomo._m + ':' + st.game.pomo.phases.length : '-'].join('|');
 }
 /** What the last planning run did, for Settings > Notifications. */
 const planInfo = { at: 0, count: 0, error: '', next: null };

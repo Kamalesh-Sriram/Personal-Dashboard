@@ -200,15 +200,25 @@ function repair(now) {
     runNext(p);                                     // as completeSelected does once the task is ticked; starting it saves
     return true;
   }
-  const b = E.breakActivity(), onBreak = a && b && a.id === b.id && (a.runPlan === p.id || (ph.over && !a.runPlan));
-  if (!onBreak) return archive(p, lastEnd((x, s) => x === b && s.start >= ph.start) || now);
-  const at = overrunAt(p, st.settings.focus.grace);
+  const b = E.breakActivity(), at = overrunAt(p, st.settings.focus.grace);
+  if (!(a && b && a.id === b.id && (a.runPlan === p.id || (ph.over && !a.runPlan)))) {
+    // the Break stopped or gave way: if it had already run past the grace (stopped at the day turnover, say), that is still an overrun
+    const s = !ph.over && b && (b.sessions || []).find(x => x.plan === p.id && x.start >= ph.start && x.end > at);
+    if (s) overran(st, ph);
+    archive(p, lastEnd((x, y) => x === b && y.start >= ph.start) || now);
+    if (s) E.splitSession(b.id, s.start, at);
+    return true;
+  }
   if (ph.over || now <= at) return false;          // strictly past it: splitSession cuts only before the clock
-  // marked before the split, whose save carries it
-  ph.over = true;
-  const bc = st.settings.breakCheck || 'always';
-  if (st.settings.modules.shadow && !E.isRest(today()) && (bc === 'always' || (bc === 'campaign' && st.game.campaign.on))) { st.game.folds = (st.game.folds || 0) + 1; E.breakWeek().folds++; }
+  overran(st, ph);                                 // marked before the split, whose save carries it
   touch(p);
   if (!E.splitSession(b.id, a.lastStart, at)) save();
   return true;
+}
+
+/** Mark the break overrun. A fold counts only with the rival on, off a rest day, and when a break challenge applies. */
+function overran(st, ph) {
+  ph.over = true;
+  const bc = st.settings.breakCheck || 'always';
+  if (st.settings.modules.shadow && !E.isRest(today()) && (bc === 'always' || (bc === 'campaign' && st.game.campaign.on))) { st.game.folds = (st.game.folds || 0) + 1; E.breakWeek().folds++; }
 }

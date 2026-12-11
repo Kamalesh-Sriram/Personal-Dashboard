@@ -5,7 +5,7 @@ import { defaultSettings, defaultState, normalize } from '../app/js/store.js';
 import { _setStateForTests, S, onChange } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
-import { today, addDays, parseYmd, slug, dayEndTs } from '../app/js/util.js';
+import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
 import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished } from '../app/js/pomocalc.js';
 
@@ -472,11 +472,12 @@ test('the selected task ticked done elsewhere starts the next one, countdown unt
   assert.equal(run().runCardId, 'c1');
 });
 
-/** A 50-10 session on its 10-minute break, which began `ago` minutes ago after a 50-minute block. */
-function onBreak(ago, mutate) {
+const ago = m => Date.now() - m * MIN;
+/** A 50-10 session on its 10-minute break, which began at t after a 50-minute block. */
+function onBreak(t, mutate) {
   pfresh({ focus: { preset: '50-10' } });
   if (mutate) mutate(S());
-  const real = Date.now, t = real() - ago * MIN;
+  const real = Date.now;
   let p;
   try {
     Date.now = () => t - 50 * MIN; p = P.startSession();
@@ -486,19 +487,34 @@ function onBreak(ago, mutate) {
 }
 
 test('an overrun is split, drops the combo and counts once', () => {
-  const { p, t } = onBreak(20);
-  assert.equal(S().game.pomo.phases[1].planMs, 10 * MIN);
-  assert.equal(E.comboWalk(today()).chain, 1);
+  const real = Date.now, T = dayStartTs(today()) + 8 * 3600000;
+  Date.now = () => T;                              // a frozen midday, so the last 70 minutes all fall today
+  try {
+    const { p, t } = onBreak(ago(20));
+    assert.equal(S().game.pomo.phases[1].planMs, 10 * MIN);
+    assert.equal(E.comboWalk(today()).chain, 1);
+    assert.equal(P.reconcile(), true);
+    assert.deepEqual(brk().sessions.map(s => [s.start, s.end, s.plan]), [[t, t + 12 * MIN, p.id]]);
+    assert.deepEqual([brk().isRunning, brk().lastStart, brk().runPlan], [true, t + 12 * MIN, null]);
+    assert.equal(S().game.pomo.phases[1].over, true);
+    assert.equal(E.comboWalk(today()).chain, 0);
+    assert.equal(S().game.folds, 1);
+    assert.equal(E.breakWeek().folds, 1);
+    assert.equal(P.reconcile(), false);
+    assert.equal(S().game.folds, 1);
+    assert.equal(brk().sessions.length, 1);
+  } finally { Date.now = real; }
+});
+
+test('a break left running overnight is still an overrun when the day turnover stops it', () => {
+  const end = dayEndTs(Y), { p, t } = onBreak(end - 60 * MIN);
+  E.closeStaleTimers();
   assert.equal(P.reconcile(), true);
-  assert.deepEqual(brk().sessions.map(s => [s.start, s.end, s.plan]), [[t, t + 12 * MIN, p.id]]);
-  assert.deepEqual([brk().isRunning, brk().lastStart, brk().runPlan], [true, t + 12 * MIN, null]);
-  assert.equal(S().game.pomo.phases[1].over, true);
-  assert.equal(E.comboWalk(today()).chain, 0);
+  assert.equal(S().game.pomo, null);
+  assert.deepEqual(brk().sessions.map(s => [s.start, s.end, s.plan]), [[t, t + 12 * MIN, p.id], [t + 12 * MIN, end - 1, undefined]]);
+  assert.deepEqual([lastLog().phases[1].over, lastLog().endedAt], [true, end - 1]);
   assert.equal(S().game.folds, 1);
-  assert.equal(E.breakWeek().folds, 1);
   assert.equal(P.reconcile(), false);
-  assert.equal(S().game.folds, 1);
-  assert.equal(brk().sessions.length, 1);
 });
 
 function splitNotCounted(t) {
@@ -509,14 +525,14 @@ function splitNotCounted(t) {
   assert.equal(E.breakWeek().folds, 0);
 }
 test('with the rival off an overrun still splits but is not counted', () => {
-  splitNotCounted(onBreak(20, st => { st.settings.modules.shadow = false; }).t);
+  splitNotCounted(onBreak(ago(20), st => { st.settings.modules.shadow = false; }).t);
 });
 test('on a rest day an overrun is not counted', () => {
-  splitNotCounted(onBreak(20, st => { st.days[today()] = { rest: true }; }).t);
+  splitNotCounted(onBreak(ago(20), st => { st.days[today()] = { rest: true }; }).t);
 });
 test('an overrun counts only when a break challenge applies', () => {
   for (const [bc, on, n] of [['off', false, 0], ['campaign', false, 0], ['campaign', true, 1]]) {
-    onBreak(20, st => { st.settings.breakCheck = bc; st.game.campaign.on = on; });
+    onBreak(ago(20), st => { st.settings.breakCheck = bc; st.game.campaign.on = on; });
     assert.equal(P.reconcile(), true);
     assert.equal(S().game.folds, n, `${bc}, campaign ${on}`);
   }
@@ -524,7 +540,7 @@ test('an overrun counts only when a break challenge applies', () => {
 
 test('a break stopped or swapped elsewhere ends the session where the break ended', () => {
   for (const swap of [() => E.stopRunning(), () => E.startActivity('study')]) {
-    onBreak(5);
+    onBreak(ago(5));
     swap();
     const end = brk().sessions.at(-1).end;
     assert.equal(P.reconcile(), true);

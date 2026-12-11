@@ -98,7 +98,7 @@ function focusScreen(p, c, ph, now) {
         <p class="ss-say">${lastStep ? 'Your ladder is done.' : 'Your block is done.'}</p>
         ${rateRow(p, c.index, ph.rate, 'How focused were you?')}
         <div class="ss-acts">${lastStep
-          ? `<button type="button" class="btn ss-go" style="--c:var(--brk)" data-act="pomo.ladder" data-v="long">Take a long break, then start again</button>
+          ? `<button type="button" class="btn ss-go" style="--c:var(--brk)" data-act="pomo.ladder" data-v="long">Take a ${brk} minute break, then start again</button>
              <button type="button" class="btn ss-go" style="--c:var(--blk-1)" data-act="pomo.ladder" data-v="now">Start again now</button>
              <button type="button" class="btn ghost" data-act="pomo.ladder" data-v="stop">Stop</button>`
           : `<button type="button" class="btn" data-act="pomo.keep">Keep going</button>
@@ -120,7 +120,8 @@ function focusScreen(p, c, ph, now) {
 function breakScreen(p, c, ph, now) {
   const nn = nextNo(p), list = Pomo.entries(p), rest = open(list), nx = rest[0], prev = p.phases[c.index - 1];
   const k = isLadder(p) ? prev.step + 1 : p.phases.slice(0, c.index + 1).filter(x => x.k === 'b').length;
-  const what = ph.long ? 'Long break' : `Break ${k}${isLadder(p) ? ` of ${p.plan.steps.length - 1}` : ''}`;
+  // a ladder with no long break gives the normal one after its last step: not one of the breaks between steps
+  const what = ph.long ? 'Long break' : isLadder(p) && k >= p.plan.steps.length ? 'Break' : `Break ${k}${isLadder(p) ? ` of ${p.plan.steps.length - 1}` : ''}`;
   const mult = E.dayScore(today()).combo.mult;
   const back = ph.over ? 'Your break ran over, so your combo has reset.'
     : `${c.leftMs ? '' : 'Your break is over. '}Back by <b>${fmtClock(overrunAt(p, S().settings.focus.grace), S().settings.clock24 !== false)}</b> to keep your ${mult > 1 ? `×${mult.toFixed(1)} ` : ''}combo.`;

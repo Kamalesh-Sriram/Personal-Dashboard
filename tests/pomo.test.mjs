@@ -391,6 +391,21 @@ test('removeEntry and addTask change the list, not the board, except a new card'
   assert.deepEqual(S().game.pomo.list.at(-1), { c: e.c });
 });
 
+test('addEntry puts an existing card or goal task on the list once, without switching to it', () => {
+  pfresh();
+  assert.equal(P.addEntry({ c: 'c1' }), -1);                 // no session
+  P.startSession();
+  S().cards.today.push(card('c3', 'Three'));
+  assert.equal(P.addEntry({ c: 'c3' }), 2);
+  assert.equal(P.addEntry({ c: 'c3' }), 2);                  // already there: same index, no duplicate
+  assert.equal(P.addEntry({ t: 'gt1' }), 3);
+  assert.equal(P.addEntry({ c: 'c1' }), 0);
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }, { c: 'c3' }, { t: 'gt1' }]);
+  assert.equal(run().runCardId, 'c1');
+  P.selectEntry(P.addEntry({ t: 'gt1' }));
+  assert.equal(run().runTaskId, 'gt1');
+});
+
 test('stopSession archives the session', () => {
   pfresh();
   P.startSession();

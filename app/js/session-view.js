@@ -12,6 +12,7 @@ import { registerActions, runAction } from './ui.js';
 import { icon } from './icons.js';
 import { esc, today, fmtTimer, fmtDur, fmtMins, fmtClock, safeColor } from './util.js';
 import * as fx from './fx.js';
+import { bailCheck } from './flows.js';   // flows imports this module too; used only inside a press, so the cycle is safe
 
 const MIN = 60000;
 const cur = () => S().game.pomo;
@@ -23,6 +24,14 @@ const blkVar = n => `var(--blk-${(n - 1) % 5 + 1})`;
 const countdown = ms => fmtTimer(Math.ceil(ms / 1000) * 1000);   // 25:00 at the start, not 24:59
 /** The break the open block would earn now: at least the planned one, more once you keep going. */
 const brkMin = (p, c, ph, now) => Math.round(breakFor(p, c.index, Math.max(ph.planMs, now - ph.start)).ms / MIN);
+
+/** Stop follows Lock in's lock: ms until it unlocks, counted from the session's start. */
+const lockLeft = (p, now) => E.lockMs() - (now - p.startedAt);
+/** The open-mode focus view's wording. */
+const lockText = ms => { const s = Math.ceil(ms / 1000); return `You can stop in ${s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s + 's'}`; };
+const stopBtn = (p, now, label) => (lockLeft(p, now) > 0
+  ? `<p class="ss-hint" id="ss-lock">${lockText(lockLeft(p, now))}</p><button type="button" class="btn ss-stop" data-act="pomo.stop" disabled>${label}</button>`
+  : `<button type="button" class="btn ss-stop" data-act="pomo.stop">${label}</button>`);
 
 let asking = null;               // `${session}:${phase}` while Stop session asks for the block's rating
 let sig = '', lastSec = -1, lastLeft = { k: '', ms: 0 };
@@ -102,7 +111,7 @@ function focusScreen(p, c, ph, now) {
         <div class="ss-acts"><button type="button" class="btn" data-act="pomo.stay">Keep working</button>
           <button type="button" class="btn ghost" data-act="pomo.stop" data-v="0">Stop without rating</button></div>
       </div>`
-    : `<button type="button" class="btn ss-stop" data-act="pomo.stop">Stop session</button>`;
+    : stopBtn(p, now, 'Stop session');
   const a = E.runningActivity(), e = sel >= 0 ? list[sel] : null, x = e && entryInfo(e);
   const eye = `<b>${esc(a ? E.label(a) : 'Focus')}</b>${x && x.meta && (!a || x.meta !== a.name) ? ' · ' + esc(x.meta) : ''}`;
   return { eye, color: blkVar(n), under, body: `${nowHtml(e, n)}${listHtml('Up next', open(list).filter(y => y.i !== sel), 'Switch to this task')}${addHtml}`, stop };
@@ -130,7 +139,7 @@ function breakScreen(p, c, ph, now) {
         <button type="button" class="btn ss-go" data-act="pomo.next">Start block ${nn} now</button>
       </div>
       ${listHtml('Then', rest.slice(1), 'Do this one next')}${addHtml}`,
-    stop: `<button type="button" class="btn ss-stop" data-act="pomo.stop">End session</button>`
+    stop: stopBtn(p, now, 'End session')
   };
 }
 
@@ -144,7 +153,7 @@ function ringLabel(p, c, ph) {
 function signature(p, now) {
   const c = phaseClock(p, now), ph = p.phases[c.index] || {}, prev = p.phases[c.index - 1] || {};
   return JSON.stringify([S()._rev, p.id, p._m, c.index, ph.choice, ph.rate, ph.over, prev.rate, c.leftMs === 0,
-    now - ph.start >= E.lockMs(), Pomo.selected(p), Pomo.entries(p), ph.k === 'f' ? brkMin(p, c, ph, now) : 0, asking]);
+    now - ph.start >= E.lockMs(), lockLeft(p, now) > 0, Pomo.selected(p), Pomo.entries(p), ph.k === 'f' ? brkMin(p, c, ph, now) : 0, asking]);
 }
 
 /** Draw the whole screen. Called on open, and by tickSession whenever the session changed shape. */
@@ -196,6 +205,8 @@ function patch(el, p, now) {
   if (svg) svg.innerHTML = ladderRing(ringSegments(p, now), { label: ringLabel(p, c, ph) });
   if (t) t.textContent = timeText(c);
   if (combo) combo.innerHTML = comboHtml(ph.k === 'f');
+  const lock = el.querySelector('#ss-lock');
+  if (lock) lock.textContent = lockText(lockLeft(p, now));
   if (spent) { const sel = Pomo.selected(p), e = sel >= 0 && Pomo.entries(p)[sel]; if (e) spent.textContent = fmtDur(entryInfo(e).ms); }
 }
 
@@ -245,10 +256,11 @@ registerActions({
      a number stops with that rating. */
   'pomo.stop': d => {
     const p = cur(), c = p && phaseClock(p, Date.now()), ph = c && p.phases[c.index];
-    if (!ph) return;
+    if (!ph || lockLeft(p, Date.now()) > 0) return;
     const key = `${p.id}:${c.index}`;
     if (ph.k === 'f' && ph.rate == null && c.leftMs > 0 && d.v == null && asking !== key) { asking = key; redraw(); return; }
     asking = null;
+    bailCheck(p.startedAt);
     Pomo.stopSession(+d.v || blockRate());
     fx.sound('stop');
     runAction('focus.hide');

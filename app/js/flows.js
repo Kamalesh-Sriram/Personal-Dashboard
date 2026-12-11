@@ -131,8 +131,11 @@ function lockIn(cardId, taskId = null) {
   const a = gt ? E.activityForGoal(gt.g, true) : card ? E.activityForCard(card, true) : E.focusActivity(true);
   // a task whose tag points at a break starts a break: it is challenged like any other
   if (E.needsEscapeChallenge(a)) { escapeChallenge(a); return; }
-  if (S().settings.focus.mode === 'pomodoro' && !E.isEscape(a)) {
-    Pomo.startSession(card ? { c: card.id } : taskId ? { t: taskId } : null);
+  if ((S().game.pomo || S().settings.focus.mode === 'pomodoro') && !E.isEscape(a)) {
+    const entry = card ? { c: card.id } : taskId ? { t: taskId } : null;
+    // a session is open: the task asked for joins its list and becomes the one you work on (or is next, in a break)
+    if (!S().game.pomo) Pomo.startSession(entry);
+    else if (entry && (cardId || taskId)) Pomo.selectEntry(Pomo.addEntry(entry));
     fx.sound('start');
     openFocus();
     return;
@@ -144,8 +147,9 @@ function lockIn(cardId, taskId = null) {
   openFocus();
 }
 const completeGoalTask = id => { if (E.completeGoalTask(id)) save(); };
-function bailCheck() {
-  if (Date.now() - focusStart < 5 * 60000) {
+/** A stop within 5 minutes of starting is a false start. `start`: when the focus view (or the session) began. */
+export function bailCheck(start = focusStart) {
+  if (Date.now() - start < 5 * 60000) {
     const n = E.logFriction();
     if (n === 3 || n === 6) notify(`That's ${n} false starts today`, E.voice('idle'), { tag: 'hq-friction', key: `friction:${today()}:${n}` });
   }

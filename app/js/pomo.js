@@ -93,6 +93,17 @@ export const addTask = one((text) => {
   return e;
 });
 
+/** Put an existing card ({ c }) or goal task ({ t }) on the list once; its index, or -1 with no session. */
+export const addEntry = one((e) => {
+  const p = cur();
+  if (!p || !e || !(e.c || e.t)) return -1;
+  const i = p.list.findIndex(x => (e.c ? x.c === e.c : x.t === e.t));
+  if (i >= 0) return i;
+  p.list.push(e.c ? { c: e.c } : { t: e.t });
+  done(p);
+  return p.list.length - 1;
+});
+
 export const completeSelected = one(() => {
   const p = cur(), i = p ? selected(p) : -1;
   if (i < 0) return;

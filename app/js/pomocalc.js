@@ -1,0 +1,61 @@
+/* Pomodoro session maths. Pure: no DOM, no store. Times are ms, plan figures are minutes.
+   p is a game.pomo object: { plan, phases: [{ k:'f'|'b', start, planMs, end, step, long, choice, over, rate }] }.
+   Phase indexes are indexes into p.phases (focus and break phases together). */
+
+const MIN = 60000;
+
+export const PRESETS = {
+  classic: { focus: 25, brk: 5, longBrk: 15, every: 4 },
+  '50-10': { focus: 50, brk: 10, longBrk: 20, every: 3 },
+  '52-17': { focus: 52, brk: 17, longBrk: 0, every: 0 }
+};
+
+/** Copy the settings into a plan, so a running session ignores later changes. */
+export function planFrom(fs) {
+  const base = PRESETS[fs.preset] || fs;
+  return {
+    kind: fs.ladder && fs.ladder.on ? 'ladder' : 'preset',
+    focus: base.focus, brk: base.brk, longBrk: base.longBrk, every: base.every,
+    steps: [...fs.ladder.steps], ladderBrk: fs.ladder.brk, ladderLongBrk: fs.ladder.longBrk
+  };
+}
+
+export const openPhase = p => p.phases.find(ph => ph.end == null) || null;
+
+export function phaseClock(p, now) {
+  const i = p.phases.findIndex(ph => ph.end == null);
+  if (i < 0) return { k: null, index: -1, leftMs: 0, overMs: 0 };
+  const ph = p.phases[i], end = ph.start + ph.planMs;
+  return { k: ph.k, index: i, leftMs: Math.max(0, end - now), overMs: Math.max(0, now - end) };
+}
+
+const finishedFocus = p => p.phases.filter(ph => ph.k === 'f' && ph.end != null);
+export const focusDone = p => finishedFocus(p).length;
+
+export function nextFocusMs(p) {
+  const last = finishedFocus(p).pop();
+  if (p.plan.kind === 'ladder') {
+    const k = last ? Math.min(p.plan.steps.length - 1, (last.step ?? -1) + 1) : 0;
+    return p.plan.steps[k] * MIN;
+  }
+  if (!last) return p.plan.focus * MIN;
+  return Math.min(90, Math.max(10, Math.round((last.end - last.start) / (5 * MIN)) * 5)) * MIN;
+}
+
+/** The break after the focus phase at phaseIndex: sized to the work at the block's own ratio, or the long one. */
+export function breakFor(p, phaseIndex, workedMs) {
+  const { plan } = p, ph = p.phases[phaseIndex], ladder = plan.kind === 'ladder';
+  const done = p.phases.slice(0, phaseIndex + 1).filter(x => x.k === 'f').length;
+  const long = ladder ? ph.step === plan.steps.length - 1 : plan.every > 0 && done % plan.every === 0;
+  if (long) return { ms: (ladder ? plan.ladderLongBrk : plan.longBrk) * MIN, long: true };
+  const ratio = ladder ? plan.ladderBrk / plan.steps[ph.step] : plan.brk / plan.focus;
+  return { ms: Math.max(2, Math.round(workedMs * ratio / MIN)) * MIN, long: false };
+}
+
+export const ladderFinished = p => p.plan.kind === 'ladder' && finishedFocus(p).some(ph => ph.step === p.plan.steps.length - 1);
+
+/** When an open break stops being a break and becomes an escape. */
+export function overrunAt(p, graceMin) {
+  const ph = openPhase(p);
+  return ph && ph.k === 'b' ? ph.start + ph.planMs + graceMin * MIN : null;
+}

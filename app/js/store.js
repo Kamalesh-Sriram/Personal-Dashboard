@@ -108,7 +108,8 @@ export function defaultSettings() {
     finChart: 'together',       // Finance, day by day: together (shown as Mixed) | split
     colTint: true,              // Tasks: each column washed in its own colour
     priGlow: true,              // Tasks: High tasks breathe with a soft glow
-    notify: { idle: 'campaign', overtake: true, ahead: true, records: true, habits: true, habitsAt: '20:00', brief: true, debrief: true, subs: true, timer: true },
+    notify: { idle: 'campaign', overtake: true, ahead: true, records: true, habits: true, habitsAt: '20:00', brief: true, debrief: true, subs: true, timer: true, pomo: true },
+    focus: { mode: 'open', preset: 'classic', focus: 25, brk: 5, longBrk: 15, every: 4, ladder: { on: false, steps: [50, 40, 30, 20, 10], brk: 10, longBrk: 20 }, grace: 2, keepScreenOn: false },   // Lock in (open) or Pomodoro; see pomocalc.js
     breakCheck: 'always',       // challenge a break before it starts: always | campaign | off
     xp: { ...DEFAULT_XP },
     ratings: ['Morning routine', 'Deep work', 'Health', 'Sleep quality', 'Relationships']
@@ -147,7 +148,9 @@ export function defaultState() {
       combo: {},                                         // date -> longest chain
       notif: {},                                         // rate-limit stamps
       holds: 0, folds: 0,
-      focusActId: null
+      focusActId: null,
+      pomo: null,                                        // the running Pomodoro session, if any (see pomocalc.js)
+      pomoLog: []                                        // finished sessions
     },
     lastActiveDay: t,
     tomb: {},

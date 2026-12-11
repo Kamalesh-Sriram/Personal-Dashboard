@@ -73,7 +73,7 @@ export function ringSegments(p, now) {
   if (plan.kind !== 'ladder') {
     const i = clock.index, ph = phases[i];
     if (!ph) return [];
-    return [{ k: ph.k, ci: ph.k === 'f' ? (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5 : -1, from: 0, to: 1, state: state(ph, i), left: leftOf(ph) }];
+    return [{ k: ph.k, ci: ph.k === 'f' ? (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5 : -1, from: 0, to: 1, state: state(ph, i), left: leftOf(ph), open: true }];
   }
   const parts = plan.steps.flatMap((m, s) => s ? [{ k: 'b', m: plan.ladderBrk }, { k: 'f', m, s }] : [{ k: 'f', m, s }]);
   const total = parts.reduce((a, x) => a + x.m, 0);
@@ -82,6 +82,6 @@ export function ringSegments(p, now) {
   return parts.map((x, n) => {
     const i = start < 0 ? -1 : start + n, ph = phases[i], from = at / total;
     at += x.m;
-    return { k: x.k, ci: x.k === 'f' ? x.s % 5 : -1, from, to: at / total, state: state(ph, i), left: leftOf(ph) };
+    return { k: x.k, ci: x.k === 'f' ? x.s % 5 : -1, from, to: at / total, state: state(ph, i), left: leftOf(ph), open: !!ph && ph.end == null };
   });
 }

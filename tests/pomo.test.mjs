@@ -657,3 +657,30 @@ test('ladderRing draws one path per segment plus the current tip and labels itse
   assert.equal((svg.match(/<path/g) || []).length, 10);   // 9 segments + the bright time-left arc
   assert.ok(!ladderRing([], { label: 'x' }).includes('class="tip"'));
 });
+
+test('an open overrun break is bright with a tip; a closed one is a done arc', () => {
+  const mkp = end => sess(ladderPlan(), [
+    fphase(t0, 50, { step: 0 }), { ...bphase(t0 + 50 * MIN, 10, { over: true }), end }
+  ]);
+  const open = ladderRing(ringSegments(mkp(null), t0 + 70 * MIN), { label: 'x' });
+  const brk = open.split('<path').find(x => x.includes('var(--over)'));
+  assert.ok(brk.includes('class="cur"') && !brk.includes('stroke-opacity') && brk.includes('stroke-width="9"'));
+  assert.ok(open.includes('class="tip"'));
+  const closed = ladderRing(ringSegments(mkp(t0 + 70 * MIN), t0 + 80 * MIN), { label: 'x' });
+  const cb = closed.split('<path').find(x => x.includes('var(--over)'));
+  assert.ok(cb.includes('stroke-opacity="0.45"') && !cb.includes('class="cur"'));
+  assert.ok(!closed.includes('class="tip"'));
+});
+
+test('the current arc retreats with left and survives left = 0', () => {
+  const sweep = left => {
+    const svg = ladderRing([{ k: 'f', ci: 0, from: 0, to: 0.5, state: 'cur', left }], { label: 'x' });
+    assert.ok(!svg.includes('NaN'));
+    const d = svg.split('<path').filter(x => x.includes('var(--blk-1)')).map(x => x.match(/d="([^"]+)"/)[1]);
+    return d.map(x => x.match(/A[\d.]+ [\d.]+ 0 \d 1 (\S+) (\S+)/)).map(m => m[1] + "," + m[2]);
+  };
+  const [track, half] = sweep(0.5), [t2, full] = sweep(1), [, none] = sweep(0);
+  assert.notEqual(half, track);       // shorter than its track
+  assert.equal(full, t2);             // left = 1 is as long as the track
+  assert.ok(none);                    // left = 0 still draws
+});

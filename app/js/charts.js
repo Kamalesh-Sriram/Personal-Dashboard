@@ -74,7 +74,11 @@ export function ladderRing(segs, { label = '' } = {}) {
       paths.push(arc(a1, 'stroke-opacity=".13"'), arc(b1, 'class="cur"'));
       const t = rad(b1 + cap);
       tip = `<circle class="tip" cx="${(cx + (r + 16) * Math.cos(t)).toFixed(2)}" cy="${(cy + (r + 16) * Math.sin(t)).toFixed(2)}" r="3.2" fill="var(--text)"/>`;
-    } else paths.push(arc(a1, `stroke-opacity="${s.state === 'done' ? .45 : s.k === 'f' ? .2 : .22}"`));
+    } else if (s.state === 'over' && s.open) {
+      paths.push(arc(a1, 'class="cur"'));   // an overrun in progress stays bright, tip at its end
+      const t = rad(a1 + cap);
+      tip = `<circle class="tip" cx="${(cx + (r + 16) * Math.cos(t)).toFixed(2)}" cy="${(cy + (r + 16) * Math.sin(t)).toFixed(2)}" r="3.2" fill="var(--text)"/>`;
+    } else paths.push(arc(a1, `stroke-opacity="${s.state === 'done' || s.state === 'over' ? .45 : s.k === 'f' ? .2 : .22}"`));
   }
   return `<svg viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--card-3)" stroke-width="16" opacity=".3"/>

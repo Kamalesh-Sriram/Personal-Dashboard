@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { esc, today, addDays, uid, fmtDate, fmtDur, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { makeSortable } from '../drag.js';
+import { lockLabel } from '../flows.js';
 
 const COLORS = ['#E0B25A', '#F2793A', '#F26D63', '#EE5D8C', '#8B7CF6', '#6FB1F0', '#2BC4E0', '#56CFB2', '#5FCB8B', '#9AA0A8'];
 
@@ -87,7 +88,7 @@ function timerBtn(id, name) {
   const run = E.runningActivity(), live = !!run && run.runTaskId === id;
   return live
     ? `<button class="icon-btn sm keep live" data-act="track.stop" title="Stop the timer" aria-label="Stop the timer">${icon('stop')}</button>`
-    : `<button class="icon-btn sm keep" data-act="lock.in" data-task="${esc(id)}" title="Start a timer for this" aria-label="Start a timer for ${esc(name)}">${icon('play')}</button>`;
+    : `<button class="icon-btn sm keep" data-act="lock.in" data-task="${esc(id)}" title="${esc(lockLabel())} on this task" aria-label="${esc(lockLabel())} on ${esc(name)}">${icon('play')}</button>`;
 }
 
 function goalHtml(g) {

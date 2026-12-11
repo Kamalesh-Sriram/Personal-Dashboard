@@ -297,6 +297,72 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .focus-mult { padding: 5px 10px; border-radius: 999px; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 10%, transparent); transition: color .3s; }
 .focus-task { font: 600 clamp(17px, 2.6vw, 26px)/1.3 var(--font-display); max-width: 28ch; margin: 0 auto; overflow-wrap: anywhere; }
 
+/* ── Pomodoro session screen (the focus overlay in Pomodoro mode). The ring carries
+      the colour; everything around it stays quiet. Only the current arc glows. ── */
+#focus.open.pomo { display: flex; flex-direction: column; text-align: left; }
+.ss { flex: none; width: min(420px, 100%); min-height: min(100%, 880px); margin: auto; display: flex; flex-direction: column; gap: 12px; }
+.ss-head { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.ss-eye { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-eye b { font-weight: inherit; color: var(--accent-text); }
+.ss-eye b.g { color: var(--brk); }
+.ss-combo { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--line); }
+.ss-combo b { font: 600 14px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.ss-bars { display: inline-flex; gap: 3px; }
+.ss-bars i { width: 5px; height: 12px; border-radius: 2px; background: var(--card-3); }
+.ss-bars i.on { background: var(--accent); }
+.ss-bars i.next { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.ss-ring { position: relative; width: min(300px, 76vw); aspect-ratio: 1; margin: 8px auto 4px; }
+.ss-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ss-ring .cur { filter: drop-shadow(0 0 7px color-mix(in srgb, currentColor 70%, transparent)); }
+.ss-time { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 600 clamp(40px, 12vw, 48px)/1 var(--font-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.ss-time.brk { color: color-mix(in srgb, var(--brk) 35%, var(--text)); }
+.ss-time.bad { color: var(--over); }
+.ss-cap, .ss-back { text-align: center; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ss-cap b, .ss-back b { font-weight: 600; color: var(--text); }
+.ss-back.bad { color: var(--over); }
+.ss-sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
+.ss-under { min-height: 28px; margin-top: -4px; display: grid; place-items: center; }
+.ss-link { padding: 4px 8px; border: 0; border-radius: var(--r-s); background: none; font-size: 12.5px; color: var(--text-3); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.ss-link:hover { color: var(--text-2); }
+.ss-panel { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.ss-say { text-align: center; font: 600 16px/1.3 var(--font-display); color: var(--text); }
+.ss-rate { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.ss-nums { display: flex; gap: 8px; }
+.ss-nums button { width: 40px; height: 40px; border-radius: var(--r-ctl); border: 1px solid var(--line-2); background: transparent; font: 600 15px/1 var(--font-mono); color: var(--text-2); transition: background-color .12s, border-color .12s, color .12s; }
+.ss-nums button.on { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); }
+.ss-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ss-acts .btn { flex: 1 1 auto; height: auto; min-height: 40px; padding-block: 8px; white-space: normal; }
+/* tinted glass in the colour of what it starts (a block, a break), with a lit top edge */
+.btn.ss-go { border-color: color-mix(in srgb, var(--c) 70%, transparent); background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 55%, var(--text)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 35%, transparent); }
+.ss-now, .ss-next { padding: 16px; border-radius: 14px; }
+.ss-now { display: flex; align-items: flex-start; gap: 12px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.ss-next { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.ss-now h4, .ss-next h4 { margin: 0; font: 600 17px/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.ss-meta { margin-top: 4px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ss-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; max-height: 30vh; overflow-y: auto; }
+.ss-steps .focus-sub { padding: 6px 8px; font-size: 13px; }
+.ss .check.on { box-shadow: none; }
+.check.ss-tick { width: 36px; height: 36px; border-radius: 10px; border-color: color-mix(in srgb, var(--c) 70%, transparent); }
+.check.ss-tick svg { width: 18px; height: 18px; }
+.ss-lab { margin-top: 4px; }
+.ss-list { display: flex; flex-direction: column; gap: 6px; }
+.ss-row { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 0; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 3%, transparent); user-select: none; }
+.ss-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; }
+.ss-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+.ss-row .check.sq { margin: 0 4px; }
+.ss-add { display: flex; align-items: center; gap: 4px; padding-right: 4px; border-radius: 12px; border: 1px dashed var(--line-2); }
+.ss-add:focus-within { border-style: solid; border-color: var(--accent); }
+.ss-add .input { height: 44px; border: 0; background: transparent; }
+.ss-add .input:focus { box-shadow: none; }
+.ss-foot { margin-top: auto; padding-top: 8px; }
+.ss-stop { width: 100%; height: 44px; background: transparent; color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) {
+  .ss-nums button:hover { color: var(--text); border-color: var(--accent); }
+  .btn.ss-go:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
+  .ss-row:hover { border-color: var(--line-2); }
+  .check.ss-tick:hover { border-color: var(--c); color: color-mix(in srgb, var(--c) 60%, transparent); }
+}
+
 /* ── onboarding ── */
 .onb { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: max(20px, calc(env(safe-area-inset-top) + 12px)) 20px max(20px, calc(env(safe-area-inset-bottom) + 12px)); background: var(--bg); overflow-y: auto; }
 .onb-card { width: min(540px, 100%); display: flex; flex-direction: column; gap: 22px; }

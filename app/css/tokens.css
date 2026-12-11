@@ -102,6 +102,9 @@
   --shadow: 0 1px 2px rgba(20, 20, 15, 0.05), 0 14px 30px -22px rgba(20, 20, 15, 0.35);
   --glow: 12%;
   --grid: transparent;
+  /* the Pomodoro ring, darkened to hold 3:1 on these pale surfaces */
+  --blk-1: #0A8199; --blk-2: #2F6DB5; --blk-3: #5A48D4; --blk-4: #9038BF; --blk-5: #BF3F78;
+  --brk: #13865A; --over: #C9382E;
 }
 
 /* ── campaign: the tactical red theme. Overrides the owner's own theme
@@ -134,4 +137,12 @@
   --r-card: 6px;
   --r-ctl: 4px;
   --r-s: 3px;
+}
+
+/* ── the Pomodoro ring: one colour per ladder block, breaks, an overrun.
+      Dark by default; the light theme has its own above. A campaign is
+      always dark, so it takes these even over the light theme. ── */
+:root, :root[data-campaign="on"] {
+  --blk-1: #2BD4F0; --blk-2: #6FB1F0; --blk-3: #8B7CF6; --blk-4: #C77DF0; --blk-5: #F08CB4;
+  --brk: #3FE0A0; --over: #F26D63;
 }

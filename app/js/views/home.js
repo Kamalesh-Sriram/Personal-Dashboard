@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { esc, today, addDays, fmtDur, fmtMins, fmtDate, fmtTimer, clamp, uid, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { duelDial } from '../charts.js';
-import { L, objectiveRows, monthHtml } from '../flows.js';
+import { L, lockLabel, objectiveRows, monthHtml } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
 import * as fx from '../fx.js';
@@ -112,7 +112,7 @@ function lockHtml() {
     ${running
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${icon('zap')} ${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
-      : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${icon('lock')} ${esc(L().lockIn)}</span>
+      : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${icon('lock')} ${esc(lockLabel())}</span>
            <span class="lockin-s">${sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(act))}` : esc(E.label(act))}</span></span>${combo}</button>`}
     <div class="card-h" style="margin:16px 0 8px"><span class="eyebrow">Top tasks</span>
       <button class="btn sm ghost" data-act="nav.go" data-tab="board">${cards.length > TOP_TASKS ? `${cards.length - TOP_TASKS} more in Tasks` : 'Open Tasks'}</button></div>

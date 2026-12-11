@@ -11,8 +11,12 @@ import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, hmToMin, clamp
 import { ui, refresh } from './bus.js';
 import { notify, pushEvent } from './notify.js';
 import * as fx from './fx.js';
+import * as Pomo from './pomo.js';
+import { renderSession, tickSession } from './session-view.js';
 
 export const L = () => S().settings.labels;
+/** The Lock in button's name: it starts a Pomodoro session in that mode. */
+export const lockLabel = () => (S().settings.focus.mode === 'pomodoro' ? `${L().lockIn} · Pomodoro` : L().lockIn);
 const shadowName = () => L().shadow;
 
 /* ── the month's record: one cell per day, and what it takes to win it ── */
@@ -36,7 +40,7 @@ export function monthHtml(month, { link = false, line: showLine = true } = {}) {
 /* ── session rating: quick, optional, never blocks ── */
 function offerRating(activity) {
   const s = (activity.sessions || [])[activity.sessions.length - 1];
-  if (!s || s.dur < E.COMBO.minMs || s.eff != null || !E.isDeep(activity)) return;
+  if (!s || s.dur < E.COMBO.minMs || s.eff != null || !E.isDeep(activity) || s.blk) return;   // a Pomodoro block is rated once, on its own screen
   toast(`You logged ${fmtDur(s.dur)} of ${E.label(activity)}`, 'How focused were you?', {
     ms: 14000,
     buttons: [1, 2, 3, 4, 5].map(n => ({ label: String(n), run: () => E.rateSession(activity.id, s.start, n / 5) }))
@@ -52,7 +56,7 @@ function stopAndRate() {
 }
 
 /* ══════════════════════ LOCK IN ══════════════════════ */
-let focusInt = null, focusCardId = null, focusTaskId = null, focusStart = 0;
+let focusInt = null, focusCardId = null, focusTaskId = null, focusStart = 0, focusPomo = false;
 
 function pickCard(id) {
   const st = S();
@@ -88,6 +92,8 @@ function renderFocus() {
     </div>`;
 }
 function tickFocus() {
+  // the session screen closes when its session ends, whatever is running then
+  if (focusPomo) { if (S().game.pomo) tickSession(document.getElementById('focus')); else closeFocus(); return; }
   const a = E.runningActivity();
   if (!a) { closeFocus(); return; }
   const el = Date.now() - focusStart;
@@ -103,8 +109,11 @@ function tickFocus() {
 }
 function openFocus() {
   focusStart = Date.now();
-  renderFocus();
-  document.getElementById('focus').classList.add('open');
+  const el = document.getElementById('focus');
+  focusPomo = !!S().game.pomo;
+  el.classList.toggle('pomo', focusPomo);
+  if (focusPomo) renderSession(el); else renderFocus();
+  el.classList.add('open');
   clearInterval(focusInt);
   focusInt = setInterval(tickFocus, 250);
   tickFocus();
@@ -122,6 +131,12 @@ function lockIn(cardId, taskId = null) {
   const a = gt ? E.activityForGoal(gt.g, true) : card ? E.activityForCard(card, true) : E.focusActivity(true);
   // a task whose tag points at a break starts a break: it is challenged like any other
   if (E.needsEscapeChallenge(a)) { escapeChallenge(a); return; }
+  if (S().settings.focus.mode === 'pomodoro' && !E.isEscape(a)) {
+    Pomo.startSession(card ? { c: card.id } : taskId ? { t: taskId } : null);
+    fx.sound('start');
+    openFocus();
+    return;
+  }
   focusCardId = card ? card.id : null;
   focusTaskId = gt ? gt.t.id : card && E.findGoalTask(card.goalTask) ? card.goalTask : null;
   E.startActivity(a.id, { cardId: focusCardId, taskId: focusTaskId });
@@ -347,7 +362,7 @@ registerActions({
   'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
   'focus.stop': () => { bailCheck(); closeFocus(); stopAndRate(); },
   'focus.hide': () => closeFocus(),
-  'focus.show': () => { const a = E.runningActivity(); if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
+  'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
   'focus.sub': d => {
     const f = focusCardId && E.findCard(focusCardId);
     const s = f && (f.card.subs || []).find(x => x.id === d.id);

@@ -1,0 +1,256 @@
+/* ══════════════════════════════════════════════════════════════════════
+   POMODORO SESSION SCREEN: the focus block and the break, drawn into the
+   #focus overlay. It only reads the session (pomocalc.js) and the timers;
+   every press goes through pomo.js, which finds things by id.
+   ══════════════════════════════════════════════════════════════════════ */
+import { S, save } from './store.js';
+import * as E from './engine.js';
+import * as Pomo from './pomo.js';
+import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments } from './pomocalc.js';
+import { ladderRing } from './charts.js';
+import { registerActions, runAction } from './ui.js';
+import { icon } from './icons.js';
+import { esc, today, fmtTimer, fmtDur, fmtMins, fmtClock, safeColor } from './util.js';
+import * as fx from './fx.js';
+
+const MIN = 60000;
+const cur = () => S().game.pomo;
+const isLadder = p => p.plan.kind === 'ladder';
+/** The number a block goes by: its ladder step, else how many blocks the session has had. */
+const blockNo = (p, i) => (isLadder(p) ? p.phases[i].step + 1 : p.phases.slice(0, i + 1).filter(x => x.k === 'f').length);
+const nextNo = p => (isLadder(p) ? nextStep(p) + 1 : focusDone(p) + 1);
+const blkVar = n => `var(--blk-${(n - 1) % 5 + 1})`;
+const countdown = ms => fmtTimer(Math.ceil(ms / 1000) * 1000);   // 25:00 at the start, not 24:59
+/** The break the open block would earn now: at least the planned one, more once you keep going. */
+const brkMin = (p, c, ph, now) => Math.round(breakFor(p, c.index, Math.max(ph.planMs, now - ph.start)).ms / MIN);
+
+let asking = null;               // `${session}:${phase}` while Stop session asks for the block's rating
+let sig = '', lastSec = -1, lastLeft = { k: '', ms: 0 };
+
+/* ── pieces ── */
+function entryInfo(e) {
+  if (e.kind === 'c') {
+    const f = E.findCard(e.id), tag = f && S().tags.find(t => t.id === f.card.tagId);
+    return { card: f ? f.card : null, ms: E.cardMs(e.id), meta: tag ? tag.name : '', color: tag ? safeColor(tag.color) : '' };
+  }
+  const f = E.findGoalTask(e.id);
+  return { card: null, ms: E.taskMs(e.id), meta: f ? f.g.name : '', color: f ? safeColor(f.g.color, '') : '' };
+}
+const open = list => list.map((e, i) => ({ ...e, i })).filter(e => !e.done && !e.missing);
+
+function comboHtml(focus) {
+  const c = E.dayScore(today()).combo, n = Math.min(10, Math.max(5, c.chain + 1));
+  // lit bars are the links so far; in a block, the next one is what finishing the task adds
+  const bars = Array.from({ length: n }, (_, i) => `<i class="${i < c.chain ? 'on' : i === c.chain && focus ? 'next' : ''}"></i>`).join('');
+  return `<b>×${c.mult.toFixed(1)}</b><span class="ss-bars" aria-hidden="true">${bars}</span>`;
+}
+
+const rateRow = (p, i, rate, q, act = 'pomo.rate') => `<div class="ss-rate">
+    <span>${q}</span>
+    <div class="ss-nums" role="group" aria-label="${esc(q)}">${[1, 2, 3, 4, 5].map(n =>
+      `<button type="button" class="${rate === n ? 'on' : ''}" data-act="${act}" data-pomo="${esc(p.id)}" data-ph="${i}" data-v="${n}" aria-pressed="${rate === n}">${n}</button>`).join('')}</div>
+  </div>`;
+
+function rowHtml(e, title) {
+  const x = entryInfo(e);
+  return `<div class="ss-row">
+      <button type="button" class="ss-pick" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><i class="ss-dot" style="${x.color ? `background:${x.color}` : ''}"></i><span class="ell">${esc(e.text)}</span></button>
+      <button type="button" class="check sq" data-act="pomo.done" data-id="${esc(e.id)}" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
+      <button type="button" class="icon-btn sm" data-act="pomo.remove" data-id="${esc(e.id)}" title="Take it off this session" aria-label="Take ${esc(e.text)} off this session">${icon('x')}</button>
+    </div>`;
+}
+const listHtml = (label, rows, title) => (rows.length ? `<div class="eyebrow ss-lab">${label}</div><div class="ss-list">${rows.map(e => rowHtml(e, title)).join('')}</div>` : '');
+const addHtml = `<form class="ss-add" data-pomo-add>
+    <input class="input" name="text" placeholder="Add a task" maxlength="200" autocomplete="off" aria-label="Add a task to this session">
+    <button type="button" class="icon-btn sm" data-act="pomo.add" aria-label="Add the task">${icon('plus')}</button>
+  </form>`;
+
+function nowHtml(e, n) {
+  if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
+  const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
+  return `<div class="ss-now" style="--c:${blkVar(n)}">
+      <div class="grow">
+        <h4>${esc(e.text)}</h4>
+        <div class="ss-meta">${x.meta ? `${esc(x.meta)} · ` : ''}<span id="ss-spent">${fmtDur(x.ms)}</span>${est ? ` of ${fmtMins(est)}` : ''}</div>
+        ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
+      </div>
+      <button type="button" class="check ss-tick" data-act="pomo.done" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
+    </div>`;
+}
+
+/* ── the two screens ── */
+function focusScreen(p, c, ph, now) {
+  const n = blockNo(p, c.index), list = Pomo.entries(p), sel = Pomo.selected(p);
+  const lastStep = isLadder(p) && ph.step === p.plan.steps.length - 1, brk = brkMin(p, c, ph, now);
+  const ended = c.leftMs === 0 && ph.choice == null;
+  const status = `<p class="ss-cap"><i class="ss-sw" style="background:${blkVar(n)}"></i><b>Block ${n}${isLadder(p) ? ` of ${p.plan.steps.length}` : ''}</b> · ${brk} min break next</p>`;
+  const under = ended
+    ? `<div class="ss-panel">
+        <p class="ss-say">${lastStep ? 'Your ladder is done.' : 'Your block is done.'}</p>
+        ${rateRow(p, c.index, ph.rate, 'How focused were you?')}
+        <div class="ss-acts">${lastStep
+          ? `<button type="button" class="btn ss-go" style="--c:var(--brk)" data-act="pomo.ladder" data-v="long">Take a long break, then start again</button>
+             <button type="button" class="btn ss-go" style="--c:var(--blk-1)" data-act="pomo.ladder" data-v="now">Start again now</button>
+             <button type="button" class="btn ghost" data-act="pomo.ladder" data-v="stop">Stop</button>`
+          : `<button type="button" class="btn" data-act="pomo.keep">Keep going</button>
+             <button type="button" class="btn ss-go" style="--c:var(--brk)" data-act="pomo.break">Take a ${brk} minute break</button>`}</div>
+      </div>`
+    : `${status}<div class="ss-under">${now - ph.start >= E.lockMs() ? '<button type="button" class="ss-link" data-act="pomo.breakNow">Take a break now</button>' : ''}</div>`;
+  const stop = asking === `${p.id}:${c.index}`
+    ? `<div class="ss-panel ss-ask">
+        ${rateRow(p, c.index, null, 'How focused were you in this block?', 'pomo.stop')}
+        <div class="ss-acts"><button type="button" class="btn" data-act="pomo.stay">Keep working</button>
+          <button type="button" class="btn ghost" data-act="pomo.stop" data-v="0">Stop without rating</button></div>
+      </div>`
+    : `<button type="button" class="btn ss-stop" data-act="pomo.stop">Stop session</button>`;
+  const a = E.runningActivity(), e = sel >= 0 ? list[sel] : null, x = e && entryInfo(e);
+  const eye = `<b>${esc(a ? E.label(a) : 'Focus')}</b>${x && x.meta && (!a || x.meta !== a.name) ? ' · ' + esc(x.meta) : ''}`;
+  return { eye, color: blkVar(n), under, body: `${nowHtml(e, n)}${listHtml('Up next', open(list).filter(y => y.i !== sel), 'Switch to this task')}${addHtml}`, stop };
+}
+
+function breakScreen(p, c, ph, now) {
+  const nn = nextNo(p), list = Pomo.entries(p), rest = open(list), nx = rest[0], prev = p.phases[c.index - 1];
+  const k = isLadder(p) ? prev.step + 1 : p.phases.slice(0, c.index + 1).filter(x => x.k === 'b').length;
+  const what = ph.long ? 'Long break' : `Break ${k}${isLadder(p) ? ` of ${p.plan.steps.length - 1}` : ''}`;
+  const mult = E.dayScore(today()).combo.mult;
+  const back = ph.over ? 'Your break ran over, so your combo has reset.'
+    : `${c.leftMs ? '' : 'Your break is over. '}Back by <b>${fmtClock(overrunAt(p, S().settings.focus.grace), S().settings.clock24 !== false)}</b> to keep your ${mult > 1 ? `×${mult.toFixed(1)} ` : ''}combo.`;
+  // a block that ended early (Break now) was never offered the rating: offer it once here
+  const rate = prev && prev.k === 'f' && prev.rate == null && prev.end < prev.start + prev.planMs
+    ? rateRow(p, c.index - 1, null, `How focused were you in block ${blockNo(p, c.index - 1)}?`) : '';
+  const x = nx && entryInfo(nx);
+  return {
+    eye: `<b class="g">Break</b> · ${ph.over ? 'ran over' : 'earned'}`,
+    color: ph.over ? 'var(--over)' : 'var(--brk)',
+    under: `<p class="ss-cap"><i class="ss-sw" style="background:var(--brk)"></i><b>${what}</b> · block ${nn} is ${nextFocusMs(p) / MIN} min</p>
+      <p class="ss-back ${ph.over ? 'bad' : ''}">${back}</p>${rate}`,
+    body: `<div class="eyebrow ss-lab">Next up</div>
+      <div class="ss-next" style="--c:${blkVar(nn)}">
+        <div><h4>${nx ? esc(nx.text) : 'No task picked. Just work.'}</h4>${x && x.meta ? `<div class="ss-meta">${esc(x.meta)}</div>` : ''}</div>
+        <button type="button" class="btn ss-go" data-act="pomo.next">Start block ${nn} now</button>
+      </div>
+      ${listHtml('Then', rest.slice(1), 'Do this one next')}${addHtml}`,
+    stop: `<button type="button" class="btn ss-stop" data-act="pomo.stop">End session</button>`
+  };
+}
+
+const timeText = c => (c.leftMs ? countdown(c.leftMs) : '+' + fmtTimer(c.overMs));
+function ringLabel(p, c, ph) {
+  const mins = Math.ceil((c.leftMs || c.overMs) / MIN), m = `${mins} minute${mins === 1 ? '' : 's'}`;
+  const what = ph.k === 'f' ? `Block ${blockNo(p, c.index)}` : 'Break';
+  return `${what}, ${m} ${c.leftMs ? 'left' : 'over'}`;
+}
+
+function signature(p, now) {
+  const c = phaseClock(p, now), ph = p.phases[c.index] || {}, prev = p.phases[c.index - 1] || {};
+  return JSON.stringify([S()._rev, p.id, p._m, c.index, ph.choice, ph.rate, ph.over, prev.rate, c.leftMs === 0,
+    now - ph.start >= E.lockMs(), Pomo.selected(p), Pomo.entries(p), ph.k === 'f' ? brkMin(p, c, ph, now) : 0, asking]);
+}
+
+/** Draw the whole screen. Called on open, and by tickSession whenever the session changed shape. */
+export function renderSession(el) {
+  const p = cur(), now = Date.now(), c = p && phaseClock(p, now), ph = c && p.phases[c.index];
+  if (!ph) return;
+  const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field;
+  const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
+  el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
+      <div class="ss-head">
+        <span class="eyebrow ss-eye">${s.eye}</span>
+        <span class="ss-combo" id="ss-combo" title="Your combo. Back-to-back work multiplies your XP, and each task you finish adds a link.">${comboHtml(ph.k === 'f')}</span>
+        <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your session keeps running." aria-label="Hide the session screen">${icon('down')}</button>
+      </div>
+      <div class="ss-ring" style="color:${s.color}">
+        <div id="ss-svg"></div>
+        <div class="ss-time ${ph.k === 'b' ? (ph.over ? 'bad' : 'brk') : ''}" id="ss-time"></div>
+      </div>
+      ${s.under}
+      ${s.body}
+      <div class="ss-foot">${s.stop}</div>
+    </div>`;
+  const form = el.querySelector('[data-pomo-add]');
+  form.addEventListener('submit', e => { e.preventDefault(); addFrom(form); });
+  if (typed) form.elements.text.value = typed;
+  if (had) form.elements.text.focus();
+  sig = signature(p, now); lastSec = -1;
+  patch(el, p, now);
+}
+
+/** Every 250 ms while the overlay is open: the time and the ring move; anything else redraws the screen. */
+export function tickSession(el) {
+  const p = cur(), now = Date.now();
+  if (!p) return;
+  const c = phaseClock(p, now), k = p.id + ':' + c.index;
+  // the moment a countdown runs out while you are watching: a sound, and a buzz where the phone allows
+  if (lastLeft.k === k && lastLeft.ms > 0 && c.leftMs === 0) { fx.sound('done'); fx.buzz(200); }
+  lastLeft = { k, ms: c.leftMs };
+  if (signature(p, now) !== sig) renderSession(el);
+  else patch(el, p, now);
+}
+
+function patch(el, p, now) {
+  const c = phaseClock(p, now), ph = p.phases[c.index], s = Math.floor(now / 1000);
+  if (!ph || s === lastSec) return;
+  lastSec = s;
+  const svg = el.querySelector('#ss-svg'), t = el.querySelector('#ss-time'), combo = el.querySelector('#ss-combo'), spent = el.querySelector('#ss-spent');
+  if (svg) svg.innerHTML = ladderRing(ringSegments(p, now), { label: ringLabel(p, c, ph) });
+  if (t) t.textContent = timeText(c);
+  if (combo) combo.innerHTML = comboHtml(ph.k === 'f');
+  if (spent) { const sel = Pomo.selected(p), e = sel >= 0 && Pomo.entries(p)[sel]; if (e) spent.textContent = fmtDur(entryInfo(e).ms); }
+}
+
+/* ── presses ── */
+const focusEl = () => document.getElementById('focus');
+const redraw = () => { if (cur()) renderSession(focusEl()); };
+/** The list index of an entry, looked up when pressed: the state may have been replaced since it was drawn. */
+const indexOf = id => { const p = cur(); return p ? p.list.findIndex(e => (e.c || e.t) === id) : -1; };
+/** The open focus block's rating, passed to whatever closes it, so the session still running then is rated too. */
+const blockRate = () => { const p = cur(), c = p && phaseClock(p, Date.now()), ph = c && p.phases[c.index]; return ph && ph.k === 'f' ? ph.rate : null; };
+
+function addFrom(form) {
+  const text = form.elements.text.value.trim();
+  if (!text || !cur()) return;
+  form.elements.text.value = '';
+  Pomo.addTask(text);
+  redraw();
+}
+
+registerActions({
+  'pomo.keep': () => { Pomo.endBlock('keep'); redraw(); },
+  'pomo.break': () => { Pomo.endBlock('break', blockRate()); redraw(); },
+  'pomo.breakNow': () => { Pomo.breakNow(blockRate()); redraw(); },
+  'pomo.next': () => { Pomo.nextBlock(); fx.sound('start'); redraw(); },
+  'pomo.ladder': d => {
+    Pomo.afterLadder(d.v, blockRate());
+    if (d.v === 'stop') { fx.sound('stop'); runAction('focus.hide'); } else { if (d.v === 'now') fx.sound('start'); redraw(); }
+  },
+  'pomo.done': d => {
+    const p = cur(), i = d.id ? indexOf(d.id) : Pomo.selected(p);
+    if (!p || i < 0) return;
+    if (i === Pomo.selected(p)) { Pomo.completeSelected(); fx.sound('done'); }
+    else if (p.list[i].c) runAction('card.complete', { id: p.list[i].c });
+    else if (E.completeGoalTask(p.list[i].t)) save();
+    redraw();
+  },
+  'pomo.select': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.selectEntry(i); redraw(); } },
+  'pomo.remove': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.removeEntry(i); redraw(); } },
+  'pomo.add': (d, e, el) => addFrom(el.closest('form')),
+  'pomo.rate': d => {
+    const p = cur();
+    if (!p || p.id !== d.pomo) return;
+    Pomo.rateBlock(+d.ph, +d.v);
+    redraw();
+  },
+  /* Stopping in the middle of a block asks for its rating first (the session is gone once it stops);
+     a number stops with that rating. */
+  'pomo.stop': d => {
+    const p = cur(), c = p && phaseClock(p, Date.now()), ph = c && p.phases[c.index];
+    if (!ph) return;
+    const key = `${p.id}:${c.index}`;
+    if (ph.k === 'f' && ph.rate == null && c.leftMs > 0 && d.v == null && asking !== key) { asking = key; redraw(); return; }
+    asking = null;
+    Pomo.stopSession(+d.v || blockRate());
+    fx.sound('stop');
+    runAction('focus.hide');
+  },
+  'pomo.stay': () => { asking = null; redraw(); }
+});

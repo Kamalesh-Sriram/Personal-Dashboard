@@ -6,7 +6,7 @@ import { registerActions, openModal, closeModal, confirmDialog, toast } from '..
 import { icon } from '../icons.js';
 import { esc, today, uid, fmtDur, fmtMins, fmtDate, safeColor, daysBetween, addDays } from '../util.js';
 import { ui, refresh } from '../bus.js';
-import { L } from '../flows.js';
+import { L, lockLabel } from '../flows.js';
 import { makeSortable } from '../drag.js';
 
 const open = new Set();          // cards whose sub-tasks are expanded on the board
@@ -36,7 +36,7 @@ function cardHtml(c, colId) {
   const dl = c.deadline ? daysBetween(today(), c.deadline) : null;
   return `<article class="kcard ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" ${tag ? `style="--c:${safeColor(tag.color)}"` : ''} data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
     <div class="kcard-top">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}" title="${esc(tag.name)}"><i></i><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
-        ${colId !== 'done' ? `<button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="${esc(L().lockIn)} on this task" aria-label="Start timer">${icon(live ? 'zap' : 'play')}</button>
+        ${colId !== 'done' ? `<button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="${esc(lockLabel())} on this task" aria-label="${esc(lockLabel())} on this task">${icon(live ? 'zap' : 'play')}</button>
         <button class="icon-btn sm" data-act="card.complete" data-id="${esc(c.id)}" title="Mark done" aria-label="Mark done">${icon('check')}</button>` : ''}</div>
     <div class="kcard-t">${esc(c.text)}</div>
     ${subs.length ? `<button class="sub-prog" data-act="card.subs" data-id="${esc(c.id)}" title="Show steps" aria-expanded="${open.has(c.id)}">

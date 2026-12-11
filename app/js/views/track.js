@@ -4,7 +4,7 @@ import { S, save, touch, tombstone } from '../store.js';
 import * as E from '../engine.js';
 import { registerActions, openModal, closeModal, confirmDialog, segHtml, toast } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, uid, fmtDur, fmtMins, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
+import { esc, today, addDays, fmtDur, fmtMins, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { dayRing } from '../charts.js';
 import { makeSortable, reorderWithin } from '../drag.js';
@@ -203,9 +203,7 @@ function openActivity(a) {
     onSubmit: d => {
       const name = d.name.trim(); if (!name) return false;
       const fields = { name, emoji: d.emoji.trim(), color, weight: d.isEscape ? 'tracked' : weight, isEscape: !!d.isEscape };
-      if (isNew) S().activities.push(touch({ id: uid(), ...fields, isRunning: false, lastStart: 0, sessions: [] }));
-      else { Object.assign(a, fields); touch(a); }
-      E.invalidate(); save();
+      if (E.saveActivity(isNew ? null : a.id, fields) === null) toast('That activity was deleted on another device', '', { kind: 'bad' });
     }
   });
 }

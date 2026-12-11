@@ -58,3 +58,88 @@ test('sameStamp treats Z and +00:00 as the same instant, and null as different',
   assert.equal(Sync.sameStamp(null, '2026-12-11T10:00:00.123Z'), false);
   assert.equal(Sync.sameStamp('x', 'x'), false);
 });
+
+/* ── the state is replaced while a dialog is open ── */
+const copy = () => JSON.parse(JSON.stringify(S()));
+/** Another tab on this device writes a newer copy, and this tab takes it in. */
+function otherTab(mutate) {
+  const c = copy();
+  mutate(c);
+  c._rev += 1; c._at = Date.now(); c._dev = 'dev-B';
+  mem.set(Store.LS_KEY, JSON.stringify(c));
+  mem.set('hq.v5.mark', 'other-' + Math.random());
+  assert.equal(Store.adoptFromStorage(), true);
+}
+/** Another device uploads a newer copy, and this device syncs it in. */
+async function otherDevice(mutate) {
+  const c = copy();
+  mutate(c);
+  c._rev += 5; c._at = Date.now(); c._dev = 'dev-C';
+  cloud.row = { state: c, updated_at: pgStamp(new Date(Date.now() + 1000).toISOString()) };
+  await Sync.pullNow();
+}
+const cardsWith = id => Object.entries(S().cards).flatMap(([col, l]) => l.filter(c => c.id === id).map(c => ({ col, c })));
+const step = { id: 's1', t: 'Warm up', done: false };
+
+test('a task edited while another tab replaced the state keeps the edit and the other tab\'s change', () => {
+  fresh();
+  otherTab(c => c.cards.today.push({ id: 'c2', text: 'Read', subs: [], _m: Date.now() }));
+  E.saveCard('c1', 'today', { text: 'Gym 6pm', subs: [step] });
+  const [{ c }] = cardsWith('c1');
+  assert.equal(c.text, 'Gym 6pm');
+  assert.equal(c.subs.length, 1);
+  assert.equal(cardsWith('c2').length, 1);
+});
+
+test('a new task saved after another tab replaced the state is kept', () => {
+  fresh();
+  otherTab(c => { c.profile.name = 'B'; });
+  const id = E.saveCard(null, 'today', { text: 'New', subs: [step] });
+  assert.equal(cardsWith(id).length, 1);
+});
+
+test('an activity colour saved after another tab replaced the state is kept', () => {
+  fresh();
+  otherTab(c => { c.profile.name = 'B'; });
+  E.saveActivity('a1', { name: 'Gym', emoji: '', color: '#FF0000', weight: 'deep', isEscape: false });
+  assert.equal(S().activities.find(a => a.id === 'a1').color, '#FF0000');
+});
+
+test('a sync merge from another device mid-edit does not lose the edit', async () => {
+  fresh();
+  await Sync.pushNow();
+  const before = S();
+  await otherDevice(c => c.cards.today.push({ id: 'c3', text: 'Call', subs: [], _m: Date.now() }));
+  assert.notEqual(S(), before, 'the sync should have replaced the state');
+  E.saveCard('c1', 'today', { text: 'Gym 7pm', subs: [step] });
+  assert.equal(cardsWith('c1')[0].c.text, 'Gym 7pm');
+  assert.equal(cardsWith('c3').length, 1);
+});
+
+test('saving a task deleted on another device returns null and creates nothing', () => {
+  fresh();
+  otherTab(c => { c.cards.today = []; c.tomb.c1 = Date.now(); });
+  assert.equal(E.saveCard('c1', 'today', { text: 'Gym', subs: [] }), null);
+  assert.equal(cardsWith('c1').length, 0);
+  assert.equal(E.saveActivity('gone', { name: 'X' }), null);
+});
+
+test('a task moved to another column elsewhere ends up once, where the dialog says', () => {
+  fresh();
+  otherTab(c => { const k = c.cards.today.shift(); k._m = Date.now(); c.cards.week.push(k); });
+  E.saveCard('c1', 'today', { text: 'Gym', subs: [] });
+  const found = cardsWith('c1');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].col, 'today');
+});
+
+test('saveTags keeps a tag added on another device and drops removed ones', () => {
+  const st = fresh();
+  st.tags = [touch({ id: 't1', name: 'Work', color: '#111111', activityId: null }), touch({ id: 't2', name: 'Study', color: '#222222', activityId: null })];
+  save();
+  otherTab(c => c.tags.push({ id: 't3', name: 'Health', color: '#333333', activityId: null, _m: Date.now() }));
+  E.saveTags([{ id: 't1', name: 'Deep work', color: '#111111', activityId: null }], ['t2']);
+  assert.deepEqual(S().tags.map(t => t.id), ['t1', 't3']);
+  assert.equal(S().tags[0].name, 'Deep work');
+  assert.ok(S().tomb.t2);
+});

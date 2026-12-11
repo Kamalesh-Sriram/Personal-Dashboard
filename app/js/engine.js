@@ -360,6 +360,53 @@ export function priSlot(list, pri, selfId = null) {
   while (i > 0 && (PRI_RANK[rest[i - 1].pri] || 0) <= r) i--;
   return i;
 }
+
+/* Dialog saves. A dialog can stay open while sync or another tab replaces the
+   whole state, so these look their target up by id in the state as it is now,
+   never in the copy the dialog opened with. null: it was deleted meanwhile. */
+
+/** The task dialog: a new task (id null) or an edit. A task added with a priority,
+ *  or whose priority changes, goes to the top of its band in the column. */
+export function saveCard(id, col, fields) {
+  const st = S(), to = st.cards[col] ? col : 'today', list = st.cards[to];
+  const slot = to !== 'done' && fields.pri ? priSlot(list, fields.pri, id) : null;
+  if (id == null) {
+    const nc = touch({ id: uid(), ...fields });
+    if (to === 'done') nc.doneAt = today();
+    if (slot !== null) list.splice(slot, 0, nc); else list.push(nc);
+    invalidate(); save();
+    return nc.id;
+  }
+  const f = findCard(id);
+  if (!f) return null;
+  const changed = f.card.pri !== fields.pri;
+  Object.assign(f.card, fields); touch(f.card);
+  if (f.col !== to) { save(); moveCard(id, to, slot); return id; }
+  if (changed && slot !== null && f.index !== slot) { moveCard(id, to, slot); return id; }
+  invalidate(); save();
+  return id;
+}
+/** The activity dialog: a new activity (id null) or an edit. */
+export function saveActivity(id, fields) {
+  const st = S();
+  if (id == null) {
+    const a = touch({ id: uid(), ...fields, isRunning: false, lastStart: 0, sessions: [] });
+    st.activities.push(a); invalidate(); save();
+    return a.id;
+  }
+  const a = st.activities.find(x => x.id === id);
+  if (!a) return null;
+  Object.assign(a, fields); touch(a); invalidate(); save();
+  return id;
+}
+/** The tags dialog: its list replaces the tags it knew about. A tag added
+ *  elsewhere while it was open stays; removed ones are tombstoned. */
+export function saveTags(edited, removedIds) {
+  const st = S(), known = new Set([...edited.map(t => t.id), ...removedIds]);
+  st.tags = [...edited.map(t => touch({ ...t })), ...st.tags.filter(t => !known.has(t.id))];
+  removedIds.forEach(tombstone);
+  save();
+}
 export const PACE_MAX = 1.5, PACE_MIN = 0.25;
 export function paceMult(c, ms = cardMs(c.id)) {
   const est = Number(c.est) || 0;

@@ -126,22 +126,7 @@ function openCard({ card = null, col = 'today', draft = null }) {
       const text = d.text.trim();
       if (!text) return false;
       const fields = { text, tagId: d.tagId || null, activityId: d.activityId || null, est: Math.max(0, parseInt(d.est) || 0) || null, deadline: d.deadline || null, pri: pri || null, notes: d.notes.trim(), subs: subs.filter(s => s.t.trim()).map(s => ({ ...s, t: s.t.trim() })) };
-      // A task added with a priority, or whose priority changes, goes to the top of its band:
-      // High first, then Medium, then Low. From there it can be dragged anywhere; nothing re-sorts it again.
-      const list = st.cards[d.col] || st.cards.today;
-      const slot = d.col !== 'done' && fields.pri ? E.priSlot(list, fields.pri, card && card.id) : null;
-      if (card) {
-        const changed = card.pri !== fields.pri;
-        Object.assign(card, fields); touch(card);
-        const f = E.findCard(card.id);
-        if (f && f.col !== d.col) { save(); E.moveCard(card.id, d.col, slot); return; }
-        if (f && changed && slot !== null && f.index !== slot) { E.moveCard(card.id, d.col, slot); return; }
-      } else {
-        const nc = touch({ id: uid(), ...fields });
-        if (d.col === 'done') nc.doneAt = today();
-        if (slot !== null) list.splice(slot, 0, nc); else list.push(nc);
-      }
-      E.invalidate(); save();
+      if (E.saveCard(card ? card.id : null, d.col, fields) === null) toast('That task was deleted on another device', '', { kind: 'bad' });
     }
   });
 }
@@ -176,9 +161,8 @@ function openTags() {
       el.querySelector('#tag-add').addEventListener('click', () => { tags.push({ id: uid(), name: 'New tag', color: nextTagColor(tags.map(t => t.color)), activityId: '' }); box.innerHTML = rows(); });
     },
     onSubmit: () => {
-      st.tags = tags.filter(t => t.name.trim()).map(t => touch({ ...t, name: t.name.trim(), color: safeColor(t.color), activityId: t.activityId || null }));
-      removed.forEach(tombstone);
-      save();
+      E.saveTags(tags.filter(t => t.name.trim()).map(t => ({ ...t, name: t.name.trim(), color: safeColor(t.color), activityId: t.activityId || null })),
+        [...removed, ...tags.filter(t => !t.name.trim()).map(t => t.id)]);
     }
   });
 }

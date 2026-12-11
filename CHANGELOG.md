@@ -2,6 +2,12 @@
 
 Each entry may end with an **After updating** line: something to do once, after your copy has the new version.
 
+## Unreleased (product)
+
+### Fixed
+
+- **Edits sometimes did not stick** and had to be made twice: a new task, steps on a task, an activity's colour, tags, and the other edit dialogs. With sync on, each upload was mistaken for a change from another device, so the app reloaded the whole dashboard a moment later. A dialog open at that moment saved into the old copy. Sync now recognises its own upload, and every dialog saves into the dashboard as it is when you press Save. If the item was deleted on another device in the meantime, you are told instead of the edit vanishing.
+
 ## 5.7.2
 
 ### Added

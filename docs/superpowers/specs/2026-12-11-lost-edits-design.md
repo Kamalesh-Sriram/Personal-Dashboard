@@ -37,7 +37,8 @@ Non-goals: changing the merge rules, the data model or the sync protocol. Anti-g
 
 - `sync.js`: a `sameStamp(a, b)` helper compares `Date.parse` values; used where `seenStamp` is compared.
 - Each handler that runs on a later event (modal submit, confirm callback, delayed timer) re-reads `S()` at that moment and finds its item by id.
-  Items deleted meanwhile (by another device) are skipped quietly rather than resurrected.
+  Items deleted meanwhile (by another device) are not resurrected; the dialog shows a short toast saying so
+  (changed during planning: skipping quietly would be the same silent loss this fix is about).
 - Edits apply on top of the current item, so fields this editor does not own keep the other device's values.
 
 ## Left to the builder

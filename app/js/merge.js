@@ -154,6 +154,7 @@ export function mergeStates(local, remote, deviceId = '') {
 
   const pg = p.game || {}, sg = s.game || {};
   const pomoLog = mergeById(pg.pomoLog, sg.pomoLog, tomb);
+  const open = [pg.pomo, sg.pomo].filter(x => x && !pomoLog.some(l => l.id === x.id));
   out.game = {
     ...sg, ...pg,
     days: mergeVerdicts(pg.days, sg.days),
@@ -168,8 +169,8 @@ export function mergeStates(local, remote, deviceId = '') {
     folds: Math.max(pg.folds || 0, sg.folds || 0),
     campaigns: (pg.campaigns || []).length >= (sg.campaigns || []).length ? (pg.campaigns || []) : (sg.campaigns || []),
     pomoLog,
-    // the open Pomodoro session: the copy edited last; one side's open session the other has already logged has ended
-    pomo: pg.pomo && sg.pomo ? newerOf(pg.pomo, sg.pomo) : [pg.pomo, sg.pomo].find(x => x && !pomoLog.some(l => l.id === x.id)) || null
+    // the open Pomodoro session: a logged one has ended and never revives; of the rest, the copy edited last
+    pomo: open.length > 1 ? newerOf(open[0], open[1]) : open[0] || null
   };
   out.lastActiveDay = [p.lastActiveDay, s.lastActiveDay].filter(Boolean).sort()[0] || null;   // the earlier one, so no day's misses are skipped
   out._rev = Math.max(local._rev || 0, remote._rev || 0) + 1;

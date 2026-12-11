@@ -564,12 +564,32 @@ test('reconciling on every save leaves an action\'s half-made change alone', () 
   } finally { off(); }
 });
 
+const mk = (rev, pomo, log = []) => { const st = defaultState(); st._rev = rev; st.game.pomo = pomo; st.game.pomoLog = log; return st; };
 test('the open session merges by its edit stamp and stays ended once logged', () => {
-  const mk = (rev, pomo, log = []) => { const st = defaultState(); st._rev = rev; st.game.pomo = pomo; st.game.pomoLog = log; return st; };
   const x = { id: 'x', _m: 100 }, y = { id: 'y', _m: 200 };
   assert.equal(mergeStates(mk(9, x), mk(1, y)).game.pomo.id, 'y');                    // both open: the newer edit
   assert.equal(mergeStates(mk(9, null), mk(1, x)).game.pomo.id, 'x');                 // the newer copy has not seen it
   assert.equal(mergeStates(mk(9, x), mk(1, null, [{ ...x, endedAt: 150, _m: 150 }])).game.pomo, null);   // ended there
   assert.equal(mergeStates(mk(9, null), mk(1, null)).game.pomo, null);
   assert.deepEqual(mergeStates(mk(9, null, [{ id: 'a', _m: 1 }]), mk(1, null, [{ id: 'b', _m: 1 }])).game.pomoLog.map(l => l.id), ['a', 'b']);
+});
+
+test('a logged session never revives in a merge, whichever copy is newer', () => {
+  // B stopped X and started Y; A, not yet synced, edited X after B last edited Y
+  const x = { id: 'x', _m: 300 }, y = { id: 'y', _m: 200 };
+  const a = mk(1, x), b = mk(1, y, [{ ...x, endedAt: 250, _m: 250 }]);
+  for (const [l, r] of [[a, b], [b, a]]) {
+    const m = mergeStates(l, r);
+    assert.equal(m.game.pomo.id, 'y');
+    assert.deepEqual(m.game.pomoLog.map(e => e.id), ['x']);
+  }
+});
+
+test('archiving a session already in the log replaces its entry', () => {
+  pfresh();
+  const p = P.startSession();
+  S().game.pomoLog.push({ id: p.id, startedAt: p.startedAt, endedAt: 1, phases: [], _m: 1 });
+  P.stopSession();
+  assert.equal(S().game.pomoLog.filter(l => l.id === p.id).length, 1);
+  assert.ok(lastLog().endedAt > 1);
 });

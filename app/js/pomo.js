@@ -160,9 +160,7 @@ function archive(p, at) {
   if (ph) { ph.end = at; if (ph.k === 'f') ph.choice = 'stop'; }
   p.endedAt = at;
   const { list, ...rest } = p;
-  const log = S().game.pomoLog;
-  log.push(touch(rest));
-  S().game.pomoLog = log.filter(x => x.startedAt >= at - 60 * DAY);
+  S().game.pomoLog = [...S().game.pomoLog.filter(x => x.id !== p.id && x.startedAt >= at - 60 * DAY), touch(rest)];   // one entry per session
   S().game.pomo = null;
   save();
   return true;
@@ -171,10 +169,12 @@ function archive(p, at) {
 export const stopSession = one((rate = null) => {
   const p = cur();
   if (!p) return;
+  // a merge in the saves below may end this session or swap in another one: touch only this one
+  const id = p.id, same = () => (cur() && cur().id === id ? cur() : null);
   E.stopRunning();
-  const ph = openPhase(p);
-  if (rate && ph && ph.k === 'f') rateBlock(p.phases.indexOf(ph), rate);
-  if (cur()) archive(cur(), Date.now());          // a merge in those saves may have ended it already
+  const q = same(), ph = q && openPhase(q);
+  if (rate && ph && ph.k === 'f') rateBlock(q.phases.indexOf(ph), rate);
+  if (same()) archive(same(), Date.now());
 });
 
 /** The latest end among recorded sessions that pass `test(activity, session)`, else null. */

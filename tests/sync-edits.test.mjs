@@ -62,13 +62,17 @@ test('sameStamp treats Z and +00:00 as the same instant, and null as different',
 
 /* ── the state is replaced while a dialog is open ── */
 const copy = () => JSON.parse(JSON.stringify(S()));
-/** Another tab on this device writes a newer copy, and this tab takes it in. */
-function otherTab(mutate) {
+/** Another tab on this device writes a newer copy; this tab takes it in at its next save. */
+function otherTabWrites(mutate) {
   const c = copy();
   mutate(c);
   c._rev += 1; c._at = Date.now(); c._dev = 'dev-B';
   mem.set(Store.LS_KEY, JSON.stringify(c));
   mem.set('hq.v5.mark', 'other-' + Math.random());
+}
+/** Another tab on this device writes a newer copy, and this tab takes it in. */
+function otherTab(mutate) {
+  otherTabWrites(mutate);
   assert.equal(Store.adoptFromStorage(), true);
 }
 /** Another device uploads a newer copy, and this device syncs it in. */
@@ -193,4 +197,19 @@ test('a session survives another tab replacing the state', () => {
   assert.equal(cardsWith('c1')[0].col, 'done');
   assert.equal(E.runningActivity().runCardId, 'c2');
   assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }]);
+});
+
+test('stopping a session another tab has meanwhile replaced leaves the new one open and unrated', () => {
+  fresh();
+  const x = P.startSession().id;
+  otherTabWrites(c => {                              // that tab stopped X and started Y
+    const { list, ...rest } = c.game.pomo;
+    c.game.pomoLog.push({ ...rest, endedAt: Date.now(), _m: Date.now() + 1000 });
+    c.game.pomo = { ...c.game.pomo, id: 'pY', _m: Date.now() + 1000 };
+  });
+  P.stopSession(3);                                  // stopping the timer saves, and that save takes in the other tab's copy
+  assert.equal(S().game.pomo.id, 'pY');
+  assert.equal(S().game.pomo.endedAt, null);
+  assert.equal(S().game.pomo.phases[0].rate, null);
+  assert.equal(S().game.pomoLog.filter(l => l.id === x).length, 1);
 });

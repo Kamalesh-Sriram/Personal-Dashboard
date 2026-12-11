@@ -124,6 +124,15 @@ function mergeNotif(p, s) {
   return out;
 }
 
+/** Today's voice log: the later date wins; the same date keeps one line per situation, the earliest. */
+function mergeVoiceLog(a, b) {
+  if (!a || !b) return a || b || null;
+  if (a.date !== b.date) return a.date > b.date ? a : b;
+  const by = {};
+  [...a.lines, ...b.lines].forEach(l => { if (!by[l.kind] || l.at < by[l.kind].at) by[l.kind] = l; });
+  return { date: a.date, lines: Object.values(by).sort((x, y) => x.at - y.at) };
+}
+
 export function mergeStates(local, remote, deviceId = '') {
   if (!local) return remote;
   if (!remote) return local;
@@ -169,6 +178,7 @@ export function mergeStates(local, remote, deviceId = '') {
     folds: Math.max(pg.folds || 0, sg.folds || 0),
     campaigns: (pg.campaigns || []).length >= (sg.campaigns || []).length ? (pg.campaigns || []) : (sg.campaigns || []),
     pomoLog,
+    voiceLog: mergeVoiceLog(pg.voiceLog, sg.voiceLog),
     // the open Pomodoro session: a logged one has ended and never revives; of the rest, the copy edited last
     pomo: open.length > 1 ? newerOf(open[0], open[1]) : open[0] || null
   };

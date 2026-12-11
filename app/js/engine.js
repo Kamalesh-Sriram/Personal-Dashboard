@@ -1145,6 +1145,24 @@ export function voice(kind, vars = {}) {
   return pool[Math.floor(Math.random() * pool.length)].replace(/\{(\w+)\}/g, (m, k) => (all[k] !== undefined ? all[k] : m));
 }
 
+/** voice(), but a situation gets one line a day: the first pick is kept in today's log so every screen shows the same words. */
+export function say(kind, vars = {}) {
+  const g = S().game, log = g.voiceLog && g.voiceLog.date === today() ? g.voiceLog : null;
+  const had = log && log.lines.find(l => l.kind === kind);
+  if (had) return had.text;
+  const text = voice(kind, vars);
+  if (!text) return '';
+  g.voiceLog = log || { date: today(), lines: [] };
+  g.voiceLog.lines.push({ at: Date.now(), kind, text });
+  saveQuiet();
+  return text;
+}
+/** Today's lines, oldest first. */
+export function todayLines() {
+  const log = S().game.voiceLog;
+  return log && log.date === today() ? log.lines.map(l => ({ ...l })).sort((a, b) => a.at - b.at) : [];
+}
+
 export { tombstone, uid };
 
 /* ══════════════════════ LEVEL ══════════════════════

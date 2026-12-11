@@ -150,7 +150,8 @@ export function defaultState() {
       holds: 0, folds: 0,
       focusActId: null,
       pomo: null,                                        // the running Pomodoro session, if any (see pomocalc.js)
-      pomoLog: []                                        // finished sessions
+      pomoLog: [],                                       // finished sessions
+      voiceLog: null                                     // today's lines from the rival: { date, lines: [{ at, kind, text }] }
     },
     lastActiveDay: t,
     tomb: {},

@@ -22,3 +22,6 @@ app/demo.json
 # Made-up files from `npm run samples`
 sample-gym.csv
 sample-bank.csv
+
+# Working plan for the product build, kept local
+plan.md

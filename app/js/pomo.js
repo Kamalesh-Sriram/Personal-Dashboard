@@ -156,7 +156,8 @@ export const endBlock = one((choice, rate = null) => {
 export const breakNow = (rate = null) => endBlock('break', rate);
 
 export const nextBlock = one(() => {
-  const p = cur(), ph = p && openPhase(p);
+  if (cur()) overrun(cur(), Date.now());           // back after the grace end: seen here, so no pull need confirm it
+  const p = cur(), ph = p && openPhase(p);         // read after its save, which may take in another tab's copy
   if (!ph || ph.k !== 'b') return;
   ph.end = Date.now();
   openFocus(p);
@@ -188,6 +189,7 @@ function archive(p, at) {
 export const stopSession = one((rate = null) => {
   const p = cur();
   if (!p) return;
+  overrun(p, Date.now());                          // stopped after the grace end: seen here, so no pull need confirm it
   // a merge in the saves below may end this session or swap in another one: touch only this one
   const id = p.id, same = () => (cur() && cur().id === id ? cur() : null);
   E.stopRunning();
@@ -229,7 +231,14 @@ function repair(now) {
     if (s) E.splitSession(b.id, s.start, at);
     return true;
   }
-  if (ph.over || now <= at || !fresh(at + 10000)) return false;   // strictly past it: splitSession cuts only before the clock
+  return fresh(at + 10000) && overrun(p, now);
+}
+
+/** The open Break of `p` still running at `now`, past its grace end: mark the overrun and split the Break's timer
+ *  at the grace end. Returns true when it saved. */
+function overrun(p, now) {
+  const st = S(), ph = openPhase(p), a = E.runningActivity(), b = E.breakActivity(), at = overrunAt(p, st.settings.focus.grace);
+  if (!ph || ph.k !== 'b' || ph.over || now <= at || !(a && b && a.id === b.id && a.runPlan === p.id)) return false;   // strictly past it: splitSession cuts only before the clock
   overran(st, ph);                                 // marked before the split, whose save carries it
   touch(p);
   if (!E.splitSession(b.id, a.lastStart, at)) save();

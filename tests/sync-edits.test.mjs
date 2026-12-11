@@ -257,7 +257,7 @@ async function wakeStale(elsewhere) {
 
 test('a device waking with an old copy leaves the session alone until its pull lands', async () => {
   try {
-    const { A, woke, B } = await wakeStale(() => P.nextBlock());   // came back on time and started the next block there
+    const { A, woke, B } = await wakeStale(() => P.nextBlock());   // came back and started the next block there (late, so it counts the overrun itself)
     assert.equal(woke, false);
     assert.equal(S().game.pomo.phases[1].over, false);
     for (const [l, r] of [[B, A], [A, B]]) {           // the merge gives the other device's session, whichever way round
@@ -267,7 +267,7 @@ test('a device waking with an old copy leaves the session alone until its pull l
     }
     await Sync.pullNow();
     assert.equal(S().game.pomo.phases.at(-1).k, 'f');
-    assert.equal(S().game.pomo.phases[1].over, false);
+    assert.equal(S().game.pomo.phases[1].over, A.game.pomo.phases[1].over);
     assert.deepEqual(runningIds(S()), runningIds(A));
     assert.equal(S().game.folds, A.game.folds);
     assert.equal(P.reconcile(), false);
@@ -363,6 +363,47 @@ test('an overrun waits for a pull begun 10 s past the grace end, then counts onc
   assert.equal(b.sessions.at(-1).end, at);
   assert.deepEqual([b.isRunning, b.lastStart, b.runPlan], [true, at, null]);
   assert.equal(P.reconcile(), false);
+}));
+
+/** One device, on screen: its last poll began 15 s before the grace end, so at `at + t` the tick is still waiting
+ *  for a pull when the user does `act` there. Returns the Break's sessions as [start, end, plan]. */
+async function laptopActs(t, act) {
+  const at = await laptopBreak(), p = S().game.pomo, start = p.phases[1].start, folds = S().game.folds;
+  clock = at - 15000; await Sync.pullNow();
+  clock = at + t; assert.equal(P.reconcile(), false);
+  act();
+  const spans = E.breakActivity().sessions.map(s => [s.start, s.end, s.plan || null]);
+  return { at, id: p.id, start, folds, spans };
+}
+
+test('next block tapped past the grace end, before a pull lets the tick count it, still counts the overrun', () => onClock(async () => {
+  const r = await laptopActs(20000, () => P.nextBlock());
+  assert.equal(S().game.pomo.phases.at(-1).k, 'f');
+  assert.equal(S().game.pomo.phases[1].over, true);
+  assert.equal(S().game.folds, r.folds + 1);
+  assert.deepEqual(r.spans, [[r.start, r.at, r.id], [r.at, r.at + 20000, null]]);
+  clock += 40000; await Sync.pullNow();
+  assert.equal(P.reconcile(), false);
+  assert.equal(S().game.pomo.phases[1].over, true);
+  assert.equal(S().game.folds, r.folds + 1);
+}));
+
+test('a session stopped past the grace end, before a pull lets the tick count it, still counts the overrun', () => onClock(async () => {
+  const r = await laptopActs(20000, () => P.stopSession());
+  assert.equal(S().game.pomo, null);
+  assert.equal(S().game.pomoLog.find(l => l.id === r.id).phases[1].over, true);
+  assert.equal(S().game.folds, r.folds + 1);
+  assert.deepEqual(r.spans, [[r.start, r.at, r.id], [r.at, r.at + 20000, null]]);
+  assert.deepEqual(runningIds(S()), []);
+}));
+
+test('a break closed before its grace end counts nothing', () => onClock(async () => {
+  for (const act of [() => P.nextBlock(), () => P.stopSession()]) {
+    const r = await laptopActs(-5000, act);
+    assert.equal((S().game.pomo || S().game.pomoLog.find(l => l.id === r.id)).phases[1].over, false);
+    assert.equal(S().game.folds, r.folds);
+    assert.deepEqual(r.spans, [[r.start, r.at - 5000, r.id]]);
+  }
 }));
 
 /* Last in the file: initSync leaves a second sync module listening to the store. */

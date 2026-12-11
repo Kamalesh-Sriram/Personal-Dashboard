@@ -15,8 +15,13 @@ const one = fn => (...args) => {
   try { return fn(...args); } finally { busy = false; }
 };
 
+/* With sync on, a copy that has not pulled since the page woke may be hours old: ending or splitting from it
+   would undo what another device did meanwhile. main.js says when the copy is fresh. */
+let fresh = () => true;
+export const setFresh = fn => { fresh = fn; };
+
 const cur = () => S().game.pomo;
-const phase = (k, start, planMs, extra = {}) => ({ k, start, planMs, end: null, step: null, long: false, choice: null, over: false, rate: null, ...extra });
+const phase =(k, start, planMs, extra = {}) => ({ k, start, planMs, end: null, step: null, long: false, choice: null, over: false, rate: null, ...extra });
 
 function look(e) {
   if (e.c) { const f = E.findCard(e.c); return { kind: 'c', id: e.c, text: f ? f.card.text : '', done: !!f && f.col === 'done', missing: !f }; }
@@ -43,7 +48,7 @@ function runEntry(p, i, blk) {
   }
   return E.startActivity(E.focusActivity(true).id, { blk });
 }
-const nextOpen = p => entries(p).findIndex(x => !x.done && !x.missing);
+export const nextOpen = p => entries(p).findIndex(x => !x.done && !x.missing);
 const blkOf = p => { const i = p.phases.indexOf(openPhase(p)); return p.id + ':' + i; };
 /** Start the first open entry under the open focus phase's tag. */
 function runNext(p) { runEntry(p, nextOpen(p), blkOf(p)); }
@@ -84,9 +89,11 @@ export const removeEntry = one((i) => {
 });
 
 export const addTask = one((text) => {
-  const p = cur();
-  if (!p) return null;
+  const id = cur() && cur().id;
+  if (!id) return null;
   const e = { c: E.saveCard(null, 'today', { text, subs: [] }) };
+  const p = cur();                                  // saving the card can take in another tab's copy
+  if (!p || p.id !== id) return null;
   p.list.push(e);
   if (inFocus(p) && selected(p) < 0) runNext(p);
   done(p);
@@ -204,15 +211,16 @@ function repair(now) {
   const a = E.runningActivity();
   if (ph.k === 'f') {
     const blk = blkOf(p);
-    if (!a) return archive(p, lastEnd((x, s) => s.blk === blk) || now);
-    if (E.isEscape(a) && !a.runPlan) return archive(p, a.lastStart);
-    const i = selected(p);
-    if (i < 0 || !look(p.list[i]).done) return false;
-    runNext(p);                                     // as completeSelected does once the task is ticked; starting it saves
+    if (!a) return fresh() && archive(p, lastEnd((x, s) => s.blk === blk) || now);
+    if (E.isEscape(a) && !a.runPlan) return fresh() && archive(p, a.lastStart);
+    const i = selected(p), x = i >= 0 && look(p.list[i]);
+    if (!x || !(x.done || x.missing)) return false;
+    runNext(p);                                     // as completeSelected does once the task is ticked or deleted; starting it saves
     return true;
   }
   const b = E.breakActivity(), at = overrunAt(p, st.settings.focus.grace);
   if (!(a && b && a.id === b.id && (a.runPlan === p.id || (ph.over && !a.runPlan)))) {
+    if (!fresh()) return false;
     // the Break stopped or gave way: if it had already run past the grace (stopped at the day turnover, say), that is still an overrun
     const s = !ph.over && b && (b.sessions || []).find(x => x.plan === p.id && x.start >= ph.start && x.end > at);
     if (s) overran(st, ph);
@@ -220,7 +228,7 @@ function repair(now) {
     if (s) E.splitSession(b.id, s.start, at);
     return true;
   }
-  if (ph.over || now <= at) return false;          // strictly past it: splitSession cuts only before the clock
+  if (ph.over || now <= at || !fresh()) return false;   // strictly past it: splitSession cuts only before the clock
   overran(st, ph);                                 // marked before the split, whose save carries it
   touch(p);
   if (!E.splitSession(b.id, a.lastStart, at)) save();

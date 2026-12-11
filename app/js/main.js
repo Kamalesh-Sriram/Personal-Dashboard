@@ -9,13 +9,13 @@
 import { S, saveQuiet, onChange, APP_VERSION } from './store.js';
 import * as E from './engine.js';
 import { applyTheme, loadBgImage } from './theme.js';
-import { initDelegation, registerActions, toast, modalOpen, openModal } from './ui.js';
+import { initDelegation, registerActions, runAction, toast, modalOpen, openModal } from './ui.js';
 import { icon } from './icons.js';
 import { esc, today, addDays, fmtTimer, fmtDate, pad, safeColor } from './util.js';
 import { ui, setRefresh, go } from './bus.js';
 import { VIEWS, TAB_META } from './views/index.js';
 import { focusOpen, stopAndRate } from './flows.js';
-import { initNotify, nudgeTick, notify, deviceNotify, pushState, enableNotifications, testNotification } from './notify.js';
+import { initNotify, nudgeTick, notify, deviceNotify, pushState, enableNotifications, testNotification, pomoRows } from './notify.js';
 import * as Sync from './sync.js';
 import { startOnboarding } from './views/onboarding.js';
 import * as fx from './fx.js';
@@ -184,8 +184,30 @@ function route() {
 let firstRoute = true;
 
 /* ── time ── */
+/* With sync on, a copy that has not pulled since the page came into view may be hours old, and the session must
+   not end or split from it (pomo.js). Registered before initSync's own listener, so the pull that one starts counts. */
+let seenAt = Date.now();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') seenAt = Date.now(); });
+Pomo.setFresh(() => Sync.freshSince(seenAt));
+
+/* A block end, break end or grace end while the app is on screen with the session hidden: the phone alert stays
+   quiet then (sw.js) and only the session screen sounds, so the page says each one itself, once. */
+let pomoFrom = null;
+const pomoSaid = new Set();
+function pomoMoments(now) {
+  const p = S().game.pomo, from = pomoFrom;
+  pomoFrom = document.hidden ? null : now;           // out of sight the phone alert speaks, and coming back does not replay it
+  if (!p || from == null || S().settings.notify.pomo === false) return;
+  for (const a of pomoRows(p, from)) {
+    if (a.at > now || pomoSaid.has(a.key)) continue;
+    pomoSaid.add(a.key);
+    if (!focusOpen()) toast(a.title, a.body, { sound: 'done', ms: 20000, buttons: [{ label: 'Open your session', run: () => runAction('focus.show') }] });
+  }
+}
+
 function tick() {
   if (S().game.pomo) Pomo.reconcile();               // catches the overrun, and a timer stopped while the page slept
+  pomoMoments(Date.now());
   const c = $('clock'); if (c) c.textContent = clockText();
   const s = $('status');
   if (s) { const i = statusInfo(); if (i.cls !== lastStatusCls) renderTop(); else { s.lastElementChild.textContent = i.text; if (i.color) s.style.setProperty('--run', i.color); } }

@@ -17,6 +17,9 @@ export const applyPreset = (fs, name) => ({ ...fs, ...PRESETS[name], preset: nam
 export const parseSteps = text => String(text).split(',').map(x => x.trim()).filter(x => /^\d+(\.\d+)?$/.test(x))
   .map(x => Math.min(120, Math.max(5, Math.round(+x)))).slice(0, 8);
 
+/** A typed minute or count field as a whole number from min to max; NaN when it is not a number. */
+export const wholeIn = (text, min, max) => Math.min(max, Math.max(min, Math.round(parseFloat(text))));
+
 /** Copy the settings into a plan, so a running session ignores later changes. */
 export function planFrom(fs) {
   const base = PRESETS[fs.preset] || fs;
@@ -57,8 +60,9 @@ export function nextFocusMs(p) {
 export function breakFor(p, phaseIndex, workedMs) {
   const { plan } = p, ph = p.phases[phaseIndex], ladder = plan.kind === 'ladder';
   const done = p.phases.slice(0, phaseIndex + 1).filter(x => x.k === 'f').length;
-  const long = ladder ? ph.step === plan.steps.length - 1 : plan.every > 0 && done % plan.every === 0;
-  if (long) return { ms: (ladder ? plan.ladderLongBrk : plan.longBrk) * MIN, long: true };
+  const longMin = ladder ? plan.ladderLongBrk : plan.longBrk;   // 0 means no long break: the normal one instead
+  const long = longMin > 0 && (ladder ? ph.step === plan.steps.length - 1 : plan.every > 0 && done % plan.every === 0);
+  if (long) return { ms: longMin * MIN, long: true };
   const ratio = ladder ? plan.ladderBrk / plan.steps[ph.step] : plan.brk / plan.focus;
   return { ms: Math.max(2, Math.round(workedMs * ratio / MIN)) * MIN, long: false };
 }
@@ -91,7 +95,7 @@ export function pomoAlerts(p, now, { graceMin = 2, next = '', comboText = '' } =
 export function ringSegments(p, now) {
   const { plan, phases } = p, clock = phaseClock(p, now);
   const state = (ph, i) => !ph ? 'ahead' : ph.k === 'b' && ph.over ? 'over' : ph.end != null ? 'done' : i === clock.index ? 'cur' : 'ahead';
-  const leftOf = ph => ph && ph.end == null && !(ph.k === 'b' && ph.over) ? clock.leftMs / ph.planMs : 0;
+  const leftOf = ph => ph && ph.end == null && !(ph.k === 'b' && ph.over) && ph.planMs ? clock.leftMs / ph.planMs : 0;
   if (plan.kind !== 'ladder') {
     const i = clock.index, ph = phases[i];
     if (!ph) return [];

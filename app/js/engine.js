@@ -255,7 +255,8 @@ export function breakActivity(create = false) {
   const acts = S().activities, id = slug('act', 'Break');
   const found = acts.find(x => x.id === id) || acts.find(x => isEscape(x) && x.name === 'Break');
   if (found || !create) return found || null;
-  const a = { id, name: 'Break', emoji: '', color: '#9AA0A8', weight: 'tracked', isEscape: true, isRunning: false, lastStart: 0, sessions: [] };
+  // a deleted Break left a tombstone on its id, and every merge would drop a new one made with it
+  const a = { id: S().tomb[id] ? uid() : id, name: 'Break', emoji: '', color: '#9AA0A8', weight: 'tracked', isEscape: true, isRunning: false, lastStart: 0, sessions: [] };
   touch(a); acts.push(a); invalidate(); save();
   return a;
 }

@@ -82,6 +82,17 @@ test('breakFor gives the ladder its long break after the last step', () => {
   assert.deepEqual(breakFor(p, 1, 10 * MIN), { ms: 20 * MIN, long: true });
 });
 
+test('a long break of 0 minutes gives the normal break; 52/17 never gives a long one', () => {
+  const four = plan => { const ph = []; for (let i = 0; i < 4; i++) ph.push(fphase(t0 + i * 30 * MIN, 25)); return sess(plan, ph); };
+  assert.deepEqual(breakFor(four(planFrom({ ...F(), preset: 'custom', longBrk: 0, every: 4 })), 3, 25 * MIN), { ms: 5 * MIN, long: false });
+  const lad = planFrom({ ...F(), ladder: { ...F().ladder, on: true, longBrk: 0 } });
+  assert.deepEqual(breakFor(sess(lad, [fphase(t0, 10, { step: 4 })]), 0, 10 * MIN), { ms: 10 * MIN, long: false });
+  const p = sess(planFrom({ ...F(), preset: '52-17' }), []);
+  for (let i = 0; i < 8; i++) { p.phases.push(fphase(t0 + i * 70 * MIN, 52)); assert.equal(breakFor(p, i, 52 * MIN).long, false); }
+  // and an open phase of 0 minutes draws an empty ring, not NaN
+  assert.equal(ringSegments(sess(planFrom(F()), [{ k: 'b', start: t0, planMs: 0, end: null }]), t0 + MIN)[0].left, 0);
+});
+
 test('overrunAt is break end plus grace', () => {
   const plan = planFrom(F());
   const p = sess(plan, [{ k: 'b', start: t0, planMs: 10 * MIN, end: null, step: null, long: false }]);
@@ -155,6 +166,15 @@ test('breakActivity finds or creates the Break activity', () => {
   assert.equal(E.breakActivity(), b);            // found by its id after a rename
   efresh(st => st.activities.push({ ...eact('x', 'tracked', true), name: 'Break' }));
   assert.equal(E.breakActivity().id, 'x');       // else the first escape named Break
+});
+
+test('a Break made after the starter one was deleted gets a new id, so a merge keeps it', () => {
+  efresh(st => { st.tomb[slug('act', 'Break')] = Date.now(); });   // deleted under Track
+  const b = E.breakActivity(true);
+  assert.notEqual(b.id, slug('act', 'Break'));
+  assert.equal(E.breakActivity(), b);                               // found again by its name
+  const m = mergeStates(JSON.parse(JSON.stringify(S())), JSON.parse(JSON.stringify(S())));
+  assert.ok(m.activities.some(a => a.id === b.id));
 });
 
 function comboAfterBreak(plan) {
@@ -487,6 +507,16 @@ test('the selected task ticked done elsewhere starts the next one, countdown unt
   assert.equal(run().runCardId, 'c1');
 });
 
+test('the selected task deleted elsewhere starts the next one, and is never next up', () => {
+  pfresh();
+  const p = P.startSession();
+  S().cards.today = S().cards.today.filter(c => c.id !== 'c1'); S().tomb.c1 = Date.now();
+  assert.equal(P.reconcile(), true);
+  assert.deepEqual([run().runCardId, run().runBlk], ['c2', p.id + ':0']);
+  assert.equal(P.reconcile(), false);
+  assert.equal(P.nextOpen(S().game.pomo), 1);        // what the phone alert names as next up
+});
+
 const ago = m => Date.now() - m * MIN;
 /** A 50-10 session on its 10-minute break, which began at t after a 50-minute block. */
 function onBreak(t, mutate) {
@@ -715,6 +745,15 @@ test('the ladder steps parse and clamp', () => {
   assert.deepEqual(parseSteps('1,2'), [5, 5]);
   assert.equal(parseSteps('10,20,30,40,50,60,70,80,90,100').length, 8);
   assert.deepEqual(parseSteps('nothing'), []);
+});
+
+test('focus minutes and counts are whole numbers within their range', async () => {
+  const { wholeIn } = await import('../app/js/pomocalc.js');
+  assert.equal(wholeIn('2.5', 0, 12), 3);            // a fractional "every" would never give the long break
+  assert.equal(wholeIn('0.4', 0, 60), 0);
+  assert.equal(wholeIn('200', 5, 120), 120);
+  assert.equal(wholeIn('-3', 0, 12), 0);
+  assert.ok(Number.isNaN(wholeIn('', 0, 12)));        // an empty field changes nothing
 });
 
 test('pomoAlerts plans block end, break end and grace end', () => {

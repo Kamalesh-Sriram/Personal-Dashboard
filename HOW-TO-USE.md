@@ -184,13 +184,13 @@ The result of the day before is announced once: the first time you open the dash
 
 Lock in is an open-ended timer. If you would rather work in blocks, switch under **Settings > Day & scoring > Focus timer > Timer**. The button on Home and Tasks then reads "Lock in · Pomodoro". A session that is already open keeps the plan it started with.
 
-- **Presets.** Classic is 25 minutes of work and 5 off, with a longer break every fourth block. 50/10 and 52/17 work the same way. Custom lets you set every length.
+- **Presets.** Classic is 25 minutes of work and 5 off, with a longer break every fourth block. 50/10 gives you a 20-minute break after every third block. 52/17 has no longer break. Custom lets you set every length; a longer break of 0 minutes means you always get the normal one.
 - **The ladder.** Turn it on to work in blocks that step down, 50, 40, 30, 20, 10 by default (edit the steps, up to eight), with a break between each. After the last step you choose a long break, starting again, or stopping.
 - **The session list.** It starts with the task you locked in on. Add tasks from Today or type new ones; tap a task to switch to it, tick it to finish it and the next one starts while the countdown carries on. On a phone, swipe a task left to take it off the session (on a computer, use its x). Taking it off never deletes the task.
 - **Ratings.** When a block ends, rate how focused you were from 1 to 5. The rating scales that block's XP the same way Deep blocks are rated in Lock in.
 - **Breaks and overruns.** Choose Keep going (the timer counts up and the break grows with the work) or take the break. A break is earned: it keeps your combo. If it runs past its end plus the **Grace minutes**, the extra time is logged as an escape and the combo resets. With the rival on, it can also cost you a "Gave in".
 - **The lock time.** Stop works the same as in Lock in: it is locked for the number of seconds set under **How long Lock in holds**, then Stop session asks for a rating and ends the session.
-- **Alerts.** Phone alerts at the end of a block, the end of a break and the end of the grace need sync and notifications to be set up (see parts 4 and 5) and the **Pomodoro alerts** switch on under Settings > Notifications. They stay quiet while the app is open on screen. On an iPhone, notifications only work once the dashboard is added to your Home Screen (part 3).
+- **Alerts.** Phone alerts at the end of a block, the end of a break and the end of the grace need sync and notifications to be set up (see parts 4 and 5) and the **Pomodoro alerts** switch on under Settings > Notifications. While the app is open on screen they stay quiet; instead the app plays a sound and shows a message with a button that opens your session (unless the session screen is already showing). On an iPhone, notifications only work once the dashboard is added to your Home Screen (part 3).
 - **Keep the screen on.** Under the same card. It holds your phone awake during a block and lets go during breaks. Browsers that do not support it ignore it.
 
 ## 7. The tabs, one by one

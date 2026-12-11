@@ -241,6 +241,12 @@ function pinned(v) {
 // minutes are counted from the midnight that opened the working day, so 1470 is 00:30 the next morning
 const atMin = mins => { const d = parseYmd(today()); d.setMinutes(Math.round(mins)); return d.toISOString(); };
 
+/** The open session's alerts after `from`, worded with the next open task and today's combo. */
+export function pomoRows(pomo, from) {
+  const mult = E.dayScore(today()).combo.mult, next = (Pomo.entries(pomo)[Pomo.nextOpen(pomo)] || {}).text || '';
+  return pomoAlerts(pomo, from, { graceMin: S().settings.focus.grace, next, comboText: mult > 1 ? `×${mult.toFixed(1)}` : '' });
+}
+
 function buildPlan() {
   const st = S(), g = st.game, cfg = st.settings.notify, name = st.settings.labels.shadow;
   const t = today(), w = E.winMinutes(), nowMin = E.nowMinutes(), now = new Date();
@@ -310,9 +316,7 @@ function buildPlan() {
   }
   const pomo = g.pomo;
   if (cfg.pomo && pomo) {
-    const mult = E.dayScore(t).combo.mult, next = (Pomo.entries(pomo).find(e => !e.done) || {}).text || '';
-    pomoAlerts(pomo, Date.now(), { graceMin: st.settings.focus.grace, next, comboText: mult > 1 ? `×${mult.toFixed(1)}` : '' })
-      .forEach(a => add({ dedupe_key: a.key, send_at: new Date(a.at).toISOString(), title: a.title, body: a.body, tag: 'hq-pomo' }));
+    pomoRows(pomo, Date.now()).forEach(a => add({ dedupe_key: a.key, send_at: new Date(a.at).toISOString(), title: a.title, body: a.body, tag: 'hq-pomo' }));
   }
   if (cfg.timer) {
     if (running) {

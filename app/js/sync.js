@@ -266,7 +266,10 @@ async function push(leaving = false) {
   dirty = false;
 }
 
-let busy = false, again = false;
+let busy = false, again = false, pulledFrom = 0;
+/** True when this copy has taken in the account's since `t` (or sync is off). A pull counts from when it began:
+ *  one sent before the page slept and answered after it woke carries what the account held before. */
+export const freshSince = t => !signedIn() || pulledFrom >= t;
 /** Pull, merge, and push back if needed. Single-flight. */
 async function cycle(wantPush, leaving = false) {
   if (!signedIn()) return;
@@ -274,7 +277,8 @@ async function cycle(wantPush, leaving = false) {
   busy = true;
   setState('syncing');
   try {
-    const r = await pull();
+    const began = Date.now(), r = await pull();
+    if (r !== 'wait') pulledFrom = began;
     // a device still on the welcome screens has nothing worth uploading
     if (r !== 'wait' && S().profile.onboarded && (wantPush || dirty || r === 'empty' || r === 'merged')) await push(leaving);
     lastSync = Date.now();

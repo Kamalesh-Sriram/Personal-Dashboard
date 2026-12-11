@@ -11,7 +11,7 @@ import * as Sync from '../sync.js';
 import * as Points from '../snapshots.js';
 import * as fx from '../fx.js';
 import { idbGet, idbSet } from '../idb.js';
-import { applyPreset, parseSteps } from '../pomocalc.js';
+import { applyPreset, parseSteps, wholeIn } from '../pomocalc.js';
 import { pushState, enableNotifications, testNotification, planStatus, replanNow } from '../notify.js';
 
 const TABS = [['look', 'Look'], ['layout', 'Layout'], ['day', 'Day & scoring'], ['game', 'Game'], ['notify', 'Notifications'], ['sync', 'Sync'], ['data', 'Data'], ['about', 'About']];
@@ -100,8 +100,8 @@ function focusCard() {
       ${pomo && !lad ? `${row('Preset', '', segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['52-17', '52/17'], ['custom', 'Custom']], f.preset))}
       ${row('Focus minutes', '', fnum('focus', 5, 120))}
       ${row('Break minutes', '', fnum('brk', 1, 60))}
-      ${row('Longer break minutes', '0 for none.', fnum('longBrk', 0, 60))}
-      ${row('Longer break every', 'Blocks. 0 for never.', fnum('every', 0, 12))}` : ''}
+      ${row('Longer break minutes', 'Set it to 0 and you always get your normal break.', fnum('longBrk', 0, 60))}
+      ${row('Longer break every', 'How many blocks you work before a longer break. Set it to 0 to never have one.', fnum('every', 0, 12))}` : ''}
       ${pomo ? row('Ladder', 'Blocks step down in length, like 50, 40, 30, 20, 10.', toggle('settings.focus.ladder.on', lad)) : ''}
       ${pomo && lad ? `${row('Ladder steps', 'Minutes, 5 to 120, up to eight, separated by commas.', `<input class="input" value="${esc(f.ladder.steps.join(', '))}" data-change="foc.steps" aria-label="Ladder steps" style="width:160px">`)}
       ${row('Ladder break minutes', '', num('settings.focus.ladder.brk', f.ladder.brk, 1, 60))}
@@ -417,7 +417,7 @@ registerActions({
   'foc.mode': d => { S().settings.focus.mode = d.v === 'pomodoro' ? 'pomodoro' : 'open'; save(); },
   'foc.preset': d => { const fs = S().settings.focus; S().settings.focus = applyPreset(fs, d.v); save(); },
   'foc.num': (d, e, el) => {
-    const v = clamp(parseFloat(el.value), +el.min, +el.max), fs = S().settings.focus;
+    const v = wholeIn(el.value, +el.min, +el.max), fs = S().settings.focus;
     if (!isFinite(v) || !(d.k in fs)) return;
     S().settings.focus = applyPreset({ ...fs, [d.k]: v }, 'custom'); save();
   },
@@ -448,7 +448,12 @@ registerActions({
   'set.dialReset': () => { S().settings.dial = { day: null, xp: null, rival: null }; save(); },
   // an optional time: emptied, it goes back to following the window
   'set.time': (d, e, el) => { setPath(d.path, /^\d\d:\d\d$/.test(el.value) ? el.value : null); E.invalidate(); save(); },
-  'set.num': (d, e, el) => { const v = clamp(parseFloat(el.value), +el.min, +el.max); if (!isFinite(v)) return; setPath(d.path, v); E.invalidate(); save(); },
+  'set.num': (d, e, el) => {
+    // the focus timer's minutes (ladder breaks, grace) are whole numbers
+    const v = /^settings\.focus\./.test(d.path) ? wholeIn(el.value, +el.min, +el.max) : clamp(parseFloat(el.value), +el.min, +el.max);
+    if (!isFinite(v)) return;
+    setPath(d.path, v); E.invalidate(); save();
+  },
   'set.toggle': d => { setPath(d.path, !getPath(d.path)); E.invalidate(); save(); },
   'set.pick': d => { setPath(d.path, d.v); if (d.path === 'settings.motion') S().settings.reduceMotion = false; save(); },
   'set.soundTry': () => { fx.sound('tick', { force: true }); setTimeout(() => fx.sound('done', { force: true }), 420); setTimeout(() => fx.sound('win', { force: true }), 950); },

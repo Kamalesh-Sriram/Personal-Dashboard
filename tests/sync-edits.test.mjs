@@ -34,6 +34,7 @@ const Store = await import('../app/js/store.js');
 const Sync = await import('../app/js/sync.js');
 const E = await import('../app/js/engine.js');
 const P = await import('../app/js/pomo.js');
+const { mergeStates } = await import('../app/js/merge.js');
 const { S, save, touch } = Store;
 
 function fresh() {
@@ -199,6 +200,19 @@ test('a session survives another tab replacing the state', () => {
   assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }]);
 });
 
+test('a task typed into a session another tab changed meanwhile lands on that session', () => {
+  fresh();
+  P.startSession();
+  otherTabWrites(c => { c.cards.today.push({ id: 'c2', text: 'Read', subs: [], _m: Date.now() }); c.game.pomo.list.push({ c: 'c2' }); c.game.pomo._m = Date.now() + 1000; });
+  const e = P.addTask('Call');                       // saving the new card takes in the other tab's copy
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }, { c: e.c }]);
+  assert.equal(cardsWith(e.c).length, 1);
+  // a session swapped in by the other tab is not this one: the card is still made, the other list is left alone
+  otherTabWrites(c => { c.game.pomo = { ...c.game.pomo, id: 'pY', list: [], _m: Date.now() + 2000 }; });
+  assert.equal(P.addTask('Email'), null);
+  assert.deepEqual(S().game.pomo.list, []);
+});
+
 test('stopping a session another tab has meanwhile replaced leaves the new one open and unrated', () => {
   fresh();
   const x = P.startSession().id;
@@ -212,4 +226,59 @@ test('stopping a session another tab has meanwhile replaced leaves the new one o
   assert.equal(S().game.pomo.endedAt, null);
   assert.equal(S().game.pomo.phases[0].rate, null);
   assert.equal(S().game.pomoLog.filter(l => l.id === x).length, 1);
+});
+
+/* ── a device waking with an old copy must not undo what another device did meanwhile ── */
+const MIN = 60000, wait = ms => new Promise(r => setTimeout(r, ms)), clone = x => JSON.parse(JSON.stringify(x));
+const runningIds = st => st.activities.filter(a => a.isRunning).map(a => a.id);
+/** This device pushed a break that began 20 minutes ago (5 planned, 2 of grace), then slept. The other device
+ *  took the same copy and did `elsewhere`. This device wakes with its old copy and reconciles before its pull lands. */
+async function wakeStale(elsewhere) {
+  fresh();
+  P.startSession();
+  S().game.pomo.phases[0].start -= 26 * MIN; E.runningActivity().lastStart -= 26 * MIN;
+  P.endBlock('break');
+  S().game.pomo.phases[1].start -= 20 * MIN; E.breakActivity().lastStart -= 20 * MIN;
+  save();
+  await Sync.pushNow();
+  const base = copy();
+  await wait(5);
+  Store._setStateForTests(clone(base)); elsewhere(); const A = copy();
+  A._rev += 5; A._dev = 'dev-C';
+  cloud.row = { state: clone(A), updated_at: pgStamp(new Date(Date.now() + 1000).toISOString()) };
+  Store._setStateForTests(clone(base));
+  await wait(5);
+  const seen = Date.now();                           // the page comes into view: what main.js wires
+  P.setFresh(() => Sync.freshSince(seen));
+  return { A, woke: P.reconcile(), B: copy() };
+}
+
+test('a device waking with an old copy leaves the session alone until its pull lands', async () => {
+  try {
+    const { A, woke, B } = await wakeStale(() => P.nextBlock());   // came back on time and started the next block there
+    assert.equal(woke, false);
+    assert.equal(S().game.pomo.phases[1].over, false);
+    for (const [l, r] of [[B, A], [A, B]]) {           // the merge gives the other device's session, whichever way round
+      const m = mergeStates(clone(l), clone(r), 'x');
+      assert.equal(m.game.pomo.phases.at(-1).k, 'f');
+      assert.deepEqual(runningIds(m), runningIds(A));
+    }
+    await Sync.pullNow();
+    assert.equal(S().game.pomo.phases.at(-1).k, 'f');
+    assert.equal(S().game.pomo.phases[1].over, false);
+    assert.deepEqual(runningIds(S()), runningIds(A));
+    assert.equal(S().game.folds, A.game.folds);
+    assert.equal(P.reconcile(), false);
+  } finally { P.setFresh(() => true); }
+});
+
+test('a device waking with an old copy of a session stopped elsewhere keeps no Break running', async () => {
+  try {
+    const { woke } = await wakeStale(() => P.stopSession());
+    assert.equal(woke, false);
+    await Sync.pullNow();
+    assert.equal(S().game.pomo, null);
+    assert.deepEqual(runningIds(S()), []);
+    assert.equal(P.reconcile(), false);
+  } finally { P.setFresh(() => true); }
 });

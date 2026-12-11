@@ -163,7 +163,7 @@ The dashboard is built around one loop. It takes about two minutes in the mornin
 
 1. **Write out your main goals.** These are the big ones you are working toward, not today's tasks. The strip at the top of Home is empty every morning and shows what you wrote last time in faint text. Typing them out again keeps them in front of you, and each one earns a little XP. Add as many as you like.
 2. **Declare the mission.** The morning brief opens by itself near the start of your day. Name one critical objective, up to three primary ones, and a fallback (the least you will accept from today).
-3. **Press Lock in.** It starts the timer on the top task in your Today list and fills the screen with it. Stopping is locked for the first 90 seconds, which is usually all it takes to get going. Change how long under **Settings > Day & scoring > How long Lock in holds** (0 lets you stop at once). When the task is finished, press **Mark task as done**: the timer stops and the task is ticked off.
+3. **Press Lock in.** It starts the timer on the top task in your Today list and fills the screen with it. Stopping is locked for the first 90 seconds, which is usually all it takes to get going. Change how long under **Settings > Day & scoring > How long Lock in holds** (0 lets you stop at once). When the task is finished, press **Mark task as done**: the timer stops and the task is ticked off. If the task has an estimate, it shows under the timer next to a live multiplier: what finishing now would pay against the usual task XP (up to 1.50× well inside the estimate, down to 0.25× far past it). It stays at 1.00× for the first minute.
 
 **During the day**
 

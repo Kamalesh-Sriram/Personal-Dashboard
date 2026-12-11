@@ -2,6 +2,12 @@
 
 Each entry may end with an **After updating** line: something to do once, after your copy has the new version.
 
+## 5.7.1
+
+### Added
+
+- **The focus view shows a task's estimate** under the timer, with the task XP multiplier you would get if you finished right now. It is green above 1.00×, red below, and moves as the time goes by.
+
 ## 5.7.0
 
 ### Fixed

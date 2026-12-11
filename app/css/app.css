@@ -364,6 +364,25 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
   .check.ss-tick:hover { border-color: var(--c); color: color-mix(in srgb, var(--c) 60%, transparent); }
 }
 
+/* Phone layer for the session screen. Rows own horizontal drags (swipe left to remove) and leave vertical scrolling to the browser. */
+#focus.open.pomo { height: 100dvh; }
+.ss button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ss-row { touch-action: pan-y; position: relative; }
+.ss-row.swiping { transition: none; }
+/* the x stays in the tab order but is only seen with a mouse, or while the keyboard is on the row */
+.ss-x { position: absolute; right: 4px; opacity: 0; pointer-events: none; }
+.ss-row:has(:focus-visible) .ss-x, .ss-x:focus-visible { position: static; opacity: 1; pointer-events: auto; }
+.ss-row:has(:focus-visible) .ss-x { margin-left: 0; }
+@media (hover: hover) and (pointer: fine) { .ss-x { position: static; opacity: 1; pointer-events: auto; } }
+.ss-pick:active, .ss-nums button:active, .ss-link:active, .ss-row .check:active, .check.ss-tick:active, .ss .icon-btn:active { transform: scale(.95); }
+.btn.ss-go:active, .ss-acts .btn:active, .ss-stop:active { transform: scale(.98); }
+@media (pointer: coarse) {
+  .ss .icon-btn.sm, .check.ss-tick { width: 40px; height: 40px; }
+  .ss .icon-btn.sm, .ss-row .check.sq { position: relative; }
+  .ss .icon-btn.sm::before, .ss-row .check.sq::before { content: ''; position: absolute; inset: -9px; }   /* a 40px hit area without growing the row */
+  .ss .icon-btn.sm::before { inset: -6px; }
+}
+
 /* ── onboarding ── */
 .onb { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: max(20px, calc(env(safe-area-inset-top) + 12px)) 20px max(20px, calc(env(safe-area-inset-bottom) + 12px)); background: var(--bg); overflow-y: auto; }
 .onb-card { width: min(540px, 100%); display: flex; flex-direction: column; gap: 22px; }

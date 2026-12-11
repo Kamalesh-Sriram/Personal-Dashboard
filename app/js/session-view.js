@@ -65,7 +65,7 @@ function rowHtml(e, title) {
   return `<div class="ss-row">
       <button type="button" class="ss-pick" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><i class="ss-dot" style="${x.color ? `background:${x.color}` : ''}"></i><span class="ell">${esc(e.text)}</span></button>
       <button type="button" class="check sq" data-act="pomo.done" data-id="${esc(e.id)}" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
-      <button type="button" class="icon-btn sm" data-act="pomo.remove" data-id="${esc(e.id)}" title="Take it off this session" aria-label="Take ${esc(e.text)} off this session">${icon('x')}</button>
+      <button type="button" class="icon-btn sm ss-x" data-act="pomo.remove" data-id="${esc(e.id)}" title="Take it off this session" aria-label="Take ${esc(e.text)} off this session">${icon('x')}</button>
     </div>`;
 }
 const listHtml = (label, rows, title) => (rows.length ? `<div class="eyebrow ss-lab">${label}</div><div class="ss-list">${rows.map(e => rowHtml(e, title)).join('')}</div>` : '');
@@ -160,6 +160,7 @@ function signature(p, now) {
 export function renderSession(el) {
   const p = cur(), now = Date.now(), c = p && phaseClock(p, now), ph = c && p.phases[c.index];
   if (!ph) return;
+  wireSwipe(el); syncWake();
   const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field;
   const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
@@ -267,3 +268,66 @@ registerActions({
   },
   'pomo.stay': () => { asking = null; redraw(); }
 });
+
+/* ── swipe a row left to take it off the session ── */
+const SWIPE_AT = 0.4;   // of the row's width
+function wireSwipe(el) {
+  if (el._ssSwipe) return;
+  el._ssSwipe = true;
+  let g = null, swiped = false;
+  const end = () => { if (g) g.row.classList.remove('swiping'); g = null; };
+  el.addEventListener('pointerdown', e => {
+    const row = e.pointerType !== 'mouse' && e.target.closest && e.target.closest('.ss-row');
+    swiped = false;
+    if (row && e.isPrimary) g = { row, id: row.querySelector('.ss-x').dataset.id, x: e.clientX, y: e.clientY, dx: 0, lock: '', pid: e.pointerId };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.pid) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.lock && Math.hypot(dx, dy) > 8) {
+      g.lock = Math.abs(dx) > Math.abs(dy) && dx < 0 ? 'x' : 'y';
+      if (g.lock === 'x') { g.row.classList.add('swiping'); try { g.row.setPointerCapture(e.pointerId); } catch {} }
+    }
+    if (g.lock !== 'x') return;
+    g.dx = Math.min(0, dx);
+    g.row.style.transform = `translateX(${g.dx}px)`;
+    g.row.style.opacity = String(1 - Math.min(1, -g.dx / g.row.offsetWidth) * 0.5);
+  });
+  const up = e => {
+    if (!g || e.pointerId !== g.pid) return;
+    const { row, id, dx, lock } = g;
+    end();
+    if (lock !== 'x') return;
+    swiped = true;
+    if (e.type === 'pointerup' && -dx > SWIPE_AT * row.offsetWidth) { row.style.transform = row.style.opacity = ''; runAction('pomo.remove', { id }); return; }
+    row.style.transition = 'transform .18s ease-out, opacity .18s ease-out';   // snap back (the global reduced-motion rule zeroes this)
+    row.style.transform = row.style.opacity = '';
+    setTimeout(() => { row.style.transition = ''; }, 220);
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  // a drag that ends over a button must not also press it
+  el.addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+/* ── Screen Wake Lock: held while a focus block is open (Settings > Keep the screen on) ── */
+let wake = null, asked = false;
+const wantAwake = () => {
+  const p = cur(), c = p && phaseClock(p, Date.now()), ph = c && p.phases[c.index];
+  return !!ph && ph.k === 'f' && S().settings.focus.keepScreenOn === true && document.visibilityState === 'visible';
+};
+async function syncWake() {
+  if (!('wakeLock' in navigator)) return;
+  try {
+    if (!wantAwake()) { if (wake) { const w = wake; wake = null; await w.release(); } return; }
+    if (wake || asked) return;
+    asked = true;
+    const w = await navigator.wakeLock.request('screen');
+    asked = false;
+    if (!wantAwake()) { await w.release(); return; }
+    wake = w;   // the browser drops it when the page hides; visibilitychange asks again
+    w.addEventListener('release', () => { if (wake === w) wake = null; });
+  } catch { wake = null; asked = false; }   // refused (low battery, no support): the screen sleeps as normal
+}
+document.addEventListener('visibilitychange', syncWake);
+setInterval(syncWake, 3000);   // sees a break begin, Stop, a setting change or a session ended elsewhere

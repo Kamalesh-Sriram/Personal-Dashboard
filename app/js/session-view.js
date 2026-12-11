@@ -172,6 +172,7 @@ export function renderSession(el) {
   if (typed) form.elements.text.value = typed;
   if (had) form.elements.text.focus();
   sig = signature(p, now); lastSec = -1;
+  lastLeft = { k: '', ms: 0 };   // reopening after a block ran out while hidden plays nothing (tickSession sounds before it redraws)
   patch(el, p, now);
 }
 

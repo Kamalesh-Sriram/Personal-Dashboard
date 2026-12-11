@@ -63,12 +63,14 @@ with one flag on those sessions and three exceptions (combo, break challenge, id
 1. Lock in (open-ended) stays the default; breaks there stay escapes.
 2. Pomodoro is switchable, with presets Classic, 50/10, 52/17, Custom; the ladder is an optional add-on. Everything customisable: focus length, break length, ladder steps, the lock time.
 3. Adaptation, option C: now, the user steers (Keep going or Break at block end) and the break is sized to the work; later, suggestions from ratings.
-4. Break overrun, option B: planned breaks are earned (no challenge, combo holds); at break end an alert with a one-tap start; past a short grace the overrun counts as an escape (combo drops, "Gave in" +1). With the rival switched off it is only the alert.
+4. Break overrun, option B: planned breaks are earned (no challenge, combo holds); at break end an alert with a one-tap start; past a short grace the overrun counts as an escape (combo drops, "Gave in" +1). With the rival switched off it was to be only the alert; superseded by 12 below.
 5. When the ladder finishes and the task is still open: ask "Long break, then 50/10 again", "50/10 now", or "Stop".
 6. In Pomodoro mode the Lock in button reads "Lock in · Pomodoro". The session has its own task list, filled from Today; adding creates a task in Today and puts it on the list; removing takes it off the session only.
 7. The selected task's activity runs while it is selected (from its tag, else the default focus activity). Done stops it and starts the next task on the list; the countdown carries on. The user can pick any task on the list.
 8. Breaks run the Break activity.
 9. The combo pumps as tasks are finished inside a block (each finished task closes a session, which adds a link, as today). Show the multiplier.
+11. Focus ratings (after the builder check): rate once per block. When a block ends, the panel with Keep going and Break also shows "How focused? 1 2 3 4 5"; the rating applies to every session in that block. No rating pop-ups inside a session. An unrated block pays as a 3/5, as today.
+12. Overrun with the rival off (after the builder check): the overrun is always split off as an unplanned break and always drops the combo. Only the "Gave in" count depends on the rival being on and break challenges applying (`settings.breakCheck`).
 10. The screen (see the mockup): "Deep work · Study" top left, combo top right; a ring in the Finance donut's style with only the time inside; one arc per ladder block sized by its minutes, each block its own colour; breaks as thin green links; inside the current block the time left stays anchored at the block's start and its far end shrinks back anticlockwise, with a white dot on that tip, while the session moves clockwise block after block; an overrun break turns red. Under the ring "Block 2 of 5 · 10 min break next". Then Now (task, time against estimate, steps, big tick) and Up next (tap to switch, tick to finish, swipe left or × to remove), Add a task, Stop session. A break screen: "Break · earned", the break countdown, "Back by 14:32 to keep your ×1.4", a Next up card with "Start block 3 now".
 
 ## Design
@@ -96,7 +98,7 @@ game.pomo = {
   id, _m,                            // edit stamp: the newer copy of the whole session wins a merge
   startedAt, endedAt: null,
   plan: { kind: 'preset' | 'ladder', focus, brk, longBrk, every, steps, ladderBrk, ladderLongBrk },   // frozen at start
-  list: [cardId, ...],               // this session's tasks, in order; the selected one is the running activity's task
+  list: [{ c: cardId } | { t: goalTaskId }, ...],   // this session's tasks, in order; the selected one is the running activity's task
   phases: [{ k: 'f' | 'b', start, planMs, end: null, step, long: false, choice: null, over: false }]
 }
 ```
@@ -106,6 +108,7 @@ game.pomo = {
 - Merge: `game.pomo` and each `pomoLog` entry are taken whole from whichever copy has the newer `_m` (like an activity's run state).
 - Time itself stays where it is today: in activity sessions. A Break session started by a session carries `plan: <pomo id>`.
   When a break overruns, its Break session is split at the planned end plus grace: the first part keeps `plan`, the rest does not.
+  Focus sessions recorded during a session carry `blk: <pomo id>:<phase index>`, so a block's rating can be applied to all of them.
 
 ### The logic module (`app/js/pomo.js`, DOM-free, tested)
 
@@ -121,11 +124,23 @@ Actions that write go through small engine functions that find everything by id 
 start a session (from the Lock in button, list filled from Today), choose at block end, break now, start next block,
 mark the selected task done, select or remove a task on the list, add a task, stop the session.
 
+### When the session and the running timer disagree (Claude's call, from the builder check)
+
+The running timer (the activities' run state) is the source of truth for what is running; the session repairs itself
+from it in one place, run after every save and every merge, instead of every caller of `startActivity`, `stopRunning` and
+`completeCard` having to know about sessions.
+- Timer stopped elsewhere (Track's stop, another device, the day-turnover cleanup) while a focus block is open: the block ends at that moment and the session ends, as if Stop session had been pressed then.
+- Another activity started from Track mid-block: a focus activity becomes the running work with no task selected (the block continues); a break activity (Meal, Nap, Social Media, Break) goes through the normal challenge as an unplanned break, and if taken the session ends.
+- The selected task ticked done anywhere (Home, Tasks): same as the big tick, the next task on the list starts.
+- "Lock in · Pomodoro" while an open-mode timer runs: that timer stops (as switching does today) and the session starts.
+- Goal tasks can be on the list: entries are `{ c: cardId }` or `{ t: goalTaskId }`, so Lock in from Goals adds no card to the board.
+
 ### Game rules
 
 - **Break challenge:** a Break started by a session skips `needsEscapeChallenge`.
 - **Combo** (`comboWalk`): a Break session with `plan` does not reset the chain, and the gap to the next focus session is measured from that break's end. The overrun part (no `plan`) resets it as any escape does. Within a block, each finished task closes a session and adds a link, as today.
-- **Overrun:** when detected (while open, or on next load), mark the break phase `over`, split its Break session, add 1 to `folds` and the week's folds. Only when the rival module is on; with it off, nothing is counted.
+- **Overrun:** when detected (while open, or on next load), mark the break phase `over` and split its Break session; the unplanned part resets the combo. This always happens. Add 1 to `folds` and the week's folds only when the rival module is on and a break challenge would apply under `settings.breakCheck` (always; or during a campaign).
+- **Ratings:** one rating per block, applied to every focus session tagged with that block; inside a session the per-session rating toast is not shown. Unrated pays `UNRATED_RATE` (0.6) as today.
 - **Rest days:** a session still works; nothing is counted against the user.
 - **No new XP.** Focus time scores exactly as today.
 
@@ -133,18 +148,18 @@ mark the selected task done, select or remove a task on the list, add a task, st
 
 - **Lock in button** (Home, Tasks, Goals, the `l` shortcut): in Pomodoro mode reads "Lock in · Pomodoro" and starts a session; on a task, that task goes first on the list.
 - **Session screen** (the existing `#focus` overlay, full screen on phones): as in the mockup. Under the ring, "Block 2 of 5 · 10 min break next" (without the ladder: "Block 3 · 5 min break next", and the ring is one arc for the current block).
-  - When the countdown ends: sound, vibration where allowed, and in place of the caption two buttons, "Keep going" and "Break · N min". No answer means keep going; the time counts up as `+mm:ss`.
+  - When the countdown ends: sound, vibration where allowed, and in place of the caption a small panel: "How focused? 1 2 3 4 5" and two buttons, "Keep going" and "Break · N min". No answer means keep going; the time counts up as `+mm:ss`. A block that ends another way (Break now, Stop session) offers the same five-step rating once, on the next screen.
   - After the lock time a quiet "Break now" link appears (focus fading): it ends the block and starts a break sized to the work.
   - The big tick on Now marks the task done (pace XP and steps as today), stops its activity, starts the next on the list. Up next: tap a row to switch (the current task's time closes, as switching does today), tick to finish, swipe left on touch or × with a mouse to remove. "Add a task" adds to Today and to the list. If the list runs out mid-block, the block keeps running under the default focus activity and Now reads "No task picked. Just work."
   - Combo chip: `×1.4` with small bars for the links in the current chain; the next bar shows what finishing the current task adds.
-- **Break screen:** "Break · earned", the break countdown in the ring (its green link draining), "Break 2 of 4 · block 3 is 30 min", "Back by 14:32 to keep your ×1.4" (clock time of break end plus grace, only with the rival on), a Next up card with "Start block 3 now" (ends the break early), the rest of the list, End session.
+- **Break screen:** "Break · earned", the break countdown in the ring (its green link draining), "Break 2 of 4 · block 3 is 30 min", "Back by 14:32 to keep your ×1.4" (clock time of break end plus grace), a Next up card with "Start block 3 now" (ends the break early), the rest of the list, End session.
 - **Ladder finished** (task still open): "Long break, then 50/10 again" / "50/10 now" / "Stop". Restarting begins the ladder from its first step.
 - **Open mode, next task:** after "Mark task as done" in the focus view or a tick elsewhere, a toast "Next: <top of Today>" with a "Lock in" button.
 
 ### Notifications
 
 Planned in `notify.js`'s existing day plan (rebuilt from the state whenever its fingerprint changes, so stopping a session withdraws them):
-block end ("Block done. Keep going or take N off."), break end ("Break over. Next: <task>"), and, with the rival on,
+block end ("Block done. Keep going or take N off."), break end ("Break over. Next: <task>"), and
 grace end ("Back now or the break counts as an escape"). New `settings.notify.pomo` toggle, on by default. While the app is open the
 same moments play a sound and show in the screen; no duplicate toast.
 

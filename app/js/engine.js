@@ -400,12 +400,22 @@ export function saveActivity(id, fields) {
   return id;
 }
 /** The tags dialog: its list replaces the tags it knew about. A tag added
- *  elsewhere while it was open stays; removed ones are tombstoned. */
+ *  elsewhere while it was open stays; removed ones are tombstoned; one deleted
+ *  elsewhere is not brought back. Returns how many of those were skipped. */
 export function saveTags(edited, removedIds) {
   const st = S(), known = new Set([...edited.map(t => t.id), ...removedIds]);
-  st.tags = [...edited.map(t => touch({ ...t })), ...st.tags.filter(t => !known.has(t.id))];
+  const live = edited.filter(t => !st.tomb[String(t.id)]);
+  st.tags = [...live.map(t => touch({ ...t })), ...st.tags.filter(t => !known.has(t.id))];
   removedIds.forEach(tombstone);
   save();
+  return edited.length - live.length;
+}
+/** A session's focus rating, given from a toast that can outlive a state replace. */
+export function rateSession(actId, start, eff) {
+  const a = S().activities.find(x => x.id === actId), s = a && (a.sessions || []).find(x => x.start === start);
+  if (!s) return false;
+  s.eff = eff; touch(a); invalidate(); save();
+  return true;
 }
 export const PACE_MAX = 1.5, PACE_MIN = 0.25;
 export function paceMult(c, ms = cardMs(c.id)) {

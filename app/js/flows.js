@@ -39,7 +39,7 @@ function offerRating(activity) {
   if (!s || s.dur < E.COMBO.minMs || s.eff != null || !E.isDeep(activity)) return;
   toast(`You logged ${fmtDur(s.dur)} of ${E.label(activity)}`, 'How focused were you?', {
     ms: 14000,
-    buttons: [1, 2, 3, 4, 5].map(n => ({ label: String(n), run: () => { s.eff = n / 5; touch(activity); E.invalidate(); save(); } }))
+    buttons: [1, 2, 3, 4, 5].map(n => ({ label: String(n), run: () => E.rateSession(activity.id, s.start, n / 5) }))
   });
 }
 function stopAndRate() {

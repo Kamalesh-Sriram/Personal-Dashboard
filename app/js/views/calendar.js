@@ -37,7 +37,7 @@ function openDay(date) {
   sess.forEach(({ a, s }) => byAct.set(a, (byAct.get(a) || 0) + s.dur));
   const canRest = date <= t && date >= st.game.start;
   const b = E.restBudget(date);
-  const emojis = () => (st.days[date] && st.days[date].emojis) || [];
+  const emojis = () => (S().days[date] && S().days[date].emojis) || [];   // S(), not st: sync may replace the state while this stays open
   const emojiRow = () => `${emojis().map(e => `<button type="button" class="emo on" data-emo="${esc(e)}" title="Remove">${esc(e)}</button>`).join('')}`;
   openModal({
     title: fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), cancel: 'Close', wide: true,
@@ -63,7 +63,7 @@ function openDay(date) {
       </div><button type="button" class="btn ghost" data-act="modal.close">Close</button>`,
     onMount: el => {
       const on = el.querySelector('#emo-on');
-      const set = list => { const d = st.days[date] || (st.days[date] = {}); d.emojis = list.slice(0, 6); save(); on.innerHTML = emojiRow(); };
+      const set = list => { const days = S().days, d = days[date] || (days[date] = {}); d.emojis = list.slice(0, 6); save(); on.innerHTML = emojiRow(); };
       el.addEventListener('click', e => {
         const rm = e.target.closest('[data-emo]');
         if (rm) set(emojis().filter(x => x !== rm.dataset.emo));

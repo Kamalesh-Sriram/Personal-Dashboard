@@ -143,3 +143,28 @@ test('saveTags keeps a tag added on another device and drops removed ones', () =
   assert.equal(S().tags[0].name, 'Deep work');
   assert.ok(S().tomb.t2);
 });
+
+test('saveTags does not bring back a tag deleted on another device, and reports it', () => {
+  const st = fresh();
+  st.tags = [touch({ id: 't1', name: 'Work', color: '#111111', activityId: null }), touch({ id: 't2', name: 'Study', color: '#222222', activityId: null })];
+  save();
+  otherTab(c => { c.tags = c.tags.filter(t => t.id !== 't2'); c.tomb.t2 = Date.now(); });
+  const gone = E.saveTags([{ id: 't1', name: 'Work', color: '#111111', activityId: null }, { id: 't2', name: 'Study', color: '#222222', activityId: null }], []);
+  assert.deepEqual(S().tags.map(t => t.id), ['t1']);
+  assert.equal(gone, 1);
+});
+
+test('a session rating given after another tab replaced the state is kept', () => {
+  const st = fresh();
+  const start = Date.now() - 3600000;
+  st.activities[0].sessions = [{ date: Store.S().lastActiveDay, start, end: start + 1800000, dur: 1800000, eff: null }];
+  save();
+  otherTab(c => { c.profile.name = 'B'; });
+  assert.equal(E.rateSession('a1', start, 0.8), true);
+  assert.equal(S().activities[0].sessions[0].eff, 0.8);
+  assert.equal(E.rateSession('a1', 12345, 0.8), false);
+});
+
+test('sameStamp with no remembered stamp on either side is false', () => {
+  assert.equal(Sync.sameStamp('2026-12-11T10:00:00.123+00:00', null), false);
+});

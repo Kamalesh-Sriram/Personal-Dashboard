@@ -161,8 +161,9 @@ function openTags() {
       el.querySelector('#tag-add').addEventListener('click', () => { tags.push({ id: uid(), name: 'New tag', color: nextTagColor(tags.map(t => t.color)), activityId: '' }); box.innerHTML = rows(); });
     },
     onSubmit: () => {
-      E.saveTags(tags.filter(t => t.name.trim()).map(t => ({ ...t, name: t.name.trim(), color: safeColor(t.color), activityId: t.activityId || null })),
+      const gone = E.saveTags(tags.filter(t => t.name.trim()).map(t => ({ ...t, name: t.name.trim(), color: safeColor(t.color), activityId: t.activityId || null })),
         [...removed, ...tags.filter(t => !t.name.trim()).map(t => t.id)]);
+      if (gone) toast(gone === 1 ? 'A tag was deleted on another device' : `${gone} tags were deleted on another device`, 'Your other changes are saved.', { kind: 'bad' });
     }
   });
 }

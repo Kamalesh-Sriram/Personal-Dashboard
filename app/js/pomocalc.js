@@ -111,3 +111,21 @@ export function ringSegments(p, now) {
     return { k: x.k, ci: x.k === 'f' ? x.s % 5 : -1, from, to: at / total, state: state(ph, i), left: leftOf(ph), open: !!ph && ph.end == null };
   });
 }
+
+/** What the session's "Add a task" field offers: board cards (not Done) and open goal milestones and tasks,
+    matched on their text, minus what the session already lists; at most 8 in all, tasks first.
+    No text: the Today cards not yet listed. */
+export function findAddable(state, p, query, max = 8) {
+  const q = String(query || '').trim().toLowerCase(), listed = new Set((p.list || []).map(e => e.c || e.t));
+  const hit = s => (s || '').toLowerCase().includes(q);
+  const tasks = [], goals = [];
+  for (const [col, cards] of Object.entries(state.cards || {})) {
+    if (col === 'done' || (!q && col !== 'today')) continue;
+    for (const c of cards) if (!listed.has(c.id) && hit(c.text)) tasks.push({ id: c.id, text: c.text, col });
+  }
+  if (q) for (const g of state.goals || []) for (const m of g.milestones || []) {
+    for (const x of [m, ...(m.tasks || [])]) if (!x.done && !listed.has(x.id) && hit(x.name)) goals.push({ id: x.id, name: x.name, goal: g.name });
+  }
+  const t = tasks.slice(0, max);
+  return { tasks: t, goals: goals.slice(0, max - t.length) };
+}

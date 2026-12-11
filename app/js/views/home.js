@@ -2,7 +2,7 @@
    next task to lock in on, habits, and the logbook. */
 import { S, save, touch } from '../store.js';
 import * as E from '../engine.js';
-import { registerActions, runAction, toast, openModal } from '../ui.js';
+import { registerActions, runAction, toast, openModal, segHtml } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc, today, addDays, fmtDur, fmtMins, fmtDate, fmtTimer, clamp, uid, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -108,8 +108,9 @@ function lockHtml() {
   const up = E.dayScore(today()).combo.mult > 1;
   const combo = `<span class="lock-combo ${up ? 'up' : ''}" id="home-combo" title="${esc(comboTitle)}">${comboHtml()}</span>`;
   // the whole bar is one button: Lock in, or open the running timer; the combo is part of it
+  const mode = `<div class="lock-mode">${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], st.settings.focus.mode)}</div>`;
   return `
-    ${running
+    ${mode}${running
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${icon('zap')} ${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
       : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${icon('lock')} ${esc(lockLabel())}</span>

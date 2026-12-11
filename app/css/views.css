@@ -91,6 +91,9 @@ details.lines textarea { margin-bottom: 8px; font-size: 13px; }
 .obj.done .obj-t { color: var(--text-3); text-decoration: line-through; }
 /* Lock in and the combo share one frame, split by a thin line: the button
    takes the width, the combo sits in its own cell on the right. */
+.lock-mode { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.lock-mode .seg button { height: 28px; padding: 0 12px; }
+@media (pointer: coarse) { .lock-mode .seg button { height: 40px; } }
 .lock-row {
   width: 100%; display: flex; align-items: stretch; overflow: hidden; padding: 0; color: var(--text); text-align: center; cursor: pointer;
   border: 1px solid var(--accent); border-radius: var(--r-ctl);

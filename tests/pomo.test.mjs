@@ -7,7 +7,7 @@ import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
-import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps } from '../app/js/pomocalc.js';
+import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
 const F = () => defaultSettings().focus;
@@ -785,4 +785,43 @@ test('pomoAlerts keeps only future moments and skips kept or closed phases', () 
   const kept = { id: 'a', plan, phases: [{ ...fphase(t0, 25, { choice: 'keep' }), end: null }] };
   assert.equal(pomoAlerts(kept, t0 + MIN, { graceMin: 2 }).length, 0);
   assert.equal(pomoAlerts({ id: 'a', plan, phases: [fphase(t0, 25)] }, t0 + MIN, { graceMin: 2 }).length, 0);
+});
+
+/* ── findAddable: what the session's Add a task field offers ── */
+const addState = () => ({
+  cards: {
+    today: [{ id: 'c1', text: 'Email supervisor' }, { id: 'c2', text: 'Write report' }],
+    backlog: [{ id: 'c3', text: 'Email the bank' }],
+    done: [{ id: 'c4', text: 'Email archive' }]
+  },
+  goals: [{ id: 'g1', name: 'Thesis', milestones: [
+    { id: 'm1', name: 'Email committee', done: false, tasks: [{ id: 't1', name: 'Emailed draft', done: false }, { id: 't2', name: 'Email old', done: true }] },
+    { id: 'm2', name: 'Finished email chapter', done: true, tasks: [] }
+  ] }]
+});
+
+test('findAddable matches board cards in any column but Done, and open goal milestones and tasks', () => {
+  const r = findAddable(addState(), { list: [] }, 'EMAIL');
+  assert.deepEqual(r.tasks.map(x => [x.id, x.col]), [['c1', 'today'], ['c3', 'backlog']]);
+  assert.deepEqual(r.goals.map(x => [x.id, x.goal]), [['m1', 'Thesis'], ['t1', 'Thesis']]);
+});
+
+test('findAddable leaves out what the session already lists', () => {
+  const r = findAddable(addState(), { list: [{ c: 'c1' }, { t: 't1' }] }, 'email');
+  assert.deepEqual(r.tasks.map(x => x.id), ['c3']);
+  assert.deepEqual(r.goals.map(x => x.id), ['m1']);
+});
+
+test('findAddable gives at most 8 in all, tasks first', () => {
+  const st = addState();
+  st.cards.backlog = Array.from({ length: 10 }, (_, i) => ({ id: 'b' + i, text: 'Email ' + i }));
+  const r = findAddable(st, { list: [] }, 'email');
+  assert.equal(r.tasks.length + r.goals.length, 8);
+  assert.equal(r.goals.length, 0);
+});
+
+test('findAddable with no text suggests Today cards only', () => {
+  const r = findAddable(addState(), { list: [{ c: 'c2' }] }, '  ');
+  assert.deepEqual(r.tasks.map(x => x.id), ['c1']);
+  assert.deepEqual(r.goals, []);
 });

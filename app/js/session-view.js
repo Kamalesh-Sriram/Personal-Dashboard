@@ -6,7 +6,7 @@
 import { S, save } from './store.js';
 import * as E from './engine.js';
 import * as Pomo from './pomo.js';
-import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments } from './pomocalc.js';
+import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments, findAddable } from './pomocalc.js';
 import { ladderRing } from './charts.js';
 import { registerActions, runAction } from './ui.js';
 import { icon } from './icons.js';
@@ -70,9 +70,57 @@ function rowHtml(e, title) {
 }
 const listHtml = (label, rows, title) => (rows.length ? `<div class="eyebrow ss-lab">${label}</div><div class="ss-list">${rows.map(e => rowHtml(e, title)).join('')}</div>` : '');
 const addHtml = `<form class="ss-add" data-pomo-add>
-    <input class="input" name="text" placeholder="Add a task" maxlength="200" autocomplete="off" aria-label="Add a task to this session">
+    <input class="input" name="text" placeholder="Add a task" maxlength="200" autocomplete="off" aria-label="Add a task to this session" role="combobox" aria-expanded="false" aria-controls="ss-res" aria-autocomplete="list">
     <button type="button" class="icon-btn sm" data-act="pomo.add" aria-label="Add the task">${icon('plus')}</button>
-  </form>`;
+  </form><div class="ss-res" id="ss-res" role="listbox" aria-label="Tasks you can add" hidden></div>`;
+
+/* ── the Add a task field's list: what you already have, then a new task ── */
+let opts = [], hi = -1, shut = false;   // options as drawn, the highlighted one, closed with Escape
+function drawResults(form) {
+  const input = form.elements.text, box = form.nextElementSibling, q = input.value.trim(), p = cur();
+  const r = p && !shut ? findAddable(S(), p, q) : { tasks: [], goals: [] };
+  opts = [...r.tasks.map(x => ({ c: x.id, text: x.text, meta: (S().columns.find(k => k.id === x.col) || {}).name || '' })),
+    ...r.goals.map(x => ({ t: x.id, text: x.name, meta: x.goal }))];
+  if (q && p && !shut) opts.push({ text: q, add: true });
+  hi = -1;
+  const row = (o, i) => `<div class="ss-opt ${o.add ? 'new' : ''}" role="option" id="ss-opt-${i}" aria-selected="false" data-act="pomo.pick" data-i="${i}"><span class="ell">${o.add ? `Add “${esc(o.text)}” as a new task` : esc(o.text)}</span>${o.meta ? `<span class="ss-meta">${esc(o.meta)}</span>` : ''}</div>`;
+  const grp = (name, from, to) => (to > from ? `<div role="group" aria-label="${name}"><div class="ss-gl">${name}</div>${opts.slice(from, to).map((o, k) => row(o, from + k)).join('')}</div>` : '');
+  const a = r.tasks.length, b = a + r.goals.length;
+  box.innerHTML = grp('Tasks', 0, a) + grp('Goals', a, b) + (opts.length > b ? row(opts[b], b) : '');
+  box.hidden = !opts.length;
+  input.setAttribute('aria-expanded', String(!!opts.length));
+  input.removeAttribute('aria-activedescendant');
+}
+function moveHi(form, d) {
+  if (!opts.length) return;
+  hi = (hi + d + opts.length + (hi < 0 && d < 0 ? 1 : 0)) % opts.length;
+  const box = form.nextElementSibling;
+  box.querySelectorAll('[role=option]').forEach((o, i) => o.setAttribute('aria-selected', String(i === hi)));
+  const o = box.querySelector(`#ss-opt-${hi}`);
+  form.elements.text.setAttribute('aria-activedescendant', o.id);
+  o.scrollIntoView({ block: 'nearest' });
+}
+function pick(form, i) {
+  const o = opts[i];
+  if (!o || !cur()) return;
+  if (o.add) { addFrom(form); return; }
+  form.elements.text.value = '';
+  Pomo.addEntry(o.c ? { c: o.c } : { t: o.t });
+  shut = false;
+  redraw();
+}
+function wireAdd(form) {
+  const input = form.elements.text, box = form.nextElementSibling;
+  form.addEventListener('submit', e => { e.preventDefault(); if (hi >= 0) pick(form, hi); else addFrom(form); });
+  input.addEventListener('input', () => { shut = false; drawResults(form); });
+  input.addEventListener('focus', () => { shut = false; drawResults(form); });
+  input.addEventListener('blur', () => { if (!input.isConnected) return; shut = true; drawResults(form); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (shut) { shut = false; drawResults(form); } moveHi(form, e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); e.stopPropagation(); shut = true; drawResults(form); }
+  });
+  box.addEventListener('mousedown', e => e.preventDefault());   // a tap picks without taking focus off the field
+}
 
 function nowHtml(e, n) {
   if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
@@ -162,7 +210,7 @@ export function renderSession(el) {
   const p = cur(), now = Date.now(), c = p && phaseClock(p, now), ph = c && p.phases[c.index];
   if (!ph) return;
   wireSwipe(el); syncWake();
-  const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field;
+  const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field, shutNow = shut;
   const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
@@ -179,9 +227,9 @@ export function renderSession(el) {
       <div class="ss-foot">${s.stop}</div>
     </div>`;
   const form = el.querySelector('[data-pomo-add]');
-  form.addEventListener('submit', e => { e.preventDefault(); addFrom(form); });
+  wireAdd(form);
   if (typed) form.elements.text.value = typed;
-  if (had) form.elements.text.focus();
+  if (had) { shut = shutNow; form.elements.text.focus(); shut = shutNow; drawResults(form); }
   sig = signature(p, now); lastSec = -1;
   lastLeft = { k: '', ms: 0 };   // reopening after a block ran out while hidden plays nothing (tickSession sounds before it redraws)
   patch(el, p, now);
@@ -224,6 +272,7 @@ function addFrom(form) {
   const text = form.elements.text.value.trim();
   if (!text || !cur()) return;
   form.elements.text.value = '';
+  shut = false;
   Pomo.addTask(text);
   redraw();
 }
@@ -248,6 +297,7 @@ registerActions({
   'pomo.select': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.selectEntry(i); redraw(); } },
   'pomo.remove': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.removeEntry(i); redraw(); } },
   'pomo.add': (d, e, el) => addFrom(el.closest('form')),
+  'pomo.pick': (d, e, el) => pick(el.closest('#ss-res').previousElementSibling, +d.i),
   'pomo.rate': d => {
     const p = cur();
     if (!p || p.id !== d.pomo) return;

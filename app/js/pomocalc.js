@@ -32,12 +32,16 @@ export function phaseClock(p, now) {
 const finishedFocus = p => p.phases.filter(ph => ph.k === 'f' && ph.end != null);
 export const focusDone = p => finishedFocus(p).length;
 
+/** The ladder step the next focus block is on (it restarts at 0 after the last), else null. */
+export function nextStep(p) {
+  if (p.plan.kind !== 'ladder') return null;
+  const last = finishedFocus(p).pop();
+  return last ? ((last.step ?? -1) + 1) % p.plan.steps.length : 0;
+}
+
 export function nextFocusMs(p) {
   const last = finishedFocus(p).pop();
-  if (p.plan.kind === 'ladder') {
-    const k = last ? Math.min(p.plan.steps.length - 1, (last.step ?? -1) + 1) : 0;
-    return p.plan.steps[k] * MIN;
-  }
+  if (p.plan.kind === 'ladder') return p.plan.steps[nextStep(p)] * MIN;
   if (!last) return p.plan.focus * MIN;
   return Math.min(90, Math.max(10, Math.round((last.end - last.start) / (5 * MIN)) * 5)) * MIN;
 }

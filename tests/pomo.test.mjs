@@ -6,6 +6,7 @@ import { _setStateForTests, S } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug } from '../app/js/util.js';
+import * as P from '../app/js/pomo.js';
 import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
@@ -51,6 +52,7 @@ test('nextFocusMs walks the ladder', () => {
   const done = step => sess(plan, [fphase(t0, 50, { step })]);
   assert.equal(nextFocusMs(done(0)), 40 * MIN);
   assert.equal(nextFocusMs(done(3)), 10 * MIN);
+  assert.equal(nextFocusMs(done(4)), 50 * MIN);   // after the last step the ladder restarts
   assert.equal(nextFocusMs(sess(plan, [])), 50 * MIN);
   assert.equal(ladderFinished(done(4)), true);
   assert.equal(ladderFinished(done(3)), false);
@@ -219,4 +221,194 @@ function comboWhileBreakRuns(plan) {
 test('a running planned break keeps the combo, a running unplanned one resets it', () => {
   assert.equal(comboWhileBreakRuns(true), 1);
   assert.equal(comboWhileBreakRuns(false), 0);
+});
+
+/* ── session actions ── */
+const card = (id, text, extra = {}) => ({ id, text, subs: [], ...extra });
+function pfresh({ today: tc = [card('c1', 'One', { tagId: 'tg' }), card('c2', 'Two')], focus } = {}) {
+  const st = efresh(s => {
+    s.activities.push(eact('study'));
+    s.tags.push({ id: 'tg', name: 'Study', activityId: 'study' });
+    s.cards.today = tc;
+    s.goals.push({ id: 'g1', name: 'Goal', milestones: [{ id: 'm1', name: 'M', tasks: [{ id: 'gt1', name: 'Goal task', done: false }] }] });
+    if (focus) Object.assign(s.settings.focus, focus);
+  });
+  return st;
+}
+const run = () => E.runningActivity();
+
+test('startSession fills the list from Today and starts the first task\'s activity', () => {
+  pfresh();
+  const p = P.startSession();
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }]);
+  assert.equal(run().id, 'study');
+  assert.equal(run().runCardId, 'c1');
+  assert.ok(run().runBlk.endsWith(':0'));
+  assert.equal(run().runBlk, p.id + ':0');
+  assert.equal(P.selected(), 0);
+  assert.equal(p.phases[0].planMs, 25 * MIN);
+});
+
+test('starting from a goal task puts it first without touching the board', () => {
+  pfresh();
+  const before = JSON.stringify(S().cards);
+  P.startSession({ t: 'gt1' });
+  assert.deepEqual(S().game.pomo.list, [{ t: 'gt1' }, { c: 'c1' }, { c: 'c2' }]);
+  assert.equal(run().runTaskId, 'gt1');
+  assert.equal(JSON.stringify(S().cards), before);
+  assert.equal(P.entries(S().game.pomo)[0].text, 'Goal task');
+});
+
+test('completeSelected moves to the next task and leaves the countdown alone', () => {
+  pfresh();
+  const p = P.startSession();
+  const { start, planMs } = p.phases[0];
+  P.completeSelected();
+  assert.equal(S().game.pomo.phases[0].start, start);
+  assert.equal(S().game.pomo.phases[0].planMs, planMs);
+  assert.equal(run().runCardId, 'c2');
+  assert.equal(run().runBlk, p.id + ':0');
+  assert.deepEqual(S().cards.done.map(c => c.id), ['c1']);
+  assert.equal(P.entries(S().game.pomo)[0].done, true);
+});
+
+test('a task deleted elsewhere is skipped', () => {
+  pfresh();
+  P.startSession();
+  S().cards.today = S().cards.today.filter(c => c.id !== 'c2');
+  P.completeSelected();
+  assert.equal(P.entries(S().game.pomo)[1].missing, true);
+  assert.equal(run().runCardId, null);
+  assert.equal(run().id, E.focusActivity().id);
+});
+
+test('an empty Today starts a session with no task', () => {
+  pfresh({ today: [] });
+  P.startSession();
+  assert.equal(run().id, E.focusActivity().id);
+  assert.equal(run().runCardId, null);
+  assert.equal(P.selected(), -1);
+});
+
+test('endBlock break opens a break sized to the work under the Break activity', () => {
+  pfresh({ focus: { preset: '50-10' } });
+  const p = P.startSession();
+  p.phases[0].start -= 70 * MIN;
+  P.endBlock('break');
+  const q = S().game.pomo;
+  assert.equal(q.phases[0].choice, 'break');
+  assert.ok(q.phases[0].end);
+  assert.equal(q.phases[1].k, 'b');
+  assert.equal(q.phases[1].planMs, 14 * MIN);
+  assert.equal(run().id, E.breakActivity().id);
+  assert.equal(run().runPlan, p.id);
+});
+
+test('endBlock keep only records the choice', () => {
+  pfresh();
+  P.startSession();
+  P.endBlock('keep');
+  assert.equal(S().game.pomo.phases[0].choice, 'keep');
+  assert.equal(S().game.pomo.phases[0].end, null);
+  assert.equal(run().id, 'study');
+});
+
+test('rateBlock rates every session of the block', () => {
+  pfresh();
+  const p = P.startSession();
+  S().activities[0].sessions.push(esess(9, 0, 9, 20, { blk: p.id + ':0' }), esess(9, 30, 9, 40, { blk: p.id + ':2' }));
+  S().activities.push({ ...eact('other'), sessions: [esess(9, 20, 9, 30, { blk: p.id + ':0' })] });
+  P.rateBlock(0, 4);
+  assert.equal(S().game.pomo.phases[0].rate, 4);
+  assert.deepEqual(S().activities[0].sessions.map(s => s.eff), [0.8, 1]);
+  assert.equal(S().activities[1].sessions[0].eff, 0.8);
+});
+
+test('endBlock rates the focus session it has just closed', () => {
+  pfresh();
+  const p = P.startSession();
+  S().activities[0].lastStart -= 20 * MIN;
+  P.endBlock('break', 4);
+  assert.equal(S().activities[0].sessions[0].blk, p.id + ':0');
+  assert.equal(S().activities[0].sessions[0].eff, 0.8);
+});
+
+test('nextBlock closes the break and opens the next focus block on the first open task', () => {
+  pfresh();
+  const p = P.startSession();
+  P.endBlock('break');
+  P.nextBlock();
+  const q = S().game.pomo;
+  assert.equal(q.phases.length, 3);
+  assert.ok(q.phases[1].end);
+  assert.equal(q.phases[2].k, 'f');
+  assert.equal(run().runCardId, 'c1');
+  assert.equal(run().runBlk, p.id + ':2');
+});
+
+test('the ladder restarts after its last step', () => {
+  pfresh({ focus: { ladder: { on: true, steps: [50, 40, 30, 20, 10], brk: 10, longBrk: 20 } } });
+  P.startSession();
+  for (let i = 0; i < 4; i++) { P.endBlock('break'); P.nextBlock(); }
+  const last = S().game.pomo.phases.at(-1);
+  assert.deepEqual([last.step, last.planMs], [4, 10 * MIN]);
+  P.endBlock('break');
+  assert.equal(S().game.pomo.phases.at(-1).long, true);
+  P.nextBlock();
+  assert.deepEqual([S().game.pomo.phases.at(-1).step, S().game.pomo.phases.at(-1).planMs], [0, 50 * MIN]);
+  // now: no break, straight back to step 0
+  for (let i = 0; i < 4; i++) { P.endBlock('break'); P.nextBlock(); }
+  const n = S().game.pomo.phases.length;
+  P.afterLadder('now', 5);
+  const ph = S().game.pomo.phases;
+  assert.equal(ph.length, n + 1);
+  assert.equal(ph[n - 1].rate, 5);
+  assert.deepEqual([ph[n].k, ph[n].step], ['f', 0]);
+});
+
+test('selectEntry switches the running task in a focus block and queues it in a break', () => {
+  pfresh();
+  const p = P.startSession();
+  P.selectEntry(1);
+  assert.equal(run().runCardId, 'c2');
+  assert.equal(run().runBlk, p.id + ':0');
+  P.endBlock('break');
+  P.selectEntry(1);
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c2' }, { c: 'c1' }]);
+  P.nextBlock();
+  assert.equal(run().runCardId, 'c2');
+});
+
+test('removeEntry and addTask change the list, not the board, except a new card', () => {
+  pfresh();
+  P.startSession();
+  P.removeEntry(0);
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c2' }]);
+  assert.equal(S().cards.today.length, 2);
+  assert.equal(run().runCardId, 'c2');
+  const e = P.addTask('Three');
+  assert.equal(S().cards.today.at(-1).text, 'Three');
+  assert.deepEqual(S().game.pomo.list.at(-1), { c: e.c });
+});
+
+test('stopSession archives the session', () => {
+  pfresh();
+  P.startSession();
+  P.stopSession(3);
+  assert.equal(S().game.pomo, null);
+  assert.equal(S().game.pomoLog.length, 1);
+  assert.equal(S().game.pomoLog[0].list, undefined);
+  assert.ok(S().game.pomoLog[0].endedAt);
+  assert.equal(S().game.pomoLog[0].phases[0].rate, 3);
+  assert.equal(S().game.pomoLog[0].phases[0].choice, 'stop');
+  assert.equal(run(), null);
+});
+
+test('stopSession drops log entries older than 60 days', () => {
+  pfresh();
+  S().game.pomoLog.push({ id: 'old', startedAt: Date.now() - 61 * 86400000 }, { id: 'new', startedAt: Date.now() - 59 * 86400000 });
+  P.startSession();
+  P.stopSession();
+  assert.deepEqual(S().game.pomoLog.map(x => x.id).slice(0, 1), ['new']);
+  assert.equal(S().game.pomoLog.length, 2);
 });

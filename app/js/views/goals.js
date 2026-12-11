@@ -192,8 +192,11 @@ function openGoal(g) {
     onSubmit: d => {
       const name = d.name.trim(); if (!name) return false;
       const fields = { name, deadline: d.deadline || null, color, activityId: d.activityId || null };
-      if (g) { Object.assign(g, fields); touch(g); }
-      else { const n = touch({ id: uid(), ...fields, milestones: [] }); S().goals.push(n); ui.goalOpen.add(n.id); }
+      if (g) {
+        const cur = S().goals.find(x => x.id === g.id);
+        if (!cur) { toast('That goal was deleted on another device', '', { kind: 'bad' }); return; }
+        Object.assign(cur, fields); touch(cur);
+      } else { const n = touch({ id: uid(), ...fields, milestones: [] }); S().goals.push(n); ui.goalOpen.add(n.id); }
       save();
     }
   });
@@ -256,9 +259,10 @@ registerActions({
   'goal.edit': d => { const g = S().goals.find(x => x.id === d.id); if (g) openGoal(g); },
   'goal.open': d => { ui.goalOpen.has(d.id) ? ui.goalOpen.delete(d.id) : ui.goalOpen.add(d.id); refresh(); },
   'goal.delete': async d => {
-    const st = S(), g = st.goals.find(x => x.id === d.id); if (!g) return;
+    const g = S().goals.find(x => x.id === d.id); if (!g) return;
     if (!(await confirmDialog({ title: `Delete “${g.name}”?`, body: 'Its milestones and tasks go with it. The time you logged stays on the Track tab.', ok: 'Delete', danger: true }))) return;
-    st.goals = st.goals.filter(x => x !== g); tombstone(g.id); closeModal(); save();
+    const st = S();                          // the state may have been replaced while the dialog was open
+    st.goals = st.goals.filter(x => x.id !== g.id); tombstone(g.id); closeModal(); save();
   },
   'goal.noteSave': (d, e, el) => { const g = S().goals.find(x => x.id === d.id); if (!g || (g.notes || '') === el.value.trim()) return; g.notes = el.value.trim(); commit(g); },
   'goal.linkDel': d => { const g = S().goals.find(x => x.id === d.goal); if (!g) return; g.links = (g.links || []).filter(l => l.id !== d.id); commit(g); },
@@ -293,15 +297,18 @@ registerActions({
       onSubmit: f => {
         if (!f.name.trim()) return false;
         if (el_pending(f)) return false;
-        m.name = f.name.trim(); m.notes = (f.notes || '').trim(); m.links = links;
-        commit(g);
+        const cur = find(d);
+        if (!cur.m) { toast('That milestone was deleted on another device', '', { kind: 'bad' }); return; }
+        cur.m.name = f.name.trim(); cur.m.notes = (f.notes || '').trim(); cur.m.links = links;
+        commit(cur.g);
       } });
   },
   'goal.notesToggle': d => { ui.goalNotesShut.has(d.id) ? ui.goalNotesShut.delete(d.id) : ui.goalNotesShut.add(d.id); refresh(); },
   'goal.msDel': async d => {
     const { g, m } = find(d); if (!m) return;
     if ((m.tasks || []).length && !(await confirmDialog({ title: `Delete “${m.name}”?`, body: 'Its tasks go with it.', ok: 'Delete', danger: true }))) return;
-    g.milestones = g.milestones.filter(x => x !== m); commit(g);
+    const cur = find(d); if (!cur.m) return;
+    cur.g.milestones = cur.g.milestones.filter(x => x.id !== m.id); commit(cur.g);
   },
   'goal.taskToggle': d => { const { g, m, t } = find(d); if (!t) return; t.done = !t.done; m.done = m.tasks.every(x => x.done); E.stampMilestone(m); commit(g); },
   'goal.taskDel': d => { const { g, m, t } = find(d); if (!t) return; m.tasks = m.tasks.filter(x => x !== t); commit(g); },

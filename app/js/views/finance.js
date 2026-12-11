@@ -389,6 +389,7 @@ function manageDialog() {
       el.querySelector('#fc-add').addEventListener('click', () => { cats.splice(Math.max(0, cats.length - 2), 0, { id: 'c' + uid(), name: 'New category', color: '#6FB1F0' }); box.innerHTML = rows(); });
     },
     onSubmit: () => {
+      const st = S();                        // the state may have been replaced while this was open
       st.finance.cats = cats.filter(c => c.name.trim()).map(c => ({ ...c, name: c.name.trim(), color: safeColor(c.color) }));
       removed.forEach(id => { tombstone(id); st.finance.rules = st.finance.rules.filter(r => r.cat !== id); });
       save();

@@ -246,6 +246,7 @@ function openDebrief() {
         <div class="field"><label>Tomorrow's fallback</label><input class="input" name="tf" value="${esc((tm.f && tm.f.t) || '')}" maxlength="140"></div>
       </div><div class="hint">Set these tonight and tomorrow starts with a plan.</div>` : ''}`,
     onSubmit: d => {
+      const st = S();                        // the state may have been replaced while this was open
       const e = {};
       ['w', 'l', 'f'].forEach(k => { if (d[k].trim()) e[k] = d[k].trim(); });
       const sm = clamp(parseInt(d.sm) || 0, 0, 1440), en = clamp(parseInt(d.e) || 0, 0, 5);

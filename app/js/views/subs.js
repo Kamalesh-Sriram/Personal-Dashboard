@@ -40,8 +40,12 @@ function openSub(sub) {
       const name = d.name.trim(), amount = parseFloat(d.amount);
       if (!name || !(amount >= 0) || !d.anchor) return false;
       const fields = { name, amount, currency: (d.currency || S().settings.currency).toUpperCase().slice(0, 3), cycle: d.cycle, every: Math.max(1, parseInt(d.every) || 30), anchor: d.anchor, remind: d.remind, active: d.active, note: d.note.trim() };
-      if (sub) { if (sub.anchor !== fields.anchor || sub.cycle !== fields.cycle) fields.paidThrough = null; Object.assign(sub, fields); touch(sub); }
-      else S().subs.push(touch({ id: uid(), ...fields, history: [] }));
+      if (sub) {
+        const cur = S().subs.find(x => x.id === sub.id);
+        if (!cur) { toast('That subscription was deleted on another device', '', { kind: 'bad' }); return; }
+        if (cur.anchor !== fields.anchor || cur.cycle !== fields.cycle) fields.paidThrough = null;
+        Object.assign(cur, fields); touch(cur);
+      } else S().subs.push(touch({ id: uid(), ...fields, history: [] }));
       save();
     }
   });
@@ -81,9 +85,10 @@ registerActions({
   'sub.new': () => openSub(null),
   'sub.edit': d => { const s = S().subs.find(x => x.id === d.id); if (s) openSub(s); },
   'sub.delete': async d => {
-    const st = S(), s = st.subs.find(x => x.id === d.id); if (!s) return;
+    const s = S().subs.find(x => x.id === d.id); if (!s) return;
     if (!(await confirmDialog({ title: `Delete ${s.name}?`, ok: 'Delete', danger: true }))) return;
-    st.subs = st.subs.filter(x => x !== s); tombstone(s.id); closeModal(); save();
+    const st = S();                          // the state may have been replaced while the dialog was open
+    st.subs = st.subs.filter(x => x.id !== s.id); tombstone(s.id); closeModal(); save();
   },
   'sub.paid': d => {
     const s = S().subs.find(x => x.id === d.id); if (!s) return;

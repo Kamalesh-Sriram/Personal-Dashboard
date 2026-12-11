@@ -196,6 +196,7 @@ function openColumns() {
       el.querySelector('#col-add').addEventListener('click', () => { cols.splice(Math.max(0, cols.length - 1), 0, { id: 'col-' + uid(), name: 'New column', color: '#6FB1F0' }); box.innerHTML = rows(); });
     },
     onSubmit: () => {
+      const st = S();                        // the state may have been replaced while this was open
       const keep = new Set(cols.map(c => c.id)), first = cols[0].id;
       st.columns.forEach(c => { if (!keep.has(c.id)) { (st.cards[c.id] || []).forEach(k => st.cards[first].push(touch(k))); delete st.cards[c.id]; } });
       st.columns = cols.map(c => ({ id: c.id, name: c.name.trim() || 'Untitled', color: safeColor(c.color) }));

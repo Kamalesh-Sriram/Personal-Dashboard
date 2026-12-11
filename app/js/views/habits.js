@@ -176,7 +176,11 @@ function openHabit(h) {
       const name = d.name.trim(); if (!name) return false;
       const fields = { name, emoji: d.emoji.trim(), difficulty: diff, schedule: sch, color, startDate: d.startDate || today(), lvXp: clamp(parseInt(d.lvXp) || 0, 0, 500) };
       if (isNew) S().habits.push(touch({ id: uid(), ...fields, history: {} }));
-      else { Object.assign(h, fields); touch(h); }
+      else {
+        const cur = S().habits.find(x => x.id === h.id);
+        if (!cur) { toast('That habit was deleted on another device', '', { kind: 'bad' }); return; }
+        Object.assign(cur, fields); touch(cur);
+      }
       E.invalidate(); save();
     }
   });
@@ -258,9 +262,10 @@ registerActions({
   },
   'habit.map': d => { ui.habOpen.has(d.id) ? ui.habOpen.delete(d.id) : ui.habOpen.add(d.id); refresh(); },
   'habit.delete': async d => {
-    const st = S(), h = st.habits.find(x => x.id === d.id); if (!h) return;
+    const h = S().habits.find(x => x.id === d.id); if (!h) return;
     if (!(await confirmDialog({ title: `Delete “${h.name}”?`, body: 'Its history, streak and XP go with it.', ok: 'Delete', danger: true }))) return;
-    st.habits = st.habits.filter(x => x !== h); tombstone(h.id);
+    const st = S();                          // the state may have been replaced while the dialog was open
+    st.habits = st.habits.filter(x => x.id !== h.id); tombstone(h.id);
     closeModal(); E.invalidate(); save();
   }
 });

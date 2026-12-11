@@ -227,6 +227,9 @@ function openSession(a, s) {
         <div class="field"><label>Focus (1-5)</label><input class="input" type="number" name="eff" min="1" max="5" value="${s && s.eff != null ? Math.round(s.eff * 5) : ''}" placeholder="-"></div>
       </div><div class="hint">If the end is earlier than the start, the session is taken to run to the end of that day.${dayOffsetMin() ? ` Your days run until ${fmtMinOfDay(dayOffsetMin(), h24())}, so a time before that belongs to the night of the date you pick.` : ''}</div>`,
     onSubmit: d => {
+      // by id in the state as it is now: sync or another tab may have replaced it while this was open
+      const st = S(), owner = s && st.activities.find(x => x.id === a.id), cur = owner && owner.sessions.find(x => x.start === s.start);
+      if (s && !cur) { toast('That session was deleted on another device', '', { kind: 'bad' }); return; }
       const target = st.activities.find(x => x.id === d.act);
       if (!target || !d.date || !d.start || !d.end) return false;
       // on a late day, a time after midnight belongs to the night of the date picked
@@ -239,7 +242,7 @@ function openSession(a, s) {
       // The time fields hold minutes only, so a session filled in to start where the last one
       // ended begins up to 59 seconds before it. Within a minute of a neighbour's edge, a start
       // or end is moved onto that edge instead of being refused as an overlap.
-      const others = E.sessionsOn(d.date, false).filter(x => x.s !== s).map(x => x.s);
+      const others = E.sessionsOn(d.date, false).filter(x => x.s !== cur).map(x => x.s);
       others.forEach(o => {
         if (start < o.end && o.end - start < 60000) start = o.end;
         if (end > o.start && end - o.start < 60000) end = o.start;
@@ -247,7 +250,7 @@ function openSession(a, s) {
       if (end - start < E.MIN_SESSION_MS) { toast('That session is in the future or has no length', '', { kind: 'bad', ms: 4000 }); return false; }
       const overlap = others.some(o => start < o.end && end > o.start);
       if (overlap) { toast('That overlaps another session', 'Adjust the times, or edit the other one first.', { kind: 'bad', ms: 5000 }); return false; }
-      if (s) { a.sessions = a.sessions.filter(x => x !== s); tombstone('s:' + s.start); touch(a); }
+      if (cur) { owner.sessions = owner.sessions.filter(x => x !== cur); tombstone('s:' + cur.start); touch(owner); }
       const eff = d.eff === '' ? (s ? s.eff : null) : Math.max(1, Math.min(5, parseInt(d.eff))) / 5;
       target.sessions.push({ date: d.date, start, end, dur: end - start, eff, manual: isNew || !!(s && s.manual), ...(s && s.cardId ? { cardId: s.cardId } : {}), ...(s && s.taskId ? { taskId: s.taskId } : {}) });
       target.sessions.sort((x, y) => x.start - y.start);
@@ -305,10 +308,11 @@ registerActions({
   'activity.new': () => openActivity(null),
   'activity.edit': d => { const a = S().activities.find(x => x.id === d.id); if (a) openActivity(a); },
   'activity.delete': async d => {
-    const st = S(), a = st.activities.find(x => x.id === d.id); if (!a) return;
+    const a = S().activities.find(x => x.id === d.id); if (!a) return;
     const n = (a.sessions || []).length;
     if (!(await confirmDialog({ title: `Delete ${a.name}?`, body: n ? `Its ${n} logged session${n > 1 ? 's' : ''} go with it. Days already scored keep their numbers.` : 'It has no logged time.', ok: 'Delete', danger: true }))) return;
-    st.activities = st.activities.filter(x => x !== a); tombstone(a.id);
+    const st = S();                          // the state may have been replaced while the dialog was open
+    st.activities = st.activities.filter(x => x.id !== a.id); tombstone(a.id);
     st.tags.forEach(t => { if (t.activityId === a.id) t.activityId = null; });
     closeModal(); E.invalidate(); save();
   },

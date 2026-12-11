@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSettings, defaultState, normalize } from '../app/js/store.js';
-import { _setStateForTests, S } from '../app/js/store.js';
+import { _setStateForTests, S, onChange } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
-import { today, addDays, parseYmd, slug } from '../app/js/util.js';
+import { today, addDays, parseYmd, slug, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
 import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished } from '../app/js/pomocalc.js';
 
@@ -411,4 +411,149 @@ test('stopSession drops log entries older than 60 days', () => {
   P.stopSession();
   assert.deepEqual(S().game.pomoLog.map(x => x.id).slice(0, 1), ['new']);
   assert.equal(S().game.pomoLog.length, 2);
+});
+
+/* ── reconcile: the running timer is the source of truth ── */
+const brk = () => E.breakActivity();
+const lastLog = () => S().game.pomoLog.at(-1);
+
+test('stopping the timer elsewhere ends the session', () => {
+  pfresh();
+  const p = P.startSession();
+  S().activities[0].lastStart -= 20 * MIN;
+  E.stopRunning();
+  const end = S().activities[0].sessions[0].end;
+  assert.equal(P.reconcile(), true);
+  assert.equal(S().game.pomo, null);
+  assert.equal(lastLog().id, p.id);
+  assert.equal(lastLog().endedAt, end);
+  assert.deepEqual([lastLog().phases[0].end, lastLog().phases[0].choice], [end, 'stop']);
+  assert.equal(P.reconcile(), false);
+});
+
+test('day turnover mid-session ends it cleanly', () => {
+  pfresh();
+  const end = dayEndTs(Y), real = Date.now;
+  try { Date.now = () => end - 2 * 3600000; P.startSession(); } finally { Date.now = real; }
+  E.closeStaleTimers();
+  assert.equal(P.reconcile(), true);
+  assert.equal(S().game.pomo, null);
+  assert.deepEqual([lastLog().endedAt, lastLog().phases[0].end], [end - 1, end - 1]);
+  for (const a of S().activities) for (const s of a.sessions) assert.ok(s.end <= dayEndTs(s.date));
+});
+
+test('an escape started mid-block ends the session where it started; other work does not', () => {
+  pfresh();
+  S().activities.push(eact('code'), eact('meal', 'tracked', true));
+  P.startSession();
+  E.startActivity('code');
+  assert.equal(P.reconcile(), false);
+  assert.ok(S().game.pomo);
+  E.startActivity('meal');
+  assert.equal(P.reconcile(), true);
+  assert.equal(S().game.pomo, null);
+  assert.equal(run().id, 'meal');
+  assert.equal(lastLog().endedAt, run().lastStart);
+});
+
+test('the selected task ticked done elsewhere starts the next one, countdown untouched', () => {
+  pfresh();
+  const p = P.startSession(), { start, planMs } = p.phases[0];
+  E.moveCard('c1', 'done');
+  assert.equal(P.reconcile(), true);
+  assert.deepEqual([run().runCardId, run().runBlk], ['c2', p.id + ':0']);
+  assert.deepEqual([S().game.pomo.phases[0].start, S().game.pomo.phases[0].planMs], [start, planMs]);
+  assert.deepEqual(S().cards.done.map(c => c.id), ['c1']);
+  assert.equal(P.reconcile(), false);
+  pfresh();
+  P.startSession({ t: 'gt1' });
+  E.completeGoalTask('gt1');
+  assert.equal(P.reconcile(), true);
+  assert.equal(run().runCardId, 'c1');
+});
+
+/** A 50-10 session on its 10-minute break, which began `ago` minutes ago after a 50-minute block. */
+function onBreak(ago, mutate) {
+  pfresh({ focus: { preset: '50-10' } });
+  if (mutate) mutate(S());
+  const real = Date.now, t = real() - ago * MIN;
+  let p;
+  try {
+    Date.now = () => t - 50 * MIN; p = P.startSession();
+    Date.now = () => t; P.endBlock('break');
+  } finally { Date.now = real; }
+  return { p, t };
+}
+
+test('an overrun is split, drops the combo and counts once', () => {
+  const { p, t } = onBreak(20);
+  assert.equal(S().game.pomo.phases[1].planMs, 10 * MIN);
+  assert.equal(E.comboWalk(today()).chain, 1);
+  assert.equal(P.reconcile(), true);
+  assert.deepEqual(brk().sessions.map(s => [s.start, s.end, s.plan]), [[t, t + 12 * MIN, p.id]]);
+  assert.deepEqual([brk().isRunning, brk().lastStart, brk().runPlan], [true, t + 12 * MIN, null]);
+  assert.equal(S().game.pomo.phases[1].over, true);
+  assert.equal(E.comboWalk(today()).chain, 0);
+  assert.equal(S().game.folds, 1);
+  assert.equal(E.breakWeek().folds, 1);
+  assert.equal(P.reconcile(), false);
+  assert.equal(S().game.folds, 1);
+  assert.equal(brk().sessions.length, 1);
+});
+
+function splitNotCounted(t) {
+  assert.equal(P.reconcile(), true);
+  assert.equal(brk().sessions[0].end, t + 12 * MIN);
+  assert.equal(S().game.pomo.phases[1].over, true);
+  assert.equal(S().game.folds, 0);
+  assert.equal(E.breakWeek().folds, 0);
+}
+test('with the rival off an overrun still splits but is not counted', () => {
+  splitNotCounted(onBreak(20, st => { st.settings.modules.shadow = false; }).t);
+});
+test('on a rest day an overrun is not counted', () => {
+  splitNotCounted(onBreak(20, st => { st.days[today()] = { rest: true }; }).t);
+});
+test('an overrun counts only when a break challenge applies', () => {
+  for (const [bc, on, n] of [['off', false, 0], ['campaign', false, 0], ['campaign', true, 1]]) {
+    onBreak(20, st => { st.settings.breakCheck = bc; st.game.campaign.on = on; });
+    assert.equal(P.reconcile(), true);
+    assert.equal(S().game.folds, n, `${bc}, campaign ${on}`);
+  }
+});
+
+test('a break stopped or swapped elsewhere ends the session where the break ended', () => {
+  for (const swap of [() => E.stopRunning(), () => E.startActivity('study')]) {
+    onBreak(5);
+    swap();
+    const end = brk().sessions.at(-1).end;
+    assert.equal(P.reconcile(), true);
+    assert.equal(S().game.pomo, null);
+    assert.deepEqual([lastLog().endedAt, lastLog().phases[1].end], [end, end]);
+  }
+});
+
+test('reconciling on every save leaves an action\'s half-made change alone', () => {
+  pfresh();
+  const off = onChange(k => { if (k === 'save') P.reconcile(); });   // what main.js does
+  try {
+    P.startSession();
+    P.endBlock('break');                     // creates the Break activity, which saves before the Break runs
+    assert.equal(S().game.pomo.phases[1].k, 'b');
+    assert.equal(run().id, brk().id);
+    P.nextBlock();
+    P.stopSession(3);                        // stopping the timer saves before the session is archived
+    assert.equal(S().game.pomo, null);
+    assert.equal(lastLog().phases[2].rate, 3);
+  } finally { off(); }
+});
+
+test('the open session merges by its edit stamp and stays ended once logged', () => {
+  const mk = (rev, pomo, log = []) => { const st = defaultState(); st._rev = rev; st.game.pomo = pomo; st.game.pomoLog = log; return st; };
+  const x = { id: 'x', _m: 100 }, y = { id: 'y', _m: 200 };
+  assert.equal(mergeStates(mk(9, x), mk(1, y)).game.pomo.id, 'y');                    // both open: the newer edit
+  assert.equal(mergeStates(mk(9, null), mk(1, x)).game.pomo.id, 'x');                 // the newer copy has not seen it
+  assert.equal(mergeStates(mk(9, x), mk(1, null, [{ ...x, endedAt: 150, _m: 150 }])).game.pomo, null);   // ended there
+  assert.equal(mergeStates(mk(9, null), mk(1, null)).game.pomo, null);
+  assert.deepEqual(mergeStates(mk(9, null, [{ id: 'a', _m: 1 }]), mk(1, null, [{ id: 'b', _m: 1 }])).game.pomoLog.map(l => l.id), ['a', 'b']);
 });

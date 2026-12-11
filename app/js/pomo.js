@@ -2,10 +2,19 @@
    Every action reads S() at call time, finds things by id, touches game.pomo and saves. */
 import { S, save, touch } from './store.js';
 import * as E from './engine.js';
-import { uid } from './util.js';
-import { planFrom, openPhase, nextFocusMs, nextStep, breakFor } from './pomocalc.js';
+import { uid, today } from './util.js';
+import { planFrom, openPhase, nextFocusMs, nextStep, breakFor, overrunAt } from './pomocalc.js';
 
 const DAY = 86400000;
+/* One write at a time. main.js reconciles on every save, and an engine call inside an action saves
+   half-way through it (creating the Break, stopping the timer): reconcile must not repair that. */
+let busy = false;
+const one = fn => (...args) => {
+  if (busy) return fn(...args);
+  busy = true;
+  try { return fn(...args); } finally { busy = false; }
+};
+
 const cur = () => S().game.pomo;
 const phase = (k, start, planMs, extra = {}) => ({ k, start, planMs, end: null, step: null, long: false, choice: null, over: false, rate: null, ...extra });
 
@@ -46,7 +55,7 @@ function openFocus(p) {
   touch(p); runNext(p);
 }
 
-export function startSession(first = null) {
+export const startSession = one((first = null) => {
   const st = S();
   if (st.game.pomo) return st.game.pomo;
   const list = first ? [first] : [];
@@ -55,26 +64,26 @@ export function startSession(first = null) {
   st.game.pomo = p;
   openFocus(p);
   return done(p);
-}
+});
 
-export function selectEntry(i) {
+export const selectEntry = one((i) => {
   const p = cur();
   if (!p || !p.list[i]) return;
   if (inFocus(p)) runEntry(p, i, blkOf(p));
   else p.list.unshift(...p.list.splice(i, 1));
   done(p);
-}
+});
 
-export function removeEntry(i) {
+export const removeEntry = one((i) => {
   const p = cur();
   if (!p || !p.list[i]) return;
   const was = selected(p) === i;
   p.list.splice(i, 1);
   if (was) runNext(p);
   done(p);
-}
+});
 
-export function addTask(text) {
+export const addTask = one((text) => {
   const p = cur();
   if (!p) return null;
   const e = { c: E.saveCard(null, 'today', { text, subs: [] }) };
@@ -82,18 +91,18 @@ export function addTask(text) {
   if (inFocus(p) && selected(p) < 0) runNext(p);
   done(p);
   return e;
-}
+});
 
-export function completeSelected() {
+export const completeSelected = one(() => {
   const p = cur(), i = p ? selected(p) : -1;
   if (i < 0) return;
   const e = p.list[i];
   if (e.c) E.moveCard(e.c, 'done'); else { E.completeGoalTask(e.t); save(); }
   runNext(p);
   done(p);
-}
+});
 
-export function rateBlock(phaseIndex, rate) {
+export const rateBlock = one((phaseIndex, rate) => {
   const p = cur(), ph = p && p.phases[phaseIndex];
   if (!ph || !(rate >= 1 && rate <= 5)) return;
   ph.rate = rate;
@@ -105,7 +114,7 @@ export function rateBlock(phaseIndex, rate) {
   }
   E.invalidate();
   done(p);
-}
+});
 
 /** Close the open focus phase with a choice; the break (if any) opens after it. */
 function closeFocus(p, choice) {
@@ -114,7 +123,7 @@ function closeFocus(p, choice) {
   return { i, worked: now - ph.start, now };
 }
 
-export function endBlock(choice, rate = null) {
+export const endBlock = one((choice, rate = null) => {
   const p = cur();
   if (!inFocus(p)) return;
   if (choice === 'keep') { openPhase(p).choice = 'keep'; return done(p); }
@@ -124,18 +133,18 @@ export function endBlock(choice, rate = null) {
   touch(p);
   E.startActivity(E.breakActivity(true).id, { plan: p.id });   // closes the focus session, so it is recorded before it is rated
   if (rate) rateBlock(i, rate); else done(p);
-}
+});
 export const breakNow = (rate = null) => endBlock('break', rate);
 
-export function nextBlock() {
+export const nextBlock = one(() => {
   const p = cur(), ph = p && openPhase(p);
   if (!ph || ph.k !== 'b') return;
   ph.end = Date.now();
   openFocus(p);
   done(p);
-}
+});
 
-export function afterLadder(choice, rate = null) {
+export const afterLadder = one((choice, rate = null) => {
   if (choice === 'long') return endBlock('break', rate);
   if (choice === 'stop') return stopSession(rate);
   const p = cur();
@@ -143,21 +152,63 @@ export function afterLadder(choice, rate = null) {
   const { i } = closeFocus(p, 'now');
   openFocus(p);                                   // nextStep wraps to 0 after the last step
   if (rate) rateBlock(i, rate); else done(p);
-}
+});
 
-export function stopSession(rate = null) {
-  let p = cur();
-  if (!p) return;
-  E.stopRunning();
-  const ph = openPhase(p), i = ph ? p.phases.indexOf(ph) : -1, now = Date.now();
-  if (ph) { ph.end = now; if (ph.k === 'f') ph.choice = 'stop'; }
-  if (rate && ph && ph.k === 'f') rateBlock(i, rate);
-  p = cur();
-  p.endedAt = now;
+/** Close the open phase at `at`, move the session to the log and save. */
+function archive(p, at) {
+  const ph = openPhase(p);
+  if (ph) { ph.end = at; if (ph.k === 'f') ph.choice = 'stop'; }
+  p.endedAt = at;
   const { list, ...rest } = p;
   const log = S().game.pomoLog;
   log.push(touch(rest));
-  S().game.pomoLog = log.filter(x => x.startedAt >= now - 60 * DAY);
+  S().game.pomoLog = log.filter(x => x.startedAt >= at - 60 * DAY);
   S().game.pomo = null;
   save();
+  return true;
+}
+
+export const stopSession = one((rate = null) => {
+  const p = cur();
+  if (!p) return;
+  E.stopRunning();
+  const ph = openPhase(p);
+  if (rate && ph && ph.k === 'f') rateBlock(p.phases.indexOf(ph), rate);
+  if (cur()) archive(cur(), Date.now());          // a merge in those saves may have ended it already
+});
+
+/** The latest end among recorded sessions that pass `test(activity, session)`, else null. */
+function lastEnd(test) {
+  let t = null;
+  for (const a of S().activities) for (const s of a.sessions || []) if (test(a, s) && s.end > t) t = s.end;
+  return t;
+}
+
+/** The running timer is the source of truth: repair the open session from it, wherever the timer was changed
+ *  (Track, another device, the day-turnover cleanup). Returns true when it saved; a second call then does nothing. */
+export const reconcile = (now = Date.now()) => (busy ? false : one(repair)(now));
+function repair(now) {
+  const st = S(), p = st.game.pomo, ph = p && openPhase(p);
+  if (!ph) return false;
+  const a = E.runningActivity();
+  if (ph.k === 'f') {
+    const blk = blkOf(p);
+    if (!a) return archive(p, lastEnd((x, s) => s.blk === blk) || now);
+    if (E.isEscape(a) && !a.runPlan) return archive(p, a.lastStart);
+    const i = selected(p);
+    if (i < 0 || !look(p.list[i]).done) return false;
+    runNext(p);                                     // as completeSelected does once the task is ticked; starting it saves
+    return true;
+  }
+  const b = E.breakActivity(), onBreak = a && b && a.id === b.id && (a.runPlan === p.id || (ph.over && !a.runPlan));
+  if (!onBreak) return archive(p, lastEnd((x, s) => x === b && s.start >= ph.start) || now);
+  const at = overrunAt(p, st.settings.focus.grace);
+  if (ph.over || now <= at) return false;          // strictly past it: splitSession cuts only before the clock
+  // marked before the split, whose save carries it
+  ph.over = true;
+  const bc = st.settings.breakCheck || 'always';
+  if (st.settings.modules.shadow && !E.isRest(today()) && (bc === 'always' || (bc === 'campaign' && st.game.campaign.on))) { st.game.folds = (st.game.folds || 0) + 1; E.breakWeek().folds++; }
+  touch(p);
+  if (!E.splitSession(b.id, a.lastStart, at)) save();
+  return true;
 }

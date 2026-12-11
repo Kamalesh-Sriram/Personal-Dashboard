@@ -23,6 +23,7 @@ import { dragging } from './drag.js';
 import { finishLink } from './fin.js';
 import { expireItems } from './shop.js';
 import * as Points from './snapshots.js';
+import * as Pomo from './pomo.js';
 
 const $ = id => document.getElementById(id);
 const isDrawer = () => S().settings.sidebar === 'hidden' || matchMedia('(max-width: 760px)').matches;
@@ -184,6 +185,7 @@ let firstRoute = true;
 
 /* ── time ── */
 function tick() {
+  if (S().game.pomo) Pomo.reconcile();               // catches the overrun, and a timer stopped while the page slept
   const c = $('clock'); if (c) c.textContent = clockText();
   const s = $('status');
   if (s) { const i = statusInfo(); if (i.cls !== lastStatusCls) renderTop(); else { s.lastElementChild.textContent = i.text; if (i.color) s.style.setProperty('--run', i.color); } }
@@ -346,6 +348,7 @@ async function boot() {
     if (kind !== 'quiet') applyTheme();
     if (kind === 'sync' && S().profile.onboarded && $('onb-root').firstChild) { $('onb-root').innerHTML = ''; dayStart(); }   // a dashboard arrived from the account
     if (kind === 'sync' || kind === 'replace') { E.invalidate(); if (S().profile.onboarded) announceSettlement(E.settlePending()); }
+    if (kind === 'sync' || kind === 'replace' || kind === 'save') Pomo.reconcile();   // the running timer is the source of truth
     if (kind !== 'quiet') scheduleRender(kind);
     if (kind !== 'quiet') setTimeout(checkLevel, 60);
   });

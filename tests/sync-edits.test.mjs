@@ -33,6 +33,7 @@ mem.set('hq.v5.sync', JSON.stringify({ session: { access_token: 't', refresh_tok
 const Store = await import('../app/js/store.js');
 const Sync = await import('../app/js/sync.js');
 const E = await import('../app/js/engine.js');
+const P = await import('../app/js/pomo.js');
 const { S, save, touch } = Store;
 
 function fresh() {
@@ -167,4 +168,29 @@ test('a session rating given after another tab replaced the state is kept', () =
 
 test('sameStamp with no remembered stamp on either side is false', () => {
   assert.equal(Sync.sameStamp('2026-12-11T10:00:00.123+00:00', null), false);
+});
+
+/* ── a Pomodoro session moving between tabs and devices ── */
+test('a newer session from another device wins the merge', async () => {
+  fresh();
+  P.startSession();
+  await Sync.pushNow();
+  // B's document is the older one overall, so only the session's own stamp can make it win
+  await otherDevice(c => { c._rev -= 10; c.game.pomo = { ...c.game.pomo, id: 'pB', _m: Date.now() + 1000 }; });
+  assert.equal(S().game.pomo.id, 'pB');
+  await new Promise(r => setTimeout(r, 5));          // a new cloud stamp: otherDevice stamps to the millisecond
+  // B stopped it: no open session there, and a newer log entry with its id
+  await otherDevice(c => { c._rev -= 10; const { list, ...rest } = c.game.pomo; c.game.pomoLog.push({ ...rest, endedAt: Date.now(), _m: Date.now() + 2000 }); c.game.pomo = null; });
+  assert.equal(S().game.pomo, null);
+  assert.ok(S().game.pomoLog.some(l => l.id === 'pB'));
+});
+
+test('a session survives another tab replacing the state', () => {
+  fresh();
+  P.startSession();
+  otherTab(c => { c.cards.today.push({ id: 'c2', text: 'Read', subs: [], _m: Date.now() }); c.game.pomo.list.push({ c: 'c2' }); c.game.pomo._m = Date.now(); });
+  P.completeSelected();
+  assert.equal(cardsWith('c1')[0].col, 'done');
+  assert.equal(E.runningActivity().runCardId, 'c2');
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }]);
 });

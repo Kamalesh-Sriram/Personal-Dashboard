@@ -593,3 +593,67 @@ test('archiving a session already in the log replaces its entry', () => {
   assert.equal(S().game.pomoLog.filter(l => l.id === p.id).length, 1);
   assert.ok(lastLog().endedAt > 1);
 });
+
+// ---- the ring ----
+import { ringSegments } from '../app/js/pomocalc.js';
+import { ladderRing } from '../app/js/charts.js';
+const ladderPlan = () => planFrom({ ...F(), ladder: { ...F().ladder, on: true } });
+const bphase = (start, mins, extra = {}) => ({ ...fphase(start, mins), k: 'b', ...extra });
+
+test('ringSegments lays out the ladder like the mockup', () => {
+  const p = sess(ladderPlan(), [
+    fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
+    { ...fphase(t0 + 60 * MIN, 40, { step: 1 }), end: null }
+  ]);
+  const s = ringSegments(p, t0 + 78.5 * MIN);
+  assert.equal(s.length, 9);
+  assert.deepEqual(s.map(x => x.state), ['done', 'done', 'cur', ...Array(6).fill('ahead')]);
+  assert.ok(Math.abs(s[2].left - 0.5375) < 1e-9);
+  assert.deepEqual(s.map(x => x.k), ['f', 'b', 'f', 'b', 'f', 'b', 'f', 'b', 'f']);
+  assert.deepEqual(s.filter(x => x.k === 'f').map(x => x.ci), [0, 1, 2, 3, 4]);
+  assert.equal(s[0].from, 0);
+  assert.ok(Math.abs(s[8].to - 1) < 1e-9);
+  assert.ok(Math.abs(s[0].to - 50 / 190) < 1e-9);
+});
+
+test('ringSegments marks an overrun break', () => {
+  const p = sess(ladderPlan(), [
+    fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
+    fphase(t0 + 60 * MIN, 40, { step: 1 }), bphase(t0 + 100 * MIN, 10, { over: true, end: t0 + 125 * MIN })
+  ]);
+  const s = ringSegments(p, t0 + 125 * MIN);
+  assert.equal(s[3].state, 'over');
+  assert.equal(s[4].state, 'ahead');
+});
+
+test('ringSegments shows the cycle since the latest step 0 after a restart', () => {
+  const p = sess(ladderPlan(), [
+    fphase(t0, 50, { step: 0 }), fphase(t0, 10, { step: 4 }),
+    { ...fphase(t0 + 300 * MIN, 50, { step: 0 }), end: null }
+  ]);
+  const s = ringSegments(p, t0 + 310 * MIN);
+  assert.equal(s[0].state, 'cur');
+  assert.ok(s.slice(1).every(x => x.state === 'ahead'));
+});
+
+test('a preset session shows one arc', () => {
+  const p = sess(planFrom(F()), [fphase(t0, 25), fphase(t0 + 30 * MIN, 25), { ...fphase(t0 + 60 * MIN, 25), end: null }]);
+  const s = ringSegments(p, t0 + 70 * MIN);
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].k, s[0].ci, s[0].from, s[0].to, s[0].state], ['f', 2, 0, 1, 'cur']);
+  assert.ok(Math.abs(s[0].left - 0.6) < 1e-9);
+});
+
+test('ladderRing draws one path per segment plus the current tip and labels itself', () => {
+  const p = sess(ladderPlan(), [
+    fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
+    { ...fphase(t0 + 60 * MIN, 40, { step: 1 }), end: null }
+  ]);
+  const svg = ladderRing(ringSegments(p, t0 + 78.5 * MIN), { label: 'Block 2 of 5, 21 min left' });
+  assert.ok(svg.includes('aria-label="Block 2 of 5, 21 min left"'));
+  assert.ok(svg.includes('role="img"'));
+  assert.ok(svg.includes('var(--blk-2)'));
+  assert.ok(svg.includes('class="tip"'));
+  assert.equal((svg.match(/<path/g) || []).length, 10);   // 9 segments + the bright time-left arc
+  assert.ok(!ladderRing([], { label: 'x' }).includes('class="tip"'));
+});

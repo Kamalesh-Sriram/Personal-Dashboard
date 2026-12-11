@@ -57,6 +57,33 @@ function capped(a0, a1, cap, gap) {
   if (b1 - b0 < 0.02) { const m = (a0 + a1) / 2; b0 = m - 0.01; b1 = m + 0.01; }
   return [b0, b1];
 }
+/** The Pomodoro session ring (ringSegments in, SVG string out), in the donut's geometry.
+ *  The current arc's time left is anchored at its start and its far end retreats anticlockwise. */
+export function ladderRing(segs, { label = '' } = {}) {
+  const cx = 120, cy = 120, r = 94, gap = 3.2, rad = a => a * Math.PI / 180;
+  const paths = [];
+  let tip = '';
+  for (const s of segs) {
+    const sw = s.k === 'f' ? 16 : 7, cap = capDeg(sw, r);
+    const [a0, a1] = capped(s.from * 360 - 90, s.to * 360 - 90, cap, gap);
+    const col = s.state === 'over' ? 'var(--over)' : s.k === 'f' ? `var(--blk-${s.ci + 1})` : 'var(--brk)';
+    const w = sw + (s.state === 'over' ? 2 : 0);
+    const arc = (b1, extra) => `<path d="${arcPath(cx, cy, r, a0, b1)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
+    if (s.state === 'cur') {
+      const b1 = a0 + (a1 - a0) * s.left;
+      paths.push(arc(a1, 'stroke-opacity=".13"'), arc(b1, 'class="cur"'));
+      const t = rad(b1 + cap);
+      tip = `<circle class="tip" cx="${(cx + (r + 16) * Math.cos(t)).toFixed(2)}" cy="${(cy + (r + 16) * Math.sin(t)).toFixed(2)}" r="3.2" fill="var(--text)"/>`;
+    } else paths.push(arc(a1, `stroke-opacity="${s.state === 'done' ? .45 : s.k === 'f' ? .2 : .22}"`));
+  }
+  return `<svg viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--card-3)" stroke-width="16" opacity=".3"/>
+    <circle cx="${cx}" cy="${cy}" r="${r - 22}" fill="none" stroke="var(--line)" stroke-width="1"/>
+    <circle cx="${cx}" cy="${cy}" r="${r + 16}" fill="none" stroke="var(--line)" stroke-width="1" opacity=".7"/>
+    ${paths.join('')}${tip}
+  </svg>`;
+}
+
 /** Draw-in timing for parts laid end to end: each starts as the one before
  *  it is nearly done, so the ring grows from one point, piece by piece. */
 function drawTimes(sweeps, total = 1100, most = 1600) {

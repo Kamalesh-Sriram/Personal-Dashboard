@@ -63,3 +63,25 @@ export function overrunAt(p, graceMin) {
   const ph = openPhase(p);
   return ph && ph.k === 'b' ? ph.start + ph.planMs + graceMin * MIN : null;
 }
+
+/** The session ring as arcs: a ladder is one cycle of steps and breaks sized by the plan, a preset one arc for the open phase.
+    from/to are fractions of the ring clockwise from the top; ci is the block colour 0..4 (-1 for breaks). */
+export function ringSegments(p, now) {
+  const { plan, phases } = p, clock = phaseClock(p, now);
+  const state = (ph, i) => !ph ? 'ahead' : ph.k === 'b' && ph.over ? 'over' : ph.end != null ? 'done' : i === clock.index ? 'cur' : 'ahead';
+  const leftOf = ph => ph && ph.end == null && !(ph.k === 'b' && ph.over) ? clock.leftMs / ph.planMs : 0;
+  if (plan.kind !== 'ladder') {
+    const i = clock.index, ph = phases[i];
+    if (!ph) return [];
+    return [{ k: ph.k, ci: ph.k === 'f' ? (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5 : -1, from: 0, to: 1, state: state(ph, i), left: leftOf(ph) }];
+  }
+  const parts = plan.steps.flatMap((m, s) => s ? [{ k: 'b', m: plan.ladderBrk }, { k: 'f', m, s }] : [{ k: 'f', m, s }]);
+  const total = parts.reduce((a, x) => a + x.m, 0);
+  const start = phases.findLastIndex(ph => ph.k === 'f' && ph.step === 0);
+  let at = 0;
+  return parts.map((x, n) => {
+    const i = start < 0 ? -1 : start + n, ph = phases[i], from = at / total;
+    at += x.m;
+    return { k: x.k, ci: x.k === 'f' ? x.s % 5 : -1, from, to: at / total, state: state(ph, i), left: leftOf(ph) };
+  });
+}

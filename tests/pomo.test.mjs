@@ -207,3 +207,16 @@ test('run plan and block survive a sync merge', () => {
   assert.equal(m.activities[0].runPlan, 'p1');
   assert.equal(m.activities[0].runBlk, 'p1:1');
 });
+
+function comboWhileBreakRuns(plan) {
+  const work = eact('work'), brk = eact('brk', 'tracked', true), now = Date.now();
+  work.sessions.push({ date: today(), start: now - 40 * MIN, end: now - 10 * MIN, dur: 30 * MIN, eff: 1 });
+  efresh(st => st.activities.push(work, brk));
+  const real = Date.now;
+  try { Date.now = () => now - 5 * MIN; E.startActivity('brk', plan ? { plan: 'p1' } : {}); } finally { Date.now = real; }
+  return E.comboWalk(today()).chain;
+}
+test('a running planned break keeps the combo, a running unplanned one resets it', () => {
+  assert.equal(comboWhileBreakRuns(true), 1);
+  assert.equal(comboWhileBreakRuns(false), 0);
+});

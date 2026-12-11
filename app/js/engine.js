@@ -99,7 +99,7 @@ export function sessionsOn(date, includeRunning = true) {
     if (a) {
       const start = Math.max(a.lastStart, dayStartTs(date));
       const dur = clamp(Date.now() - start, 0, MAX_RUN_MS);
-      out.push({ a, s: { date, start, end: start + dur, dur, eff: null, live: true, cardId: a.runCardId || null, taskId: a.runTaskId || null } });
+      out.push({ a, s: { date, start, end: start + dur, dur, eff: null, live: true, cardId: a.runCardId || null, taskId: a.runTaskId || null, ...(a.runPlan ? { plan: a.runPlan } : {}), ...(a.runBlk ? { blk: a.runBlk } : {}) } });
     }
   }
   return out.sort((x, y) => x.s.start - y.s.start);

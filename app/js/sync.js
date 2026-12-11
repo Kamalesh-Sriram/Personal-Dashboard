@@ -185,10 +185,13 @@ function takeOver(remote) {
   mine._at = Date.now(); mine._dev = DEVICE_ID;
 }
 
+/** Postgres writes back the stamp we sent as +00:00 where we wrote Z: compare instants, not text. */
+export const sameStamp = (a, b) => { const x = Date.parse(a), y = Date.parse(b); return a != null && b != null && !Number.isNaN(x) && x === y; };
+
 async function pull() {
   const head = await (await rest('GET', `dashboards?select=updated_at&${uidq()}`, undefined, 'return=representation')).json();
   if (!head.length) { markLinked(); return 'empty'; }
-  if (isLinked() && head[0].updated_at === seenStamp) return 'same';
+  if (isLinked() && sameStamp(head[0].updated_at, seenStamp)) return 'same';
   const row = await fetchRemote();
   if (!row) { markLinked(); return 'empty'; }
   seenStamp = row.updated_at;

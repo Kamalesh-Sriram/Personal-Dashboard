@@ -99,7 +99,7 @@ function tickFocus() {
   const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop'), hide = document.getElementById('focus-hide');
   const lock = E.lockMs(), left = Math.ceil((lock - el) / 1000);
   if (el < lock) hint.textContent = `You can stop in ${left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left + 's'}`;
-  else { if (stop.disabled) { stop.disabled = false; hide.disabled = false; } hint.textContent = 'You can stop whenever you like now.'; }
+  else { if (stop.disabled) { stop.disabled = false; hide.disabled = false; } hint.textContent = ''; }
 }
 function openFocus() {
   focusStart = Date.now();

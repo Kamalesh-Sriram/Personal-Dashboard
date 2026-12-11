@@ -3,7 +3,7 @@
    tab, through Enable Banking (https://enablebanking.com), a licensed
    account-information provider that covers most European banks.
 
-   What this can do: list your accounts and read their transactions.
+   What this can do: list your accounts and read their balances and transactions.
    What it cannot do: move money. No payment permission is ever requested,
    and there is no payment code in this file.
 
@@ -22,12 +22,12 @@
      GET  banks&country=NL       → the banks you can link in that country
      POST start  {name,country}  → { url }: your bank's sign-in page
      POST finish {code,state}    → completes the link after the bank sends you back
-     POST sync   {link,account,key} → reads one page of transactions
+     POST sync   {link,account,key} → reads one page of transactions (and the balance, after the last page)
      POST unlink {id}            → ends the session and forgets the link
    ══════════════════════════════════════════════════════════════════════ */
 import { createSign, randomBytes } from 'node:crypto';
 import { env, json, userFor, db } from '../lib/auth.mjs';
-import { fromBank } from '../../app/js/fincalc.js';
+import { fromBank, pickBalance } from '../../app/js/fincalc.js';
 
 const EB = 'https://api.enablebanking.com';
 const DAY = 86400000;
@@ -72,7 +72,7 @@ async function eb(cred, method, path, body, psu = {}) {
 const str = (v, max = 120) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const publicLink = l => ({
   id: l.id, aspsp: l.aspsp, country: l.country, status: l.status, valid_until: l.valid_until, last_sync: l.last_sync, last_error: l.last_error,
-  accounts: (l.accounts || []).map(a => ({ name: a.name || '', iban: a.iban ? '••' + String(a.iban).slice(-4) : '', currency: a.currency || '' }))
+  accounts: (l.accounts || []).map(a => ({ name: a.name || '', iban: a.iban ? '••' + String(a.iban).slice(-4) : '', currency: a.currency || '', balance: a.balance || null }))
 });
 
 export default async req => {
@@ -112,10 +112,10 @@ export default async req => {
       const state = randomBytes(24).toString('hex');
       // where the bank sends you back: this site's own address, which must also be listed in your Enable Banking application
       const redirect = (process.env.BANK_REDIRECT_URL || (process.env.URL || new URL(req.url).origin) + '/').trim();
-      const auth = await eb(cred, 'POST', '/auth', {
-        access: { valid_until: new Date(Date.now() + secs * 1000).toISOString() },
-        aspsp: { name: bank.name, country: bank.country }, state, redirect_url: redirect, psu_type: 'personal'
-      });
+      const ask = access => eb(cred, 'POST', '/auth', { access, aspsp: { name: bank.name, country: bank.country }, state, redirect_url: redirect, psu_type: 'personal' });
+      const valid_until = new Date(Date.now() + secs * 1000).toISOString();
+      // ask for balances by name; a bank that refuses that gets the plain request this always made
+      const auth = await ask({ valid_until, balances: true, transactions: true }).catch(e => { if (e.status >= 400 && e.status < 500) return ask({ valid_until }); throw e; });
       await sql.remove(`bank_links?${mine}&status=eq.pending`);              // an abandoned attempt
       await sql.insert('bank_links', { user_id: uid, aspsp: bank.name, country: bank.country, state, status: 'pending' });
       return json({ url: auth.url });
@@ -161,6 +161,17 @@ export default async req => {
         added = Array.isArray(res) ? res.length : 0;
       }
       const next = page.continuation_key || null;
+      if (!next) {
+        // the account's balance, once per sync; a bank that refuses it never stops the transactions
+        try {
+          const b = pickBalance((await eb(cred, 'GET', `/accounts/${encodeURIComponent(acct.uid)}/balances`, null, psu)).balances);
+          if (b) {
+            const accounts = (link.accounts || []).slice();
+            accounts[index] = { ...acct, balance: { ...b, read: new Date().toISOString() } };
+            await sql.patch(`bank_links?id=eq.${link.id}`, { accounts });
+          }
+        } catch (e) { console.error('bank: balance', e.message); }
+      }
       if (!next && index === (link.accounts || []).length - 1) await sql.patch(`bank_links?id=eq.${link.id}`, { last_sync: new Date().toISOString(), last_error: null });
       return json({ added, next });
     }

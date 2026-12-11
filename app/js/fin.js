@@ -175,6 +175,8 @@ async function bank(method, query, body) {
   return j;
 }
 export async function bankStatus() {
+  // shortcut: on localhost, a bank status saved under hq.dev.bank stands in for the real one, to see the Finance tab with test data
+  if (location.hostname === 'localhost') { try { const t = JSON.parse(localStorage.getItem('hq.dev.bank')); if (t) { status.bank = { ...t, dev: true }; changed(); return status.bank; } } catch { /* none */ } }
   if (!Sync.signedIn()) { status.bank = null; return null; }
   try { status.bank = await bank('GET', 'mode=status'); } catch { status.bank = null; }
   changed();
@@ -198,7 +200,7 @@ export async function finishLink() {
 }
 /** Read new transactions from every linked account, a page at a time. */
 export async function bankSync() {
-  if (status.busy) return 0;
+  if (status.busy || (status.bank && status.bank.dev)) return 0;   // the localhost test bank has nothing to read
   status.busy = true; status.error = ''; status.progress = 'Asking your bank'; changed();
   let added = 0;
   try {

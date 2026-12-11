@@ -170,3 +170,21 @@ test('the coach finds your place in the split and builds the next session from t
   assert.deepEqual(arms.items.map(i => i.name), ['Curl']);
   assert.equal(G.nextWorkout(hist, split, 2).slot, 2);                          // picking the due one changes nothing
 });
+
+test('a bank balance: available first, summed per currency', () => {
+  const amt = (a, t, c = 'EUR') => ({ balance_amount: { amount: a, currency: c }, balance_type: t });
+  assert.equal(F.pickBalance([amt('100.00', 'CLBD'), amt('80.50', 'ITAV')]).amount, 80.5);
+  assert.equal(F.pickBalance([amt('-12.30', 'OTHR')]).amount, -12.3);
+  assert.equal(F.pickBalance([amt('x', 'ITAV')]), null);
+  const acct = (amount, currency = 'EUR') => ({ balance: { amount, currency, at: '2026-12-11T10:00:00Z' } });
+  const links = [{ status: 'active', accounts: [acct(1000.1), acct(200.2), acct(50, 'GBP')] }, { status: 'expired', accounts: [acct(9)] }];
+  assert.deepEqual([F.bankBalance(links, 'EUR').amount, F.bankBalance(links, 'EUR').count], [1200.3, 2]);
+  assert.equal(F.bankBalance([], 'EUR'), null);
+});
+
+test('the year chart counts every amount that came in as green', () => {
+  const cats = F.DEFAULT_CATS, tx = (a, cat) => ({ d: '2026-03-05', a, cat });
+  const m = F.yearMonths([tx(3000, 'income'), tx(25, 'groceries'), tx(500, 'transfer'), tx(-80, 'groceries'), tx(-200, 'transfer')], 2026, cats)[2];
+  assert.equal(m.inflow, 3525);
+  assert.equal(m.out, 80);
+});

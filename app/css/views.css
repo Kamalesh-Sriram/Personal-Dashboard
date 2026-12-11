@@ -814,9 +814,27 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 
 /* ── Finance, 5.4: the stats beside the daily chart, picked categories, bulk sorting ── */
 .fin-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--gap); align-items: stretch; }
-.fin-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
-.fin-stats .stat { min-width: 0; }
-.fin-stats .stat b.num { font-size: 22px; overflow-wrap: anywhere; }
+/* the left column: the balance on top, the month's money under it */
+.fin-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.fin-bal { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-width: 0; border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--card)), var(--card) 70%); }
+.fin-bal-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fin-bal-at { font: 500 11px/1 var(--font-mono); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.fin-bal-n { display: block; font: 700 clamp(44px, 5.4vw, 68px)/0.95 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+.fin-bal-n small { font-size: 0.42em; font-weight: 600; letter-spacing: 0; color: var(--text-3); vertical-align: 0.95em; margin: 0 0.06em; }
+.fin-bal-n.tone-bad span { color: var(--bad); }
+.fin-bal.empty { align-items: flex-start; }
+.fin-bal.empty .fin-bal-n { color: var(--text-3); }
+.fin-bal-split { display: flex; gap: 3px; height: 5px; }
+.fin-bal-split i { min-width: 4px; border-radius: 3px; background: color-mix(in srgb, var(--accent) calc(var(--o) * 100%), var(--card-3)); }
+.fin-bal-accts { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 500 12px/1.2 var(--font-mono); color: var(--text-3); }
+.fin-bal-accts span { display: inline-flex; align-items: center; gap: 7px; }
+.fin-bal-accts i { width: 7px; height: 7px; border-radius: 2px; background: color-mix(in srgb, var(--accent) calc(var(--o) * 100%), var(--card-3)); }
+.fin-bal-accts b { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* spent, income and left over: one quiet strip */
+.fin-minor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
+.fin-cell { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; min-width: 0; }
+.fin-cell + .fin-cell { border-left: 1px solid var(--line); }
+.fin-cell b.num { font-size: 19px; overflow-wrap: anywhere; }
 .fin-chart { display: flex; flex-direction: column; min-width: 0; }
 .fd-read { display: flex; align-items: baseline; gap: 10px; min-height: 30px; margin: -2px 0 6px; flex-wrap: wrap; }
 .fd-read b { font: 650 22px/1 var(--font-display); font-variant-numeric: tabular-nums; }
@@ -890,7 +908,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .fin-pick:focus-visible, .fin-all input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fin-tx.sel { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 @media (max-width: 980px) { .fin-top { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .fin-stats { gap: 10px; } .fin-stats .stat-ico { display: none; } .fin-bulk { top: 56px; } .fin-tx select.fin-sel { margin-left: 26px; } }
+@media (max-width: 560px) { .fin-cell { padding: 12px 10px; } .fin-cell b.num { font-size: 16px; } .fin-bulk { top: 56px; } .fin-tx select.fin-sel { margin-left: 26px; } }
 
 /* ── Habits and Goals, 5.4: notes, and a goal's links ── */
 .hab-notes { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); cursor: auto; }

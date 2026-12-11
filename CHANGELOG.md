@@ -2,6 +2,22 @@
 
 Each entry may end with an **After updating** line: something to do once, after your copy has the new version.
 
+## 5.7.2
+
+### Added
+
+- **Finance leads with your bank balance:** the largest number on the tab, with each linked account's share beneath it. Spent, income and left over sit in one strip under it, with nothing below the numbers. The balance is read at each sync. A bank linked before this version may need linking again before it gives the balance.
+
+### Changed
+
+- **Tasks sort by priority when you add them or change their priority:** High at the top, then Medium, then Low. Dragging still puts them anywhere afterwards.
+- **The green bars on Finance's charts count every amount that came in**, refunds and transfers in included, not just income. Refunds no longer shrink the red bar of the day they landed.
+- **The focus view** no longer says "You can stop whenever you like now" once the lock runs out.
+
+### Fixed
+
+- **The page behind the focus view scrolled** with the mouse wheel. It stays put now.
+
 ## 5.7.1
 
 ### Added

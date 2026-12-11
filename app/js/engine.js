@@ -352,6 +352,14 @@ export const tasksDoneOn = date => (S().cards.done || []).filter(c => c.doneAt =
  *  +50% at half the estimate or under. Over it pays less: -0.5% for each 1% over, down to
  *  25% at two and a half times the estimate. A task with no estimate, or with under a minute
  *  timed against it, pays the usual. */
+const PRI_RANK = { high: 3, med: 2, low: 1 };
+/** Where a task of this priority lands in a column: just under the last task ranked above it (ignoring itself). */
+export function priSlot(list, pri, selfId = null) {
+  const r = PRI_RANK[pri] || 0, rest = list.filter(c => c.id !== selfId);
+  let i = rest.length;
+  while (i > 0 && (PRI_RANK[rest[i - 1].pri] || 0) <= r) i--;
+  return i;
+}
 export const PACE_MAX = 1.5, PACE_MIN = 0.25;
 export function paceMult(c, ms = cardMs(c.id)) {
   const est = Number(c.est) || 0;

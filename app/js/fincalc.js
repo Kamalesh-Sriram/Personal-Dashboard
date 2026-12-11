@@ -221,7 +221,23 @@ export function fromBank(t, account, rules = []) {
 
 /* ── the numbers on the page ── */
 const kindOf = (cats, id) => (cats.find(c => c.id === id) || {}).kind || 'spend';
-/** Totals for a set of transactions. Transfers are left out of both sides. */
+/** One balance from a bank's list: what you can spend (available) first, then the booked balance, then whatever is there. */
+const BAL_ORDER = ['ITAV', 'CLAV', 'XPCD', 'ITBD', 'CLBD', 'OPAV', 'OPBD'];
+export function pickBalance(list = []) {
+  const ok = list.filter(b => b && b.balance_amount && isFinite(parseFloat(b.balance_amount.amount)));
+  if (!ok.length) return null;
+  const b = ok.slice().sort((x, y) => (BAL_ORDER.indexOf(x.balance_type) + 1 || 99) - (BAL_ORDER.indexOf(y.balance_type) + 1 || 99))[0];
+  return { amount: parseFloat(b.balance_amount.amount), currency: b.balance_amount.currency || '', type: b.balance_type || '', at: b.last_change_date_time || b.reference_date || new Date().toISOString() };
+}
+/** Your linked accounts' balances in one currency: each account, the total, and the oldest read among them. */
+export function bankBalance(links = [], cur) {
+  const accounts = links.filter(l => l.status === 'active').flatMap(l => (l.accounts || []).map(a => ({ ...a, bank: l.aspsp })))
+    .filter(a => a.balance && (!cur || a.balance.currency === cur));
+  if (!accounts.length) return null;
+  return { amount: Math.round(accounts.reduce((n, a) => n + a.balance.amount, 0) * 100) / 100, count: accounts.length, accounts, at: accounts.map(a => a.balance.read || a.balance.at).sort()[0] };
+}
+/** Totals for the tiles. Transfers are left out of both sides, and a refund lowers its category's spending. */
+
 export function totals(txs, cats) {
   let spent = 0, income = 0;
   const by = new Map();
@@ -240,5 +256,10 @@ export const inMonth = (txs, ym) => txs.filter(t => t.d.slice(0, 7) === ym);
 export const inYear = (txs, y) => txs.filter(t => t.d.slice(0, 4) === String(y));
 /** Twelve months of a year: [{ ym, spent, income }]. */
 export function yearMonths(txs, y, cats) {
-  return Array.from({ length: 12 }, (_, i) => { const ym = `${y}-${pad(i + 1)}`, t = totals(inMonth(txs, ym), cats); return { ym, spent: t.spent, income: t.income, rows: t.rows }; });
+  return Array.from({ length: 12 }, (_, i) => {
+    const ym = `${y}-${pad(i + 1)}`, list = inMonth(txs, ym), t = totals(list, cats);
+    // for the chart: everything that came in (green), and what went out without transfers (red)
+    const inflow = list.reduce((n, x) => n + (x.a > 0 ? x.a : 0), 0), out = list.reduce((n, x) => n + (x.a < 0 && kindOf(cats, x.cat) !== 'transfer' ? -x.a : 0), 0);
+    return { ym, spent: t.spent, income: t.income, rows: t.rows, inflow, out };
+  });
 }

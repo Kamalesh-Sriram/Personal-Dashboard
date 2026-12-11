@@ -60,15 +60,36 @@ function setupHtml() {
     </div>`;
 }
 
-function statsHtml(t, prev, cur, label) {
-  const delta = prev.spent > 0 ? Math.round((t.spent - prev.spent) / prev.spent * 100) : null;
-  const stat = (ico, eyebrow, big, small, tone = '') => `<div class="card stat"><div class="stat-ico">${icon(ico)}</div><div><span class="eyebrow">${eyebrow}</span><b class="num ${tone}">${big}</b><span>${small}</span></div></div>`;
-  return `<div class="fin-stats">
-    ${stat('wallet', 'Spent', money(t.spent, cur), delta === null ? `No earlier ${label} to compare` : `${delta > 0 ? '+' : ''}${delta}% on the ${label} before`)}
-    ${stat('down', 'Income', money(t.income, cur), 'Money in, without transfers')}
-    ${stat('gauge', 'Left over', money(t.net, cur), t.income > 0 ? `${Math.round(t.net / t.income * 100)}% of income kept` : 'No income recorded', t.net >= 0 ? 'tone-good' : 'tone-bad')}
-    ${stat('list', 'Biggest category', t.rows[0] ? esc(catOf(t.rows[0].id).name) : '-', t.rows[0] ? money(t.rows[0].v, cur) : 'Nothing spent')}
-  </div>`;
+function statsHtml(t, cur) {
+  const cell = (eyebrow, big, tone = '') => `<div class="fin-cell"><span class="eyebrow">${eyebrow}</span><b class="num ${tone}">${big}</b></div>`;
+  return `<div class="fin-side">${balanceHtml(cur)}
+    <div class="card fin-minor">
+      ${cell('Spent', money(t.spent, cur))}
+      ${cell('Income', money(t.income, cur))}
+      ${cell('Left over', money(t.net, cur), t.net >= 0 ? 'tone-good' : 'tone-bad')}
+    </div></div>`;
+}
+/** The balance, split so the eye lands on the whole amount: the sign and the cents sit small beside it. */
+function bigMoney(v, cur) {
+  let parts; try { parts = new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(v); } catch { return esc(v.toFixed(2) + ' ' + cur); }
+  const big = new Set(['integer', 'group', 'minusSign']);
+  return parts.map(p => `<${big.has(p.type) ? 'span' : 'small'}>${esc(p.value)}</${big.has(p.type) ? 'span' : 'small'}>`).join('');
+}
+/** What's in your linked accounts: the main number on this tab. Read at the last sync, in the currency shown. */
+function balanceHtml(cur) {
+  const links = (Fin.status.bank && Fin.status.bank.links) || [], active = links.filter(l => l.status === 'active'), b = F.bankBalance(links, cur);
+  if (!b) return `<section class="card fin-bal empty"><span class="eyebrow">Balance</span><b class="fin-bal-n">-</b>
+      ${active.length ? `<button class="btn sm" data-act="fin.sync">${icon('refresh')} Sync</button>` : `<button class="btn sm" data-act="fin.link">${icon('link')} Link a bank</button>`}</section>`;
+  const at = new Date(b.at), when = at.toDateString() === new Date().toDateString()
+    ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : at.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const accts = b.accounts.map(a => ({ name: a.name || a.bank, iban: a.iban, v: a.balance.amount }));
+  const pos = accts.reduce((n, a) => n + Math.max(0, a.v), 0) || 1;
+  return `<section class="card fin-bal" title="Read from your bank at the last sync">
+      <div class="fin-bal-h"><span class="eyebrow">Balance</span><span class="fin-bal-at">${esc(when)}</span></div>
+      <b class="fin-bal-n num ${b.amount < 0 ? 'tone-bad' : ''}">${bigMoney(b.amount, cur)}</b>
+      ${accts.length > 1 ? `<div class="fin-bal-split">${accts.map((a, i) => `<i style="flex:${Math.max(0, a.v) / pos};--o:${Math.max(0.25, 1 - i * 0.45)}" title="${esc(a.name)}"></i>`).join('')}</div>
+      <div class="fin-bal-accts">${accts.map((a, i) => `<span style="--o:${Math.max(0.25, 1 - i * 0.45)}" title="${esc(a.iban || a.name)}"><i></i>${esc(a.name)} <b>${esc(money(a.v, cur))}</b></span>`).join('')}</div>` : ''}
+    </section>`;
 }
 const picked = () => ui.finCats || [];
 function catsHtml(t, cur) {
@@ -88,14 +109,14 @@ function catsHtml(t, cur) {
         ${on.length ? `<div class="fin-picked"><span>${on.length} picked · <b>${esc(money(chosenSum, cur))}</b></span><button class="btn sm ghost" data-act="fin.filterClear">Clear</button></div>` : ''}</div>
     </div>`;
 }
-/** Money out and money in for each day of a month. Same rules as the totals:
- *  transfers are left out, a refund lowers that day's spending. */
+/** Money out and money in for each day of a month. Every amount that came in is green,
+ *  whatever its category; transfers out are left out of the red. */
 function perDay(txs, ym) {
   const n = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(), out = Array(n).fill(0), inc = Array(n).fill(0);
   txs.forEach(t => {
     const k = (Fin.cats().find(c => c.id === t.cat) || {}).kind, i = +t.d.slice(8) - 1;
-    if (k === 'transfer' || i < 0 || i >= n) return;
-    if (k === 'income' && t.a > 0) inc[i] += t.a; else out[i] -= t.a;
+    if (i < 0 || i >= n) return;
+    if (t.a > 0) inc[i] += t.a; else if (k !== 'transfer') out[i] -= t.a;
   });
   return { n, out, inc };
 }
@@ -183,9 +204,9 @@ function yearHtml(months, cur, draw) {
   const now = today().slice(0, 7);
   const items = months.map(m => ({
     label: monthName(m.ym), short: new Date(+m.ym.slice(0, 4), +m.ym.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'short' }),
-    out: m.spent, inc: m.income, later: m.ym > now, on: false, act: `data-act="fin.month" data-ym="${m.ym}"`
+    out: m.out, inc: m.inflow, later: m.ym > now, on: false, act: `data-act="fin.month" data-ym="${m.ym}"`
   }));
-  const gone = months.filter(m => m.ym <= now), spent = gone.reduce((a2, m) => a2 + Math.max(0, m.spent), 0);
+  const gone = months.filter(m => m.ym <= now), spent = gone.reduce((a2, m) => a2 + Math.max(0, m.out), 0);
   return flowChart({ items, cur, draw, pair: true, avg: money(spent / Math.max(1, gone.length), cur), avgLabel: 'Average a month', picked: null,
     aria: `Spending and income for each month of ${months[0] ? months[0].ym.slice(0, 4) : ''}` });
 }
@@ -254,8 +275,7 @@ export default {
     const year = ui.finView === 'year', ym = month(), y = +ym.slice(0, 4), cats = Fin.cats();
     const set = year ? F.inYear(all, y) : F.inMonth(all, ym);
     const drawChart = ui.finDraw !== false || ui.entering || ui.finBarsDraw; ui.finBarsDraw = false;
-    const prevYm = (() => { const p = new Date(y, +ym.slice(5) - 2, 1); return `${p.getFullYear()}-${pad(p.getMonth() + 1)}`; })();
-    const t = F.totals(set, cats), prev = F.totals(year ? F.inYear(all, y - 1) : F.inMonth(all, prevYm), cats);
+    const t = F.totals(set, cats);
     const loose = set.filter(x => !x.cat).length, links = (s.bank && s.bank.links) || [], active = links.filter(l => l.status === 'active'), expired = links.filter(l => l.status === 'expired');
     return `<div class="view-h"><h2>Finance</h2>
         <span class="tiny dim">${s.busy ? esc(s.progress || 'Working') : active.length ? `${active.map(l => esc(l.aspsp)).join(', ')} linked` : `${d.txs.length} transactions`}</span>
@@ -269,7 +289,7 @@ export default {
         <b class="fin-period">${year ? y : esc(monthName(ym))}</b>
         <button class="icon-btn" data-act="fin.nav" data-d="1" aria-label="Later">${icon('right')}</button>
         <span class="grow"></span>${segHtml('fin.view', [['month', 'Month'], ['year', 'Year']], year ? 'year' : 'month')}</div>
-      <div class="fin-top">${statsHtml(t, prev, cur, year ? 'year' : 'month')}
+      <div class="fin-top">${statsHtml(t, cur)}
         <section class="card fin-chart"><div class="card-h"><span class="eyebrow">${year ? 'Month by month' : 'Day by day'}</span>${year ? '' : segHtml('fin.chart', [['together', 'Mixed'], ['split', 'Split']], S().settings.finChart === 'split' ? 'split' : 'together')}</div>${year ? yearHtml(F.yearMonths(all, y, cats), cur, drawChart) : dailyHtml(set, ym, cur, drawChart)}</section></div>
       ${loose ? `<div class="notice fin-loose" style="margin-top:var(--gap)">${icon('help')} <span>${loose} transaction${loose === 1 ? ' has' : 's have'} no category yet.</span><button class="btn sm" data-act="fin.filterOnly" data-cat="-">Show ${loose === 1 ? 'it' : 'them'}</button></div>` : ''}
       <section class="card" style="margin-top:var(--gap)"><div class="card-h"><span class="eyebrow">Where it went</span></div>${catsHtml(t, cur)}</section>

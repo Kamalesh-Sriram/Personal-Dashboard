@@ -126,21 +126,20 @@ function openCard({ card = null, col = 'today', draft = null }) {
       const text = d.text.trim();
       if (!text) return false;
       const fields = { text, tagId: d.tagId || null, activityId: d.activityId || null, est: Math.max(0, parseInt(d.est) || 0) || null, deadline: d.deadline || null, pri: pri || null, notes: d.notes.trim(), subs: subs.filter(s => s.t.trim()).map(s => ({ ...s, t: s.t.trim() })) };
-      // A task that becomes High (added as High, raised to High, or moved
-      // while High) goes to the top of its column. From there it can be
-      // dragged anywhere; nothing re-sorts it again.
-      const toTop = fields.pri === 'high' && d.col !== 'done';
+      // A task added with a priority, or whose priority changes, goes to the top of its band:
+      // High first, then Medium, then Low. From there it can be dragged anywhere; nothing re-sorts it again.
+      const list = st.cards[d.col] || st.cards.today;
+      const slot = d.col !== 'done' && fields.pri ? E.priSlot(list, fields.pri, card && card.id) : null;
       if (card) {
-        const wasHigh = card.pri === 'high';
+        const changed = card.pri !== fields.pri;
         Object.assign(card, fields); touch(card);
         const f = E.findCard(card.id);
-        if (f && f.col !== d.col) { save(); E.moveCard(card.id, d.col, toTop ? 0 : null); return; }
-        if (f && toTop && !wasHigh && f.index > 0) { E.moveCard(card.id, d.col, 0); return; }
+        if (f && f.col !== d.col) { save(); E.moveCard(card.id, d.col, slot); return; }
+        if (f && changed && slot !== null && f.index !== slot) { E.moveCard(card.id, d.col, slot); return; }
       } else {
         const nc = touch({ id: uid(), ...fields });
         if (d.col === 'done') nc.doneAt = today();
-        const list = st.cards[d.col] || st.cards.today;
-        if (toTop) list.unshift(nc); else list.push(nc);
+        if (slot !== null) list.splice(slot, 0, nc); else list.push(nc);
       }
       E.invalidate(); save();
     }

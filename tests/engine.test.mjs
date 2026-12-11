@@ -610,3 +610,12 @@ test('Master and Grand Master on the old default colours swap, so the top rank i
   assert.equal(mine.find(r => r.name === 'Master').color, '#123456');
   assert.equal(mine.find(r => r.name === 'Grand Master').color, '#FF5D73');
 });
+
+test('a task with a priority lands at the top of its band', () => {
+  const col = s => s.split(',').map((p, i) => ({ id: 'c' + i, pri: p === '-' ? null : p }));
+  assert.equal(E.priSlot(col('high,med,low'), 'high'), 0);
+  assert.equal(E.priSlot(col('high,high,low,-'), 'med'), 2);
+  assert.equal(E.priSlot(col('high,med,-,-'), 'low'), 2);
+  assert.equal(E.priSlot(col('low,high,med'), 'high', 'c0'), 0);   // its own entry does not count
+  assert.equal(E.priSlot([], 'med'), 0);
+});

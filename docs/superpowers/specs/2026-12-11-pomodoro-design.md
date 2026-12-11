@@ -43,7 +43,8 @@ that quietly turns into an escape visible.
 - Plain JS modules, no build step, no new dependencies. `engine.js` and the new logic module stay DOM-free and tested (`npm test`).
 - Store facts, derive everything else. The session is a log of what happened; the countdown, phase, break length, ladder step, overrun and combo are derived.
 - Sync merges item by item with edit stamps (`_m`) and tombstones; anything new in the document needs a merge rule and a test.
-- UI text in UK English, short, cold mission-control voice, no em dashes, no emoji.
+- UI text in UK English that reads like a person talking to you: full sentences, second person, plain words; no em dashes, no emoji, no explanatory captions on the screen (Kamalesh's style rules, which replaced the old cold mission-control voice).
+- Buttons are tinted glass with an accent border and a lit edge, never solid colour blocks.
 - Works fully offline and with sync off; phone alerts need sync plus a push subscription (and on iPhone, the app installed to the home screen).
 - Privacy: nothing new leaves the device except the existing push queue rows.
 
@@ -159,8 +160,8 @@ from it in one place, run after every save and every merge, instead of every cal
 ### Notifications
 
 Planned in `notify.js`'s existing day plan (rebuilt from the state whenever its fingerprint changes, so stopping a session withdraws them):
-block end ("Block done. Keep going or take N off."), break end ("Break over. Next: <task>"), and
-grace end ("Back now or the break counts as an escape"). New `settings.notify.pomo` toggle, on by default. While the app is open the
+block end ("Your block is done. Keep going, or take N minutes off."), break end ("Your break is over. Next up: <task>."), and
+grace end ("Come back now. After this, your break counts as an escape."). New `settings.notify.pomo` toggle, on by default. While the app is open the
 same moments play a sound and show in the screen; no duplicate toast.
 
 ### Visual direction (from /frontend-design and /unslop)
@@ -200,7 +201,8 @@ and superpowers' test-driven development and final review as before.
 ## Left to the builder
 
 - Function names and file split inside `pomo.js`, as long as it stays DOM-free.
-- Exact copy of alerts and buttons within the voice above.
+- Exact copy of alerts and buttons within the voice above (full sentences, for example "Your break is over. Next up: Email supervisor.").
+- Style rule check (added before building): the mockup's solid "Start block 3 now" becomes tinted glass in block 3's colour.
 - The 50-10 and 52-17 long-break defaults, the block colour values per theme, the swipe threshold.
 - Where in Settings the Focus timer card sits (proposal: top of the "Your day" tab).
 

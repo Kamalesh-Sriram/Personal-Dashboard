@@ -7,7 +7,7 @@ import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
-import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished } from '../app/js/pomocalc.js';
+import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
 const F = () => defaultSettings().focus;
@@ -698,4 +698,21 @@ test('the current arc retreats with left and survives left = 0', () => {
   assert.notEqual(half, track);       // shorter than its track
   assert.equal(full, t2);             // left = 1 is as long as the track
   assert.ok(none);                    // left = 0 still draws
+});
+
+test('editing focus minutes makes the preset custom', () => {
+  const fs = defaultSettings().focus;
+  const p = applyPreset(fs, '50-10');
+  assert.deepEqual([p.preset, p.focus, p.brk, p.longBrk, p.every], ['50-10', 50, 10, 20, 3]);
+  assert.equal(fs.preset, 'classic');   // the input is untouched
+  const c = applyPreset({ ...p, focus: 40 }, 'custom');
+  assert.deepEqual([c.preset, c.focus, c.brk, c.every], ['custom', 40, 10, 3]);
+  assert.deepEqual(c.ladder, fs.ladder);
+});
+
+test('the ladder steps parse and clamp', () => {
+  assert.deepEqual(parseSteps('50, 40,x, 200'), [50, 40, 120]);
+  assert.deepEqual(parseSteps('1,2'), [5, 5]);
+  assert.equal(parseSteps('10,20,30,40,50,60,70,80,90,100').length, 8);
+  assert.deepEqual(parseSteps('nothing'), []);
 });

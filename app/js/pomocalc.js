@@ -10,6 +10,13 @@ export const PRESETS = {
   '52-17': { focus: 52, brk: 17, longBrk: 0, every: 0 }
 };
 
+/** Settings with a preset picked: its numbers fill in; custom keeps the numbers as they are. Returns a new object. */
+export const applyPreset = (fs, name) => ({ ...fs, ...PRESETS[name], preset: name });
+
+/** The ladder steps from a comma list: numbers only, each 5 to 120, at most 8. */
+export const parseSteps = text => String(text).split(',').map(x => x.trim()).filter(x => /^\d+(\.\d+)?$/.test(x))
+  .map(x => Math.min(120, Math.max(5, Math.round(+x)))).slice(0, 8);
+
 /** Copy the settings into a plan, so a running session ignores later changes. */
 export function planFrom(fs) {
   const base = PRESETS[fs.preset] || fs;

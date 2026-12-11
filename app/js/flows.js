@@ -55,6 +55,12 @@ function stopAndRate() {
   return r;
 }
 
+/* Open mode: the first Today card still to do, other than the one just finished, as a toast button that locks in on it. */
+function nextUp(doneId) {
+  const next = S().settings.focus.mode === 'open' && (S().cards.today || []).find(c => c.id !== doneId);
+  return next ? { line: `Next up: ${next.text}.`, buttons: [{ label: lockLabel(), run: () => lockIn(next.id) }] } : null;
+}
+
 /* ══════════════════════ LOCK IN ══════════════════════ */
 let focusInt = null, focusCardId = null, focusTaskId = null, focusStart = 0, focusPomo = false;
 
@@ -363,7 +369,7 @@ function openEfficacy(date = today()) {
 
 registerActions({
   'lock.in': d => lockIn(d.card || null, d.task || null),
-  'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
+  'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); const nx = nextUp(id); if (nx) toast(nx.line, '', { kind: 'good', ms: 9000, buttons: nx.buttons }); else toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
   'focus.stop': () => { bailCheck(); closeFocus(); stopAndRate(); },
   'focus.hide': () => closeFocus(),
   'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
@@ -390,11 +396,11 @@ registerActions({
     const f = E.findCard(d.id), x = S().settings.xp.task;
     const pace = f && f.col !== 'done' ? E.paceMult(f.card) : 1, xp = Math.round(x * pace);
     if (el) fx.float(el, `+${xp} XP`);
-    if (f && pace !== 1) {
-      const took = `${fmtDur(E.cardMs(d.id))} against ${fmtMins(f.card.est)}`;
-      toast(pace > 1 ? 'Done early' : 'Over the estimate', `${took}: ${xp} XP instead of ${x}.`, { kind: pace > 1 ? 'good' : '', ms: 4500 });
-    }
+    const paced = f && pace !== 1 ? { title: pace > 1 ? 'Done early' : 'Over the estimate', line: `${fmtDur(E.cardMs(d.id))} against ${fmtMins(f.card.est)}: ${xp} XP instead of ${x}.`, kind: pace > 1 ? 'good' : '' } : null;
     completeCard(d.id);
+    const nx = f && f.col !== 'done' ? nextUp(d.id) : null;   // one toast per tick: the next-up line rides on the pace toast
+    if (paced) toast(paced.title, nx ? `${paced.line} ${nx.line}` : paced.line, { kind: paced.kind, ms: nx ? 9000 : 4500, buttons: nx ? nx.buttons : [] });
+    else if (nx) toast(nx.line, '', { ms: 9000, buttons: nx.buttons });
   },
   'brief.open': openBrief,
   'debrief.open': openDebrief,

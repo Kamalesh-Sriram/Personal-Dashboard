@@ -11,6 +11,7 @@ import * as Sync from '../sync.js';
 import * as Points from '../snapshots.js';
 import * as fx from '../fx.js';
 import { idbGet, idbSet } from '../idb.js';
+import { applyPreset, parseSteps } from '../pomocalc.js';
 import { pushState, enableNotifications, testNotification, planStatus, replanNow } from '../notify.js';
 
 const TABS = [['look', 'Look'], ['layout', 'Layout'], ['day', 'Day & scoring'], ['game', 'Game'], ['notify', 'Notifications'], ['sync', 'Sync'], ['data', 'Data'], ['about', 'About']];
@@ -90,15 +91,35 @@ function layoutHtml() {
         ${t === 'home' ? '<span style="width:42px"></span>' : switchHtml('set.tabShow', !s.tabs.hidden.includes(t), `data-tab="${t}" aria-label="Show ${esc(TAB_META[t].label)}"`)}</div>`).join('')}</div>
     </section>`;
 }
+/* The Focus timer card: only the rows that apply to the timer you picked. */
+function focusCard() {
+  const s = set(), f = s.focus, pomo = f.mode === 'pomodoro', lad = f.ladder.on;
+  const fnum = (k, min, max) => `<input class="input" type="number" value="${f[k]}" min="${min}" max="${max}" data-change="foc.num" data-k="${k}" style="width:96px">`;
+  return `<section class="card"><div class="card-h"><span class="eyebrow">Focus timer</span></div>
+      ${row('Timer', 'A session that is open keeps the plan it started with.', segHtml('foc.mode', [['open', s.labels.lockIn], ['pomodoro', 'Pomodoro']], f.mode))}
+      ${pomo && !lad ? `${row('Preset', '', segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['52-17', '52/17'], ['custom', 'Custom']], f.preset))}
+      ${row('Focus minutes', '', fnum('focus', 5, 120))}
+      ${row('Break minutes', '', fnum('brk', 1, 60))}
+      ${row('Longer break minutes', '0 for none.', fnum('longBrk', 0, 60))}
+      ${row('Longer break every', 'Blocks. 0 for never.', fnum('every', 0, 12))}` : ''}
+      ${pomo ? row('Ladder', 'Blocks step down in length, like 50, 40, 30, 20, 10.', toggle('settings.focus.ladder.on', lad)) : ''}
+      ${pomo && lad ? `${row('Ladder steps', 'Minutes, 5 to 120, up to eight, separated by commas.', `<input class="input" value="${esc(f.ladder.steps.join(', '))}" data-change="foc.steps" aria-label="Ladder steps" style="width:160px">`)}
+      ${row('Ladder break minutes', '', num('settings.focus.ladder.brk', f.ladder.brk, 1, 60))}
+      ${row('Ladder long break minutes', '', num('settings.focus.ladder.longBrk', f.ladder.longBrk, 0, 60))}` : ''}
+      ${pomo ? `${row('Grace minutes', 'How long a break can run over before it counts as an escape.', num('settings.focus.grace', f.grace, 0, 15))}
+      ${row('Keep the screen on', '', toggle('settings.focus.keepScreenOn', f.keepScreenOn))}` : ''}
+      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before Stop unlocks in the focus view. 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
+    </section>`;
+}
 function dayHtml() {
   const s = set(), x = s.xp;
   const xpRow = (k, label, hint, min, max, step = 1) => row(label, hint, num('settings.xp.' + k, x[k], min, max, step));
-  return `<section class="card"><div class="card-h"><span class="eyebrow">Your day</span></div>
+  return `${focusCard()}
+    <section class="card"><div class="card-h"><span class="eyebrow">Your day</span></div>
       ${row('Productive window', `The hours you intend to be working. The rival paces himself across it, and start delay is measured from its opening. ${dayOffsetMin() ? `These hours run past midnight, so your day does too: a new day starts at ${fmtMinOfDay(dayOffsetMin(), s.clock24)}, and anything before that still counts for the day before.` : 'For a day that runs past midnight, set an end time earlier than the start, for example 07:00 to 01:00.'}`,
         `<div class="row"><input class="input" type="time" value="${esc(s.window.start)}" data-change="set.window" data-path="settings.window.start" aria-label="Window start"><span>to</span><input class="input" type="time" value="${esc(s.window.end)}" data-change="set.window" data-path="settings.window.end" aria-label="Window end"></div>`)}
       ${row('24-hour clock', '', toggle('settings.clock24', s.clock24))}
       ${row('Empty the Done column each morning', 'Yesterday\'s finished tasks are removed from the Tasks tab at the start of each day. The day they were finished keeps the credit.', toggle('settings.autoClearDone', s.autoClearDone))}
-      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before Stop unlocks in the focus view. 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
       ${row('Target focus hours a day', 'A full day at target is what the scale is drawn against. It is a reference, not the bar you are judged by.', num('settings.targets.hours', s.targets.hours, 1, 16, 0.5))}
       ${row('Target tasks a day', '', num('settings.targets.tasks', s.targets.tasks, 0, 30))}
       ${row('Currency', 'Three-letter code, used in Subscriptions.', text('settings.currency', s.currency, 'maxlength="3" style="width:96px;text-transform:uppercase"'))}
@@ -391,6 +412,19 @@ const view = {
 export default view;
 
 registerActions({
+  // the focus settings are written at the moment of the action, by their path in the live state
+  'foc.mode': d => { S().settings.focus.mode = d.v === 'pomodoro' ? 'pomodoro' : 'open'; save(); },
+  'foc.preset': d => { const fs = S().settings.focus; S().settings.focus = applyPreset(fs, d.v); save(); },
+  'foc.num': (d, e, el) => {
+    const v = clamp(parseFloat(el.value), +el.min, +el.max), fs = S().settings.focus;
+    if (!isFinite(v) || !(d.k in fs)) return;
+    S().settings.focus = applyPreset({ ...fs, [d.k]: v }, 'custom'); save();
+  },
+  'foc.steps': (d, e, el) => {
+    const steps = parseSteps(el.value);
+    if (steps.length) S().settings.focus.ladder.steps = steps;
+    save(); refresh();
+  },
   'set.tab': d => { ui.settingsTab = d.v; if (d.v === 'data') pointsCache = null; refresh(); window.scrollTo(0, 0); },
   'set.text': (d, e, el) => {
     let v = el.value;

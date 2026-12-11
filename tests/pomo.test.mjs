@@ -2,6 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSettings, defaultState, normalize } from '../app/js/store.js';
+import { _setStateForTests, S } from '../app/js/store.js';
+import * as E from '../app/js/engine.js';
+import { mergeStates } from '../app/js/merge.js';
+import { today, addDays, parseYmd, slug } from '../app/js/util.js';
 import { planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
@@ -92,4 +96,114 @@ test('an old document gains the focus settings and the pomo state', () => {
   assert.equal(n.settings.notify.pomo, true);
   assert.equal(n.game.pomo, null);
   assert.deepEqual(n.game.pomoLog, []);
+});
+
+/* ── engine hooks: session tags, Break activity, planned breaks ── */
+const Y = addDays(today(), -1);
+const at = (date, h, m = 0) => parseYmd(date).getTime() + (h * 60 + m) * 60000;
+const eact = (id, weight = 'deep', isEscape = false) => ({ id, name: id, emoji: '', color: '#2BD4F0', weight, isEscape, isRunning: false, lastStart: 0, sessions: [] });
+const esess = (h0, m0, h1, m1, extra = {}) => ({ date: Y, start: at(Y, h0, m0), end: at(Y, h1, m1), dur: at(Y, h1, m1) - at(Y, h0, m0), eff: 1, ...extra });
+function efresh(mutate) {
+  const st = _setStateForTests(defaultState());
+  st.profile.onboarded = true;
+  if (mutate) mutate(st);
+  E.invalidate();
+  return st;
+}
+
+test('a session records the plan and block tags it was started with', () => {
+  efresh(st => st.activities.push(eact('work')));
+  const real = Date.now, t = real();
+  try {
+    Date.now = () => t - 6 * MIN;
+    E.startActivity('work', { plan: 'p1', blk: 'p1:0' });
+    assert.equal(S().activities[0].runBlk, 'p1:0');
+    Date.now = () => t;
+    E.stopRunning();
+  } finally { Date.now = real; }
+  const s = S().activities[0].sessions[0];
+  assert.equal(s.blk, 'p1:0');
+  assert.equal(s.plan, 'p1');
+  assert.equal(S().activities[0].runPlan, null);
+});
+
+test('a new block under the same activity starts a new session', () => {
+  efresh(st => st.activities.push(eact('work')));
+  const real = Date.now, t = real();
+  try {
+    Date.now = () => t - 12 * MIN;
+    E.startActivity('work', { plan: 'p1', blk: 'p1:0' });
+    Date.now = () => t - 6 * MIN;
+    E.startActivity('work', { plan: 'p1', blk: 'p1:2' });
+  } finally { Date.now = real; }
+  assert.equal(S().activities[0].sessions.length, 1);
+  assert.equal(S().activities[0].sessions[0].blk, 'p1:0');
+  assert.equal(S().activities[0].runBlk, 'p1:2');
+});
+
+test('breakActivity finds or creates the Break activity', () => {
+  efresh();
+  assert.equal(E.breakActivity(), null);
+  const b = E.breakActivity(true);
+  assert.equal(b.id, slug('act', 'Break'));
+  assert.equal(b.isEscape, true);
+  assert.equal(E.breakActivity(true), b);
+  assert.equal(S().activities.length, 1);
+  b.name = 'Pause';
+  assert.equal(E.breakActivity(), b);            // found by its id after a rename
+  efresh(st => st.activities.push({ ...eact('x', 'tracked', true), name: 'Break' }));
+  assert.equal(E.breakActivity().id, 'x');       // else the first escape named Break
+});
+
+function comboAfterBreak(plan) {
+  const work = eact('work'), brk = eact('brk', 'tracked', true);
+  work.sessions.push(esess(9, 0, 9, 25), esess(9, 30, 9, 55));
+  brk.sessions.push(esess(9, 25, 9, 30, plan ? { plan: 'p1' } : {}));
+  efresh(st => st.activities.push(work, brk));
+  return E.comboWalk(Y).longest;
+}
+test('a planned break keeps the combo, an unplanned one resets it', () => {
+  assert.equal(comboAfterBreak(true), 2);
+  assert.equal(comboAfterBreak(false), 1);
+});
+
+test('splitSession cuts a break at the overrun', () => {
+  const work = eact('work'), brk = eact('brk', 'tracked', true);
+  work.sessions.push(esess(9, 30, 10, 0), esess(10, 30, 11, 0));
+  brk.sessions.push(esess(10, 0, 10, 30, { plan: 'p1' }));
+  efresh(st => st.activities.push(work, brk));
+  assert.equal(E.comboWalk(Y).longest, 2);
+  assert.equal(E.splitSession('brk', at(Y, 10, 0), at(Y, 11, 0)), false);   // outside the session
+  assert.equal(E.splitSession('nope', at(Y, 10, 0), at(Y, 10, 12)), false);
+  assert.equal(E.splitSession('brk', at(Y, 10, 0), at(Y, 10, 12)), true);
+  const [a, b] = S().activities[1].sessions;
+  assert.deepEqual([a.start, a.end, a.dur, a.plan], [at(Y, 10, 0), at(Y, 10, 12), 12 * MIN, 'p1']);
+  assert.deepEqual([b.start, b.end, b.dur, b.plan, b.date], [at(Y, 10, 12), at(Y, 10, 30), 18 * MIN, undefined, Y]);
+  assert.equal(E.comboWalk(Y).longest, 1);
+});
+
+test('splitSession on a running break closes it at the cut and keeps running unplanned', () => {
+  const brk = eact('brk', 'tracked', true);
+  efresh(st => st.activities.push(brk));
+  const real = Date.now, t = real();
+  try {
+    Date.now = () => t - 20 * MIN;
+    E.startActivity('brk', { plan: 'p1' });
+    Date.now = () => t;
+    assert.equal(E.splitSession('brk', t - 20 * MIN, t - 8 * MIN), true);
+  } finally { Date.now = real; }
+  const a = S().activities[0];
+  assert.equal(a.sessions.length, 1);
+  assert.equal(a.sessions[0].plan, 'p1');
+  assert.equal(a.sessions[0].end, t - 8 * MIN);
+  assert.equal(a.isRunning, true);
+  assert.equal(a.lastStart, t - 8 * MIN);
+  assert.equal(a.runPlan, null);
+});
+
+test('run plan and block survive a sync merge', () => {
+  const mk = (runPlan, runBlk, _m) => { const st = defaultState(); st.activities.push({ ...eact('w'), isRunning: true, lastStart: 5, runPlan, runBlk, _m }); return st; };
+  const m = mergeStates(mk('p1', 'p1:1', 200), mk(null, null, 100));
+  assert.equal(m.activities[0].runPlan, 'p1');
+  assert.equal(m.activities[0].runBlk, 'p1:1');
 });

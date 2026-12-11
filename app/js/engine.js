@@ -189,6 +189,7 @@ export function comboWalk(date) {
   const list = sessionsOn(date).map(x => ({ ...x, mult: 1, chain: 0 }));
   let chain = 0, prevEnd = null, longest = 0;
   for (const it of list) {
+    if (isEscape(it.a) && it.s.plan) { prevEnd = it.s.end; continue; }   // a planned break keeps the chain
     if (!countsAsFocus(it.a)) { chain = 0; prevEnd = null; continue; }
     if (!it.s.live && it.s.dur < COMBO.minMs) continue;            // too short to join, too short to break
     if (prevEnd !== null && it.s.start - prevEnd > COMBO.gapMs) chain = 0;
@@ -217,8 +218,8 @@ function recordSpan(a, start, end, extra = {}) {
   return kept;
 }
 function stopOne(a, at = Date.now()) {
-  const start = a.lastStart, extra = { ...(a.runCardId ? { cardId: a.runCardId } : {}), ...(a.runTaskId ? { taskId: a.runTaskId } : {}) };
-  a.isRunning = false; a.lastStart = 0; a.runCardId = null; a.runTaskId = null;
+  const start = a.lastStart, extra = { ...(a.runCardId ? { cardId: a.runCardId } : {}), ...(a.runTaskId ? { taskId: a.runTaskId } : {}), ...(a.runPlan ? { plan: a.runPlan } : {}), ...(a.runBlk ? { blk: a.runBlk } : {}) };
+  a.isRunning = false; a.lastStart = 0; a.runCardId = null; a.runTaskId = null; a.runPlan = null; a.runBlk = null;
   touch(a);
   return recordSpan(a, start, Math.min(at, start + MAX_RUN_MS), extra);
 }
@@ -232,19 +233,52 @@ export function stopRunning() {
 }
 /** Start an activity (stopping any other first). `cardId` links the time
  *  to a board task, `taskId` to a task inside a goal. */
-export function startActivity(id, { cardId = null, taskId = null } = {}) {
+export function startActivity(id, { cardId = null, taskId = null, plan = null, blk = null } = {}) {
   const a = S().activities.find(x => x.id === id);
   if (!a) return null;
   S().activities.forEach(o => { if (o.isRunning && o !== a) stopOne(o); });
   // switching to another task under the same activity closes the block so far (it stays with the
   // task it was for) and starts a new one from zero; the same task keeps running
-  if (a.isRunning && ((a.runCardId || null) !== cardId || (a.runTaskId || null) !== taskId)) stopOne(a);
+  if (a.isRunning && ((a.runCardId || null) !== cardId || (a.runTaskId || null) !== taskId || (a.runPlan || null) !== plan || (a.runBlk || null) !== blk)) stopOne(a);
   if (!a.isRunning) { a.isRunning = true; a.lastStart = Date.now(); }
   a.runCardId = cardId;
   a.runTaskId = taskId;
+  a.runPlan = plan;
+  a.runBlk = blk;
   touch(a);
   invalidate(); save();
   return a;
+}
+/** The Break activity Pomodoro breaks are logged against: by id, else the first escape named Break,
+ *  else (when asked to) a fresh one. */
+export function breakActivity(create = false) {
+  const acts = S().activities, id = slug('act', 'Break');
+  const found = acts.find(x => x.id === id) || acts.find(x => isEscape(x) && x.name === 'Break');
+  if (found || !create) return found || null;
+  const a = { id, name: 'Break', emoji: '', color: '#9AA0A8', weight: 'tracked', isEscape: true, isRunning: false, lastStart: 0, sessions: [] };
+  touch(a); acts.push(a); invalidate(); save();
+  return a;
+}
+/** Cut the session starting at `start` in two at `at`. The first half keeps its plan tag, the second
+ *  does not (a break that overran stops being planned). A running activity is closed at `at` and
+ *  carries on unplanned. */
+export function splitSession(actId, start, at) {
+  const a = S().activities.find(x => x.id === actId);
+  if (!a) return false;
+  if (a.isRunning && a.lastStart === start) {
+    if (!(at > start && at < Date.now())) return false;
+    stopOne(a, at);
+    a.isRunning = true; a.lastStart = at; a.runPlan = null;
+    touch(a); invalidate(); save();
+    return true;
+  }
+  const i = (a.sessions || []).findIndex(x => x.start === start);
+  const s = i < 0 ? null : a.sessions[i];
+  if (!s || !(at > s.start && at < s.end)) return false;
+  const { plan, ...rest } = s;
+  a.sessions.splice(i, 1, { ...s, end: at, dur: at - s.start }, { ...rest, date: dateOf(at), start: at, dur: s.end - at });
+  touch(a); invalidate(); save();
+  return true;
 }
 export const HOLD_MS = 15 * 60000;              // "work 15 minutes first"
 export const HOLD_GRACE_MS = 45 * 60000;        // after which the break is yours for this long, unchallenged

@@ -16,7 +16,8 @@ const one = fn => (...args) => {
 };
 
 /* With sync on, a copy that has not pulled since the page woke may be hours old: ending or splitting from it
-   would undo what another device did meanwhile. main.js says when the copy is fresh. */
+   would undo what another device did meanwhile. main.js says when the copy is fresh; `fresh(t)` also asks for a
+   pull begun after `t`. An overrun waits for one begun 10 s past the grace end, time for the other device's push. */
 let fresh = () => true;
 export const setFresh = fn => { fresh = fn; };
 
@@ -228,7 +229,7 @@ function repair(now) {
     if (s) E.splitSession(b.id, s.start, at);
     return true;
   }
-  if (ph.over || now <= at || !fresh()) return false;   // strictly past it: splitSession cuts only before the clock
+  if (ph.over || now <= at || !fresh(at + 10000)) return false;   // strictly past it: splitSession cuts only before the clock
   overran(st, ph);                                 // marked before the split, whose save carries it
   touch(p);
   if (!E.splitSession(b.id, a.lastStart, at)) save();

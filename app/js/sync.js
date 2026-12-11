@@ -299,7 +299,7 @@ async function start() {
   if (!signedIn()) { setState('off'); resolveReady(); return; }
   const cfg = await config();
   if (cfg === undefined) { setState('offline', 'Could not reach your site for the sync settings. It will try again.'); resolveReady(); return; }   // the poll retries
-  if (!cfg) { setState('off'); resolveReady(); return; }
+  if (!cfg) { pulledFrom = Infinity; setState('off'); resolveReady(); return; }   // no sync on this site: nothing to wait for
   await cycle(false);
   resolveReady();
 }

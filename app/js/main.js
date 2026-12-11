@@ -185,10 +185,12 @@ let firstRoute = true;
 
 /* ── time ── */
 /* With sync on, a copy that has not pulled since the page came into view may be hours old, and the session must
-   not end or split from it (pomo.js). Registered before initSync's own listener, so the pull that one starts counts. */
-let seenAt = Date.now();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') seenAt = Date.now(); });
-Pomo.setFresh(() => Sync.freshSince(seenAt));
+   not end or split from it (pomo.js). A hidden page is never fresh: sync does not poll then, but the tick still runs.
+   Registered before initSync's own listener, so the pull that one starts counts. */
+const seenNow = () => (document.visibilityState === 'visible' ? Date.now() : Infinity);
+let seenAt = seenNow();
+document.addEventListener('visibilitychange', () => { seenAt = seenNow(); });
+Pomo.setFresh((t = 0) => Sync.freshSince(Math.max(seenAt, t)));
 
 /* A block end, break end or grace end while the app is on screen with the session hidden: the phone alert stays
    quiet then (sw.js) and only the session screen sounds, so the page says each one itself, once. */

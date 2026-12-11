@@ -231,6 +231,9 @@ test('stopping a session another tab has meanwhile replaced leaves the new one o
 /* ── a device waking with an old copy must not undo what another device did meanwhile ── */
 const MIN = 60000, wait = ms => new Promise(r => setTimeout(r, ms)), clone = x => JSON.parse(JSON.stringify(x));
 const runningIds = st => st.activities.filter(a => a.isRunning).map(a => a.id);
+/** What main.js wires: `seenAt` is when the page last came into view, and Infinity while it is hidden. */
+let seenAt = 0;
+const wire = () => P.setFresh((t = 0) => Sync.freshSince(Math.max(seenAt, t)));
 /** This device pushed a break that began 20 minutes ago (5 planned, 2 of grace), then slept. The other device
  *  took the same copy and did `elsewhere`. This device wakes with its old copy and reconciles before its pull lands. */
 async function wakeStale(elsewhere) {
@@ -248,8 +251,7 @@ async function wakeStale(elsewhere) {
   cloud.row = { state: clone(A), updated_at: pgStamp(new Date(Date.now() + 1000).toISOString()) };
   Store._setStateForTests(clone(base));
   await wait(5);
-  const seen = Date.now();                           // the page comes into view: what main.js wires
-  P.setFresh(() => Sync.freshSince(seen));
+  seenAt = Date.now(); wire();                       // the page comes into view
   return { A, woke: P.reconcile(), B: copy() };
 }
 
@@ -281,4 +283,104 @@ test('a device waking with an old copy of a session stopped elsewhere keeps no B
     assert.deepEqual(runningIds(S()), []);
     assert.equal(P.reconcile(), false);
   } finally { P.setFresh(() => true); }
+});
+
+/* ── a laptop holding an old copy at the grace end: a hidden tab, or a visible one between its 40 s polls ── */
+let clock = 0;
+/** Runs `fn` on a virtual clock at a fixed noon, away from the day turnover. */
+async function onClock(fn) {
+  const real = Date.now;
+  Date.now = () => clock;
+  try { await fn(); } finally { Date.now = real; P.setFresh(() => true); }
+}
+/** The laptop, on screen, works a block, takes a break (5 planned, 2 of grace) and pushes it. */
+async function laptopBreak() {
+  clock = new Date(2026, 11, 9, 12).getTime();
+  seenAt = clock; wire();
+  fresh(); cloud.row = null;                          // nothing left over from a test that stopped half-way
+  P.startSession();
+  clock += 25 * MIN; P.endBlock('break');
+  const ph = S().game.pomo.phases[1];
+  clock += 1000; await Sync.pushNow();
+  return ph.start + ph.planMs + S().settings.focus.grace * MIN;
+}
+/** The phone takes the laptop's copy, is back 20 s before the grace end and starts the next block there. */
+function phoneStartsNext(at) {
+  const base = copy();
+  clock = at - 20000;
+  P.nextBlock(); const A = copy();
+  A._rev += 5; A._dev = 'dev-C';
+  cloud.row = { state: clone(A), updated_at: pgStamp(new Date(clock + 2000).toISOString()) };
+  Store._setStateForTests(clone(base));               // the laptop is still on its own copy
+  return { A, base };
+}
+/** After its pull, the laptop has the phone's block, the phone's timer and the phone's folds, and nothing to repair. */
+function hasPhoneBlock(A) {
+  assert.equal(S().game.pomo.phases.at(-1).k, 'f');
+  assert.equal(S().game.pomo.phases[1].over, false);
+  assert.deepEqual(runningIds(S()), runningIds(A));
+  assert.equal(S().game.folds, A.game.folds);
+  assert.equal(P.reconcile(), false);
+}
+
+test('a hidden laptop tab counts no overrun from its old copy and keeps the phone\'s block', () => onClock(async () => {
+  const at = await laptopBreak();
+  seenAt = Infinity;                                  // the tab goes out of sight: sync stops polling
+  const { A, base } = phoneStartsNext(at);
+  clock = at + 30000;                                 // a background timer tick, on the copy it hid with
+  assert.equal(P.reconcile(), false);
+  assert.equal(S().game.pomo.phases[1].over, false);
+  assert.equal(S().game.folds, base.game.folds);
+  clock += 1500; seenAt = clock;                      // back in view, and the pull that starts
+  await Sync.pullNow();
+  hasPhoneBlock(A);
+}));
+
+test('a visible laptop whose last poll began 35 s before the grace end keeps the phone\'s block', () => onClock(async () => {
+  const at = await laptopBreak();
+  clock = at - 35000; await Sync.pullNow();           // its last 40 s poll
+  const { A, base } = phoneStartsNext(at);
+  clock = at + 1000;
+  assert.equal(P.reconcile(), false);
+  assert.equal(S().game.pomo.phases[1].over, false);
+  assert.equal(S().game.folds, base.game.folds);
+  clock += 1500; await Sync.pullNow();
+  hasPhoneBlock(A);
+}));
+
+test('an overrun waits for a pull begun 10 s past the grace end, then counts once and splits at the grace end', () => onClock(async () => {
+  const at = await laptopBreak(), folds = S().game.folds;
+  clock = at - 35000; await Sync.pullNow();
+  clock = at + 1000; assert.equal(P.reconcile(), false);
+  clock = at + 5000; await Sync.pullNow();            // too soon: the phone's push may still be on its way
+  clock = at + 6000; assert.equal(P.reconcile(), false);
+  assert.equal(S().game.pomo.phases[1].over, false);
+  clock = at + 10000; await Sync.pullNow();
+  clock = at + 11000; assert.equal(P.reconcile(), true);
+  assert.equal(S().game.pomo.phases[1].over, true);
+  assert.equal(S().game.folds, folds + 1);
+  const b = E.breakActivity();
+  assert.equal(b.sessions.at(-1).end, at);
+  assert.deepEqual([b.isRunning, b.lastStart, b.runPlan], [true, at, null]);
+  assert.equal(P.reconcile(), false);
+}));
+
+/* Last in the file: initSync leaves a second sync module listening to the store. */
+test('a device signed in to a site with no sync settings counts as fresh, so a stopped timer ends the session', async () => {
+  const fetch0 = globalThis.fetch, interval0 = globalThis.setInterval;
+  globalThis.fetch = async (url, opt) => (url.includes('/config') ? { ok: true, status: 200, json: async () => ({}) } : fetch0(url, opt));
+  globalThis.setInterval = () => 0;                   // initSync's 40 s poll would keep the test process alive
+  try {
+    const NoCfg = await import('../app/js/sync.js?nocfg');   // a second copy: the one above has its settings cached
+    NoCfg.initSync(); await NoCfg.ready;
+    assert.equal(NoCfg.signedIn(), true);
+    seenAt = Date.now();
+    P.setFresh((t = 0) => NoCfg.freshSince(Math.max(seenAt, t)));
+    fresh();
+    P.startSession();
+    S().activities[0].lastStart -= 20 * MIN;
+    E.stopRunning();                                  // stopped under Track
+    assert.equal(P.reconcile(), true);
+    assert.equal(S().game.pomo, null);
+  } finally { globalThis.fetch = fetch0; globalThis.setInterval = interval0; P.setFresh(() => true); }
 });

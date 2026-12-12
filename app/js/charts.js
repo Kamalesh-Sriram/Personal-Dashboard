@@ -218,7 +218,8 @@ export function donut(parts, { on = [], act = '', draw = false, label = 'Spendin
   const times = drawTimes(sweeps);
   let a = -90;
   const segs = list.map((p, i) => {
-    const [a0, a1] = list.length > 1 ? capped(a, a + sweeps[i], cap, gap) : [-90, 269.99];
+    // a chosen slice is drawn 28 wide (views.css .pie .seg.on): trim it for those wider caps, so its gaps stay open
+    const [a0, a1] = list.length > 1 ? capped(a, a + sweeps[i], on.includes(p.id) ? capDeg(28, r) : cap, gap) : [-90, 269.99];
     a += sweeps[i];
     const c = /^var\(--[a-z0-9-]+\)$/.test(p.color) ? p.color : safeColor(p.color);
     return `<path class="seg ${on.includes(p.id) ? 'on' : ''} ${p.dim ? 'dim' : ''}" pathLength="1" d="${arcPath(cx, cy, r, a0, a1)}" stroke="${c}" style="--i:${i};--d:${times[i].d}ms;--t:${times[i].dur}ms;color:${c}" data-seg="${i}" ${act ? `data-act="${act}" data-cat="${esc(p.id)}" role="button" tabindex="0" aria-pressed="${on.includes(p.id)}" aria-label="${esc(p.label)}"` : ''}><title>${esc(p.label)}</title></path>`;

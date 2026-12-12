@@ -584,30 +584,39 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .lvup.calm .lvup-in > *, .lvup.calm .lvup-n b, .lvup.calm .lvup-bar i { animation: fade .5s ease both; }
 .ss-pace { justify-content: flex-start; gap: 12px; margin-top: 8px; font-size: 13px; }
 .ss-pace .focus-mult { padding: 3px 8px; }
-/* Session layout. A phone keeps one column (the area wrappers step aside); a wide screen gets three:
-   Up next on the left, the timer, the task you are on and Stop in the middle, this cycle on the right. */
-.ss-top, .ss-cur, .ss-queue { display: contents; }
+/* Session layout. A phone keeps one column (the area wrappers step aside). A wide screen gets a header bar across
+   three columns: Up next on the left, the timer, the task you are on and Stop in the middle, this cycle on the right.
+   The side columns are equal so the timer sits in the true middle, and the side panels share the middle's rows
+   (subgrid), so Add a task, Stop and the stats line up along the bottom. */
+.ss-top, .ss-cur, .ss-queue, .ss-qlist { display: contents; }
 .ss-map { display: none; }
 @media (min-width: 1080px) {
-  #focus.open.pomo { padding-top: 28px; padding-bottom: 28px; }
-  .ss { width: min(1400px, 100%); height: 100%; min-height: 0; display: grid; gap: 14px clamp(24px, 3vw, 48px);
-    grid-template-columns: minmax(280px, 1.25fr) minmax(380px, 440px) minmax(240px, .9fr); grid-template-rows: minmax(0, 1fr) auto auto;
-    grid-template-areas: "queue top map" "queue cur map" "queue foot map"; }
+  #focus.open.pomo { padding-top: 24px; padding-bottom: 24px; }
+  .ss { width: min(1360px, 100%); height: min(100%, 880px); min-height: 0; margin: auto; display: grid; gap: 16px clamp(24px, 3vw, 44px);
+    grid-template-columns: minmax(280px, 1fr) minmax(400px, 460px) minmax(280px, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "head head head" "queue top map" "queue cur map" "queue foot map"; }
+  .ss-head { grid-area: head; padding: 0 4px; }
   .ss-top { grid-area: top; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .ss-top > .ss-ring { margin-top: auto; }
   .ss-top > :last-child { margin-bottom: auto; }
+  .ss-ring { width: min(320px, 36vh); }
   .ss-cur { grid-area: cur; display: flex; flex-direction: column; gap: 10px; }
-  .ss-foot { grid-area: foot; margin-top: 0; padding-top: 0; }
-  .ss-ring { width: min(320px, 38vh); }
-  .ss-queue, .ss-map { min-height: 0; padding: 16px; border-radius: var(--r-card); border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 2%, transparent); }
-  .ss-queue { grid-area: queue; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-  .ss-queue .ss-lab:first-child { margin-top: 0; }
-  .ss-map { grid-area: map; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
-  .ss-map .ss-lab { margin-top: 0; }
+  .ss-foot { grid-area: foot; margin-top: 0; padding: 0 0 18px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .ss-queue, .ss-map { position: relative; min-height: 0; display: grid; grid-template-rows: subgrid; row-gap: 16px; padding: 18px; border-radius: var(--r-card);
+    border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 2%, transparent); }
+  .ss-queue { grid-area: queue; }
+  .ss-map { grid-area: map; }
+  .ss-qlist { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
+  .ss-qlist .ss-lab:first-child, .ss-map .ss-lab { margin-top: 0; }
+  .ss-queue > .ss-add { grid-row: 3; align-self: end; }
+  /* search results open upward over the list, so the bottom row never grows */
+  .ss-queue > .ss-res { position: absolute; left: 18px; right: 18px; bottom: 80px; margin: 0; max-height: min(50%, 360px); z-index: 2; background: var(--card); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .7); }
+  /* the bottom padding stands in for the status lines under the timer, so the two rings share a centre line */
+  .ss-mapc { grid-row: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 102px; }
   .ss-map .ss-mapring { width: 100%; max-width: 240px; margin: auto; }
   .ss-mapring .seg { cursor: default; }
   .ss-mapring .pie-mid b { font-size: 24px; }
-  .ss-stats { margin: auto 0 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .ss-stats { grid-row: 2 / 4; align-self: end; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .ss-stats div { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
   .ss-stats dt { color: var(--text-2); }
   .ss-stats dd { margin: 0; font: 600 13px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }

@@ -199,11 +199,13 @@ function openPicker() {
 function nowHtml(e, n) {
   if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
+  const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];   // a milestone shows the tasks under it
   return `<div class="ss-now" style="--c:${blkVar(n)}">
       <div class="grow">
         <h4>${esc(e.text)}</h4>
         <div class="ss-meta">${x.meta ? `${esc(x.meta)} · ` : ''}<span id="ss-spent">${fmtDur(x.ms)}</span>${est ? ` of ${fmtMins(est)}` : ''}</div>
         ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
+        ${ms.length ? `<div class="ss-steps">${ms.map(t => `<button type="button" class="focus-sub ${t.done ? 'done' : ''}" data-act="goal.taskToggle" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="check sq ${t.done ? 'on' : ''}">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}</div>` : ''}
       </div>
       <button type="button" class="check ss-tick" data-act="pomo.done" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
     </div>`;

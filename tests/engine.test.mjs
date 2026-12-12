@@ -431,6 +431,14 @@ test('clearing a milestone stamps the day, and unticking takes the stamp away', 
   m.tasks[1].done = false; E.stampMilestone(m);
   assert.equal(m.doneAt, undefined);
 });
+test('ticking off a milestone ticks off every task under it', () => {
+  const st = fresh(s => { s.goals.push({ id: 'g', name: 'G', milestones: [{ id: 'm', name: 'M', done: false, tasks: [{ id: 'k1', name: 'a', done: true }, { id: 'k2', name: 'b', done: false }, { id: 'k3', name: 'c', done: false }] }] }); });
+  const m = st.goals[0].milestones[0];
+  assert.equal(E.completeGoalTask('m'), true);
+  assert.deepEqual([m.done, m.tasks.map(t => t.done)], [true, [true, true, true]]);
+  assert.equal(m.doneAt, T);
+  assert.equal(E.completeGoalTask('m'), false);
+});
 
 /* ── 5.4 ── */
 test('merge: copies of a day that agree on the result are kept, whatever else differs', () => {

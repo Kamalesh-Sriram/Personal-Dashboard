@@ -136,11 +136,12 @@ export function findGoalTask(id) {
   }
   return null;
 }
-/** Tick a goal task (or a bare milestone) off. Returns true if it changed. */
+/** Tick a goal task off, or a milestone with every task under it. Returns true if it changed. */
 export function completeGoalTask(id) {
   const f = findGoalTask(id);
   if (!f || f.t.done) return false;
   f.t.done = true;
+  if (f.t === f.m) for (const t of f.m.tasks || []) t.done = true;
   S().game.notif.lastTaskAt = Date.now();
   f.m.done = (f.m.tasks || []).length ? f.m.tasks.every(x => x.done) : true;
   stampMilestone(f.m);

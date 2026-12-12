@@ -129,7 +129,7 @@ export function cycleMap(p, now) {
     parts.push({ k: 'f', m: ladder ? plan.steps[j] : plan.focus, ci: (base + j) % 5, state: 'ahead' });
     const last = j === n - 1;
     if (last && longMin > 0) parts.push({ k: 'b', long: true, m: longMin, state: 'ahead' });
-    else if (!last || !ladder) parts.push({ k: 'b', m: ladder ? plan.ladderBrk : plan.brk, state: 'ahead' });
+    else parts.push({ k: 'b', m: ladder ? plan.ladderBrk : plan.brk, state: 'ahead' });   // no long break: the normal one
   }
   let q = 0;
   if (first >= 0) for (let i = first; i <= cur && q < parts.length; i++) {

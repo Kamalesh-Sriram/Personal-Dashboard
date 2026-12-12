@@ -893,3 +893,22 @@ test('cycleMap shows a ladder step by step, and a break you skipped', () => {
   assert.deepEqual(mapOf(r), ['f50:done', 'b10:skip', 'f40:now', 'b10:ahead', 'f30:ahead', 'bL20:ahead']);
   assert.deepEqual([r.at, r.of], [2, 3]);
 });
+
+/* ── ringSweeps: slice sizes for the donut ── */
+import { ringSweeps } from '../app/js/charts.js';
+test('ringSweeps keeps a spending ring in proportion with many categories', () => {
+  const sw = ringSweeps([900, 400, 120, 80, 60, 50, 40, 30, 25, 20, 15, 10], 19.7);
+  assert.ok(Math.abs(sw.reduce((a, x) => a + x, 0) - 360) < 1e-6);
+  assert.ok(sw[0] > 3 * sw[11]);                       // not all the same size
+  assert.ok(sw.every(x => x >= 19.7 - 1e-9));
+});
+test('ringSweeps takes a minimum per slice, so only the chosen one is held open', () => {
+  const sw = ringSweeps([50, 10, 40, 10, 30], [10, 40, 10, 10, 10]);
+  assert.ok(Math.abs(sw[1] - 40) < 1e-9);              // the chosen short slice gets its larger minimum
+  assert.ok(sw[3] < sw[1]);                            // the other short one stays short
+});
+test('cycleMap shows the normal break after the last step of a ladder with no long break', () => {
+  const plan = planFrom({ ...F(), ladder: { on: true, steps: [50, 40], brk: 10, longBrk: 0 } });
+  const p = sess(plan, [fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10), fphase(t0 + 60 * MIN, 40, { step: 1 }), { ...bphase(t0 + 100 * MIN, 8), end: null }]);
+  assert.deepEqual(mapOf(cycleMap(p, t0 + 101 * MIN)), ['f50:done', 'b10:done', 'f40:done', 'b10:now']);
+});

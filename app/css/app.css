@@ -621,3 +621,6 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
   .ss-stats dt { color: var(--text-2); }
   .ss-stats dd { margin: 0; font: 600 13px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
 }
+/* the cycle ring is a map, not a control: its slices keep their width under the pointer */
+.ss-mapring .seg:not(.on):hover { stroke-width: 20; filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 60%, transparent)); }
+.pk-grp:disabled { cursor: default; opacity: 1; }

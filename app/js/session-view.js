@@ -140,8 +140,8 @@ function pickRow(key, text, listed, { color = '', meta = '', cls = '' } = {}) {
     listed ? '<span class="ss-meta">In session</span>' : meta ? `<span class="ss-meta">${meta}</span>` : ''}</label>`;
 }
 function pickGroup(key, head, body, count = '') {
-  const o = !!pk.q.trim() || pk.open.has(key);
-  return `<button type="button" class="pk-grp" data-pk-open="${esc(key)}" aria-expanded="${o}">${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
+  const f = !!pk.q.trim(), o = f || pk.open.has(key);
+  return `<button type="button" class="pk-grp" data-pk-open="${esc(key)}" aria-expanded="${o}" ${f ? 'disabled' : ''}>${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
     <div class="pk-in" ${o ? '' : 'hidden'}>${body}</div>`;
 }
 function pickerHtml() {
@@ -155,7 +155,7 @@ function pickerHtml() {
       ? `<div class="pk-ms">${pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' })}${pickGroup('ms:' + m.t, `<span class="sr">Tasks under ${esc(m.name)}</span>`,
         m.tasks.map(x => pickRow('t:' + x.t, x.name, x.listed, { cls: 'sub' })).join(''), m.tasks.length)}</div>`
       : pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' }))).join('')));
-  return cols.join('') + goals.join('') || '<p class="ss-hint">Nothing matches that.</p>';
+  return cols.join('') + goals.join('') || `<p class="ss-hint">${pk.q.trim() ? 'Nothing matches that.' : 'You have no open tasks to add.'}</p>`;
 }
 function drawPicker(el) {
   const list = el.querySelector('.pk-list'), go = el.querySelector('.modal-f [type=submit]'), n = pk.ticked.size;
@@ -173,6 +173,7 @@ function openPicker() {
       el.classList.add('pk');
       drawPicker(el);
       el.addEventListener('input', e => { if (e.target.name === 'q') { pk.q = e.target.value; drawPicker(el); } });
+      el.querySelector('[name=q]').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });   // Enter filters, it does not add
       el.addEventListener('change', e => {
         const k = e.target.dataset.key;
         if (!k) return;
@@ -209,14 +210,15 @@ const multHtml = card => { const m = E.paceMult(card); return `<span class="${mu
 function nowHtml(e, n) {
   if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
-  const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];   // a milestone shows the tasks under it
+  // a milestone shows the tasks under it; ticking the last one finishes the milestone (pomo.done), so the session moves on
+  const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];
   return `<div class="ss-now" style="--c:${blkVar(n)}">
       <div class="grow">
         <h4>${esc(e.text)}</h4>
         <div class="ss-meta">${x.meta ? `${esc(x.meta)} · ` : ''}<span id="ss-spent">${fmtDur(x.ms)}</span></div>
         ${est ? `<div class="focus-pace ss-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(est)}</span>${multHtml(x.card)}</div>` : ''}
         ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
-        ${ms.length ? `<div class="ss-steps">${ms.map(t => `<button type="button" class="focus-sub ${t.done ? 'done' : ''}" data-act="goal.taskToggle" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="check sq ${t.done ? 'on' : ''}">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}</div>` : ''}
+        ${ms.length ? `<div class="ss-steps">${ms.map(t => `<button type="button" class="focus-sub ${t.done ? 'done' : ''}" data-act="${!t.done && ms.filter(y => !y.done).length === 1 ? 'pomo.done' : 'goal.taskToggle'}" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="check sq ${t.done ? 'on' : ''}">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}</div>` : ''}
       </div>
       <button type="button" class="check ss-tick" data-act="pomo.done" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
     </div>`;
@@ -234,7 +236,7 @@ function mapHtml(p, now) {
   }));
   const on = r.parts.findIndex(x => x.state === 'now');
   return `<div class="ss-mapc"><div class="eyebrow ss-lab">This cycle</div>
-    <div class="pie-wrap ss-mapring">${donut(parts, { on: on >= 0 ? [String(on)] : [], label: `This cycle: block ${r.at} of ${r.of}` })}
+    <div class="pie-wrap ss-mapring">${donut(parts, { on: on >= 0 ? [String(on)] : [], wide: true, label: `This cycle: block ${r.at} of ${r.of}` })}
       <div class="pie-mid"><div class="pie-txt"><b>${r.at} of ${r.of}</b><span>${r.long ? `Long break after ${r.of}` : 'Blocks this round'}</span></div></div></div></div>
     <dl class="ss-stats">
       <div><dt>Focus so far</dt><dd id="ss-fsofar">${fmtDur(focusSoFar(p, now))}</dd></div>
@@ -318,6 +320,8 @@ export function renderSession(el) {
   if (!ph) return;
   wireSwipe(el); syncWake();
   const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field, shutNow = shut;
+  const fa = document.activeElement, keep = fa && fa !== field && el.contains(fa) && fa.dataset.act
+    ? ['act', 'id', 'ms'].filter(k => fa.dataset[k]).map(k => `[data-${k}="${CSS.escape(fa.dataset[k])}"]`).join('') : '';
   const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
@@ -339,6 +343,7 @@ export function renderSession(el) {
   wireAdd(form);
   if (typed) form.elements.text.value = typed;
   if (had) { shut = shutNow; form.elements.text.focus(); shut = shutNow; drawResults(form); }
+  else if (keep) el.querySelector(keep)?.focus();
   sig = signature(p, now); lastSec = -1;
   lastLeft = { k: '', ms: 0 };   // reopening after a block ran out while hidden plays nothing (tickSession sounds before it redraws)
   patch(el, p, now);

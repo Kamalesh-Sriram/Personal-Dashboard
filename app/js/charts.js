@@ -195,14 +195,14 @@ export function shareBar(parts) {
 /** Sweeps for a ring of rounded parts. Every part gets at least `min`
  *  degrees, so a small one stays a short pill instead of vanishing into a
  *  dot; the rest share what is left in proportion. */
-function ringSweeps(values, min) {
-  const n = values.length, total = values.reduce((a, v) => a + v, 0) || 1;
-  if (n * min >= 360) return values.map(() => 360 / n);
+export function ringSweeps(values, min) {
+  const n = values.length, total = values.reduce((a, v) => a + v, 0) || 1, m = values.map((_, i) => (Array.isArray(min) ? min[i] : min));
+  if (m.reduce((a, x) => a + x, 0) >= 360) return values.map(() => 360 / n);
   let small = values.map(() => false), sw = values.map(v => v / total * 360);
   for (let k = 0; k < 6; k++) {
-    small = sw.map((x, i) => small[i] || x < min);
-    const fixed = small.filter(Boolean).length * min, big = values.reduce((a, v, i) => a + (small[i] ? 0 : v), 0) || 1;
-    sw = values.map((v, i) => (small[i] ? min : v / big * (360 - fixed)));
+    small = sw.map((x, i) => small[i] || x < m[i]);
+    const fixed = m.reduce((a, x, i) => a + (small[i] ? x : 0), 0), big = values.reduce((a, v, i) => a + (small[i] ? 0 : v), 0) || 1;
+    sw = values.map((v, i) => (small[i] ? m[i] : v / big * (360 - fixed)));
   }
   return sw;
 }
@@ -210,17 +210,18 @@ function ringSweeps(values, min) {
  *  own rounded, glowing arc, so it can grow on hover and be pressed. `on`
  *  lists the chosen slices (with `act`, the rest fade). A colour may be a
  *  theme variable, var(--name); a `dim` slice is faint. With `draw`, the ring
- *  grows in from the top, one slice after the next. */
-export function donut(parts, { on = [], act = '', draw = false, label = 'Spending by category' } = {}) {
+ *  grows in from the top, one slice after the next. With `wide`, a chosen slice
+ *  is drawn wider (the session's cycle ring) and held long enough to stay an arc
+ *  with its gaps open; the other slices keep their proportions. */
+export function donut(parts, { on = [], act = '', draw = false, label = 'Spending by category', wide = false } = {}) {
   const list = parts.filter(p => p.value > 0);
   const cx = 120, cy = 120, r = 86, SW = 20, cap = capDeg(SW, r), gap = list.length > 1 ? 3.4 : 0;
-  // the shortest slice still shows an arc when chosen and drawn wider, not a dot
-  const sweeps = list.length > 1 ? ringSweeps(list.map(p => p.value), 2 * capDeg(28, r) + gap + 8) : [360];
+  const big = p => wide && on.includes(p.id), wcap = capDeg(28, r);   // 28: views.css .ss-mapring .seg.on
+  const sweeps = list.length > 1 ? ringSweeps(list.map(p => p.value), list.map(p => (big(p) ? 2 * wcap + gap + 8 : 2 * cap + gap + 3))) : [360];
   const times = drawTimes(sweeps);
   let a = -90;
   const segs = list.map((p, i) => {
-    // a chosen slice is drawn 28 wide (views.css .pie .seg.on): trim it for those wider caps, so its gaps stay open
-    const [a0, a1] = list.length > 1 ? capped(a, a + sweeps[i], on.includes(p.id) ? capDeg(28, r) : cap, gap) : [-90, 269.99];
+    const [a0, a1] = list.length > 1 ? capped(a, a + sweeps[i], big(p) ? wcap : cap, gap) : [-90, 269.99];
     a += sweeps[i];
     const c = /^var\(--[a-z0-9-]+\)$/.test(p.color) ? p.color : safeColor(p.color);
     return `<path class="seg ${on.includes(p.id) ? 'on' : ''} ${p.dim ? 'dim' : ''}" pathLength="1" d="${arcPath(cx, cy, r, a0, a1)}" stroke="${c}" style="--i:${i};--d:${times[i].d}ms;--t:${times[i].dur}ms;color:${c}" data-seg="${i}" ${act ? `data-act="${act}" data-cat="${esc(p.id)}" role="button" tabindex="0" aria-pressed="${on.includes(p.id)}" aria-label="${esc(p.label)}"` : ''}><title>${esc(p.label)}</title></path>`;

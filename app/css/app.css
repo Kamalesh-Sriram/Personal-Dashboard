@@ -365,7 +365,7 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 @media (pointer: coarse) { .ss-opt { min-height: 40px; align-items: center; } }
 .ss-browse { flex: none; }
 /* Browse: the session's picker, a dialog raised over the session screen */
-.modal-back:has(> .pk) { z-index: 160; }
+#focus.open ~ #modal-root .modal-back { z-index: 160; }   /* dialogs opened from the session show above it */
 .pk .modal-b { overflow: hidden; }
 .pk-list { display: flex; flex-direction: column; gap: 2px; max-height: min(56dvh, 520px); overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 0 8px; }
 .pk-grp { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; font: inherit; cursor: pointer; text-align: left; color: var(--text-2); font-weight: 600; }
@@ -582,3 +582,5 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .lvup.target .lvup-old, .lvup.target .lvup-n b { font-size: clamp(54px, 11vw, 112px); white-space: nowrap; }
 .lvup.calm .lvup-rays, .lvup.calm .lvup-old { display: none; }
 .lvup.calm .lvup-in > *, .lvup.calm .lvup-n b, .lvup.calm .lvup-bar i { animation: fade .5s ease both; }
+.ss-pace { justify-content: flex-start; gap: 12px; margin-top: 8px; font-size: 13px; }
+.ss-pace .focus-mult { padding: 3px 8px; }

@@ -60,10 +60,17 @@ const rateRow = (p, i, rate, q, act = 'pomo.rate') => `<div class="ss-rate">
       `<button type="button" class="${rate === n ? 'on' : ''}" data-act="${act}" data-pomo="${esc(p.id)}" data-ph="${i}" data-v="${n}" aria-pressed="${rate === n}">${n}</button>`).join('')}</div>
   </div>`;
 
+/** The pencil on a listed task: a board task opens Edit task, a milestone Edit milestone; a goal task has no window. */
+function editBtn(e) {
+  if (e.kind === 'c') return `<button type="button" class="icon-btn sm" data-act="pomo.edit" data-id="${esc(e.id)}" title="Edit this task" aria-label="Edit ${esc(e.text)}">${icon('edit')}</button>`;
+  const f = E.findGoalTask(e.id);
+  return f && f.t === f.m ? `<button type="button" class="icon-btn sm" data-act="goal.msEdit" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" title="Edit this milestone" aria-label="Edit ${esc(e.text)}">${icon('edit')}</button>` : '';
+}
 function rowHtml(e, title) {
   const x = entryInfo(e);
   return `<div class="ss-row">
       <button type="button" class="ss-pick" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><i class="ss-dot" style="${x.color ? `background:${x.color}` : ''}"></i><span class="ell">${esc(e.text)}</span></button>
+      ${editBtn(e)}
       <button type="button" class="check sq" data-act="pomo.done" data-id="${esc(e.id)}" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
       <button type="button" class="icon-btn sm ss-x" data-act="pomo.remove" data-id="${esc(e.id)}" title="Take it off this session" aria-label="Take ${esc(e.text)} off this session">${icon('x')}</button>
     </div>`;
@@ -196,6 +203,9 @@ function openPicker() {
   });
 }
 
+/** The task XP multiplier if you finish now, as Lock in shows it: above 1 while you beat the estimate. */
+const multTone = m => 'focus-mult ' + (m > 1 ? 'tone-good' : m < 1 ? 'tone-bad' : 'tone-mute');
+const multHtml = card => { const m = E.paceMult(card); return `<span class="${multTone(m)}" id="ss-mult" title="Task XP multiplier if you finish now">${m.toFixed(2)}×</span>`; };
 function nowHtml(e, n) {
   if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
@@ -203,7 +213,8 @@ function nowHtml(e, n) {
   return `<div class="ss-now" style="--c:${blkVar(n)}">
       <div class="grow">
         <h4>${esc(e.text)}</h4>
-        <div class="ss-meta">${x.meta ? `${esc(x.meta)} · ` : ''}<span id="ss-spent">${fmtDur(x.ms)}</span>${est ? ` of ${fmtMins(est)}` : ''}</div>
+        <div class="ss-meta">${x.meta ? `${esc(x.meta)} · ` : ''}<span id="ss-spent">${fmtDur(x.ms)}</span></div>
+        ${est ? `<div class="focus-pace ss-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(est)}</span>${multHtml(x.card)}</div>` : ''}
         ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
         ${ms.length ? `<div class="ss-steps">${ms.map(t => `<button type="button" class="focus-sub ${t.done ? 'done' : ''}" data-act="goal.taskToggle" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="check sq ${t.done ? 'on' : ''}">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}</div>` : ''}
       </div>
@@ -333,7 +344,11 @@ function patch(el, p, now) {
   if (combo) combo.innerHTML = comboHtml(ph.k === 'f');
   const lock = el.querySelector('#ss-lock');
   if (lock) lock.textContent = lockText(lockLeft(p, now));
-  if (spent) { const sel = Pomo.selected(p), e = sel >= 0 && Pomo.entries(p)[sel]; if (e) spent.textContent = fmtDur(entryInfo(e).ms); }
+  if (spent) {
+    const sel = Pomo.selected(p), e = sel >= 0 && Pomo.entries(p)[sel], x = e && entryInfo(e), mult = el.querySelector('#ss-mult');
+    if (x) spent.textContent = fmtDur(x.ms);
+    if (mult && x && x.card) { const m = E.paceMult(x.card); mult.textContent = m.toFixed(2) + '×'; mult.className = multTone(m); }
+  }
 }
 
 /* ── presses ── */
@@ -375,6 +390,7 @@ registerActions({
   'pomo.add': (d, e, el) => addFrom(el.closest('form')),
   'pomo.pick': (d, e, el) => pick(el.closest('#ss-res').previousElementSibling, +d.i),
   'pomo.browse': () => openPicker(),
+  'pomo.edit': d => runAction('card.edit', { id: d.id }),
   'pomo.rate': d => {
     const p = cur();
     if (!p || p.id !== d.pomo) return;

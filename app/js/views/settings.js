@@ -97,7 +97,7 @@ function focusCard() {
   const fnum = (k, min, max) => `<input class="input" type="number" value="${f[k]}" min="${min}" max="${max}" data-change="foc.num" data-k="${k}" style="width:96px">`;
   return `<section class="card"><div class="card-h"><span class="eyebrow">Focus timer</span></div>
       ${row('Timer', 'A session that is open keeps the plan it started with.', segHtml('foc.mode', [['open', s.labels.lockIn], ['pomodoro', 'Pomodoro']], f.mode))}
-      ${pomo && !lad ? `${row('Preset', '', segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['custom', 'Custom']], f.preset))}
+      ${pomo && !lad ? `${row('Preset', '', segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['custom', 'Custom']], ['classic', '50-10'].includes(f.preset) ? f.preset : 'custom'))}
       ${row('Focus minutes', '', fnum('focus', 5, 120))}
       ${row('Break minutes', '', fnum('brk', 1, 60))}
       ${row('Longer break minutes', 'Set it to 0 and you always get your normal break.', fnum('longBrk', 0, 60))}

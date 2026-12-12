@@ -117,7 +117,7 @@ function lockHtml() {
   const fs = st.settings.focus;
   // the preset for the next session; one that is running keeps the plan it started with, so it hides meanwhile
   const preset = fs.mode === 'pomodoro' && !st.game.pomo
-    ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : fs.preset).replace('role="group"', 'role="group" aria-label="Pomodoro preset"') : '';
+    ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : ['classic', '50-10'].includes(fs.preset) ? fs.preset : 'custom').replace('role="group"', 'role="group" aria-label="Pomodoro preset"') : '';
   const mode = `<div class="lock-mode">${preset}${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode)}</div>`;
   return `
     ${mode}${running

@@ -320,8 +320,8 @@ export function renderSession(el) {
   if (!ph) return;
   wireSwipe(el); syncWake();
   const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field, shutNow = shut;
-  const fa = document.activeElement, keep = fa && fa !== field && el.contains(fa) && fa.dataset.act
-    ? ['act', 'id', 'ms'].filter(k => fa.dataset[k]).map(k => `[data-${k}="${CSS.escape(fa.dataset[k])}"]`).join('') : '';
+  // the focused control is found again after the redraw by all its data-* attributes (a step, a task, a rating)
+  const fa = document.activeElement, keep = fa && fa !== field && el.contains(fa) && fa.dataset.act ? { ...fa.dataset } : null;
   const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
@@ -343,7 +343,10 @@ export function renderSession(el) {
   wireAdd(form);
   if (typed) form.elements.text.value = typed;
   if (had) { shut = shutNow; form.elements.text.focus(); shut = shutNow; drawResults(form); }
-  else if (keep) el.querySelector(keep)?.focus();
+  else if (keep) {
+    const sel = Object.entries(keep).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
+    [...el.querySelectorAll(sel)].find(x => Object.keys(x.dataset).length === Object.keys(keep).length)?.focus();
+  }
   sig = signature(p, now); lastSec = -1;
   lastLeft = { k: '', ms: 0 };   // reopening after a block ran out while hidden plays nothing (tickSession sounds before it redraws)
   patch(el, p, now);

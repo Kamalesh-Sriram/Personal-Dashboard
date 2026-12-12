@@ -912,3 +912,15 @@ test('cycleMap shows the normal break after the last step of a ladder with no lo
   const p = sess(plan, [fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10), fphase(t0 + 60 * MIN, 40, { step: 1 }), { ...bphase(t0 + 100 * MIN, 8), end: null }]);
   assert.deepEqual(mapOf(cycleMap(p, t0 + 101 * MIN)), ['f50:done', 'b10:done', 'f40:done', 'b10:now']);
 });
+test('ringSweeps scales the minimums down when they would not fit, keeping the chosen slice larger', () => {
+  const sw = ringSweeps(Array(18).fill(10), [...Array(17).fill(19.7), 30.1]);
+  assert.ok(Math.abs(sw.reduce((a, x) => a + x, 0) - 360) < 1e-6);
+  assert.ok(sw[17] > sw[0]);
+});
+test('ladderRing keeps a 5-minute break an arc, not a dot', () => {
+  const plan = planFrom({ ...F(), ladder: { on: true, steps: [50, 40, 30, 20, 10], brk: 5, longBrk: 20 } });
+  const p = sess(plan, [{ ...fphase(t0, 50, { step: 0 }), end: null }]);
+  const svg = ladderRing(ringSegments(p, t0), { label: 'x' });
+  const arcs = [...svg.matchAll(/<path d="M([\d.]+) ([\d.]+)A\S+ \S+ \S+ \S+ \S+ ([\d.]+) ([\d.]+)"/g)];
+  assert.ok(arcs.every(m => Math.hypot(m[3] - m[1], m[4] - m[2]) > 1), 'every arc has length');
+});

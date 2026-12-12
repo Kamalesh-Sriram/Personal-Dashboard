@@ -63,9 +63,13 @@ export function ladderRing(segs, { label = '' } = {}) {
   const cx = 120, cy = 120, r = 94, gap = 3.2, rad = a => a * Math.PI / 180;
   const paths = [];
   let tip = '';
-  for (const s of segs) {
-    const sw = 16, cap = capDeg(sw, r);   // breaks as wide as blocks, like the session's cycle ring
-    const [a0, a1] = capped(s.from * 360 - 90, s.to * 360 - 90, cap, gap);
+  const sw = 16, cap = capDeg(sw, r);   // breaks as wide as blocks, like the session's cycle ring
+  // a ladder's short breaks get a minimum share, so each stays an arc rather than a dot
+  const sweeps = segs.length > 1 ? ringSweeps(segs.map(s => s.to - s.from), 2 * cap + gap + 3) : segs.map(s => (s.to - s.from) * 360);
+  let at = segs.length ? segs[0].from * 360 - 90 : -90;
+  segs.forEach((s, i) => {
+    const [a0, a1] = capped(at, at + sweeps[i], cap, gap);
+    at += sweeps[i];
     const col = s.state === 'over' ? 'var(--over)' : s.k === 'f' ? `var(--blk-${s.ci + 1})` : 'var(--brk)';
     const w = sw + (s.state === 'over' ? 2 : 0);
     const arc = (b1, extra) => `<path d="${arcPath(cx, cy, r, a0, b1)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
@@ -79,7 +83,7 @@ export function ladderRing(segs, { label = '' } = {}) {
       const t = rad(a1 + cap);
       tip = `<circle class="tip" cx="${(cx + (r + 16) * Math.cos(t)).toFixed(2)}" cy="${(cy + (r + 16) * Math.sin(t)).toFixed(2)}" r="3.2" fill="var(--text)"/>`;
     } else paths.push(arc(a1, `stroke-opacity="${s.state === 'done' || s.state === 'over' ? .45 : s.k === 'f' ? .2 : .22}"`));
-  }
+  });
   return `<svg viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--card-3)" stroke-width="16" opacity=".3"/>
     <circle cx="${cx}" cy="${cy}" r="${r - 22}" fill="none" stroke="var(--line)" stroke-width="1"/>
@@ -197,7 +201,8 @@ export function shareBar(parts) {
  *  dot; the rest share what is left in proportion. */
 export function ringSweeps(values, min) {
   const n = values.length, total = values.reduce((a, v) => a + v, 0) || 1, m = values.map((_, i) => (Array.isArray(min) ? min[i] : min));
-  if (m.reduce((a, x) => a + x, 0) >= 360) return values.map(() => 360 / n);
+  const need = m.reduce((a, x) => a + x, 0);
+  if (need >= 360) return m.map(x => x * 360 / need);   // too many to fit: every minimum scaled down alike
   let small = values.map(() => false), sw = values.map(v => v / total * 360);
   for (let k = 0; k < 6; k++) {
     small = sw.map((x, i) => small[i] || x < m[i]);
@@ -216,7 +221,7 @@ export function ringSweeps(values, min) {
 export function donut(parts, { on = [], act = '', draw = false, label = 'Spending by category', wide = false } = {}) {
   const list = parts.filter(p => p.value > 0);
   const cx = 120, cy = 120, r = 86, SW = 20, cap = capDeg(SW, r), gap = list.length > 1 ? 3.4 : 0;
-  const big = p => wide && on.includes(p.id), wcap = capDeg(28, r);   // 28: views.css .ss-mapring .seg.on
+  const big = p => wide && on.includes(p.id), wcap = capDeg(28, r);   // 28: views.css .pie .seg.on
   const sweeps = list.length > 1 ? ringSweeps(list.map(p => p.value), list.map(p => (big(p) ? 2 * wcap + gap + 8 : 2 * cap + gap + 3))) : [360];
   const times = drawTimes(sweeps);
   let a = -90;

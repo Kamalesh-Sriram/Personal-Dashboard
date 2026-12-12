@@ -365,7 +365,7 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 @media (pointer: coarse) { .ss-opt { min-height: 40px; align-items: center; } }
 .ss-browse { flex: none; }
 /* Browse: the session's picker, a dialog raised over the session screen */
-#focus.open ~ #modal-root .modal-back { z-index: 160; }
+.modal-back:has(> .pk) { z-index: 160; }
 .pk .modal-b { overflow: hidden; }
 .pk-list { display: flex; flex-direction: column; gap: 2px; max-height: min(56dvh, 520px); overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 0 8px; }
 .pk-grp { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; font: inherit; cursor: pointer; text-align: left; color: var(--text-2); font-weight: 600; }

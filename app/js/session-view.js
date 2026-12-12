@@ -188,7 +188,11 @@ function openPicker() {
       for (const k of pk.ticked) if (Pomo.addEntry(k[0] === 'c' ? { c: k.slice(2) } : { t: k.slice(2) }) < 0) break;
       redraw();
     },
-    onClose: () => { pk = null; }
+    onClose: () => {
+      pk = null;
+      // Add redraws the session, so the Browse button the dialog would hand focus back to is gone
+      setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || a.closest('#modal-root')) document.querySelector('#focus [data-act="pomo.browse"]')?.focus(); });
+    }
   });
 }
 

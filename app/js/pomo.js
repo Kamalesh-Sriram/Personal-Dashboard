@@ -42,7 +42,8 @@ function runEntry(p, i, blk) {
   const e = i >= 0 ? p.list[i] : null;
   if (e && e.c) {
     const f = E.findCard(e.c);
-    if (f) return E.startActivity(E.activityForCard(f.card, true).id, { cardId: e.c, blk });
+    const gt = E.findGoalTask(f && f.card.goalTask) ? f.card.goalTask : null;   // sent over from a goal: its time counts there too
+    if (f) return E.startActivity(E.activityForCard(f.card, true).id, { cardId: e.c, taskId: gt, blk });
   } else if (e) {
     const f = E.findGoalTask(e.t);
     if (f) return E.startActivity(E.activityForGoal(f.g, true).id, { taskId: e.t, blk });

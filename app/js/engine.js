@@ -57,14 +57,21 @@ function memo(key, fn) {
   if (_memo.size > 600) _memo.clear();          // live keys are per-second; never let them pile up
   const v = fn(); _memo.set(key, v); return v;
 }
+/** Board cards sent over from a goal, card id to goal task id. */
+function cardGoalTasks() {
+  const m = new Map();
+  Object.values(S().cards).forEach(col => (col || []).forEach(c => { if (c.goalTask) m.set(c.id, c.goalTask); }));
+  return m;
+}
 function index() {
   if (_idx) return _idx;
-  const byDate = new Map(), byCard = new Map(), byTask = new Map();
+  const byDate = new Map(), byCard = new Map(), byTask = new Map(), linked = cardGoalTasks();
   S().activities.forEach(a => (a.sessions || []).forEach(s => {
     if (!byDate.has(s.date)) byDate.set(s.date, []);
     byDate.get(s.date).push({ a, s });
     if (s.cardId) byCard.set(s.cardId, (byCard.get(s.cardId) || 0) + s.dur);
-    if (s.taskId) { if (!byTask.has(s.taskId)) byTask.set(s.taskId, []); byTask.get(s.taskId).push(s); }
+    const task = s.taskId || linked.get(s.cardId);     // older Pomodoro sessions on a card from a goal carry only the card
+    if (task) { if (!byTask.has(task)) byTask.set(task, []); byTask.get(task).push(s); }
   }));
   _idx = { byDate, byCard, byTask };
   return _idx;
@@ -124,7 +131,7 @@ export function taskMs(taskId, since = null) {
   let ms = 0;
   (index().byTask.get(taskId) || []).forEach(s => { if (!since || s.date >= since) ms += s.dur; });
   const a = runningActivity();
-  if (a && a.runTaskId === taskId) ms += clamp(Date.now() - a.lastStart, 0, MAX_RUN_MS);
+  if (a && (a.runTaskId || cardGoalTasks().get(a.runCardId)) === taskId) ms += clamp(Date.now() - a.lastStart, 0, MAX_RUN_MS);
   return ms;
 }
 export function findGoalTask(id) {

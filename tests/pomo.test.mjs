@@ -924,3 +924,20 @@ test('ladderRing keeps a 5-minute break an arc, not a dot', () => {
   const arcs = [...svg.matchAll(/<path d="M([\d.]+) ([\d.]+)A\S+ \S+ \S+ \S+ \S+ ([\d.]+) ([\d.]+)"/g)];
   assert.ok(arcs.every(m => Math.hypot(m[3] - m[1], m[4] - m[2]) > 1), 'every arc has length');
 });
+
+/* ── time on goals: a board card sent over from a goal ── */
+test('a session on a card sent over from a goal logs to the goal task too', () => {
+  pfresh({ today: [card('c1', 'From goal', { goalTask: 'gt1' }), card('c2', 'Two')] });
+  P.startSession();
+  assert.equal(run().runCardId, 'c1');
+  assert.equal(run().runTaskId, 'gt1');
+});
+
+test('past card-only sessions on a goal-linked card count for the goal task, once', () => {
+  pfresh({ today: [card('c1', 'From goal', { goalTask: 'gt1' }), card('c2', 'Two')] });
+  const study = S().activities.find(a => a.id === 'study');
+  study.sessions.push(esess(9, 0, 9, 25, { cardId: 'c1' }), esess(10, 0, 10, 10, { cardId: 'c1', taskId: 'gt1' }), esess(11, 0, 11, 5, { cardId: 'c2' }));
+  E.invalidate();
+  assert.equal(E.taskMs('gt1'), 35 * MIN);
+  assert.equal(E.cardMs('c1'), 35 * MIN);
+});

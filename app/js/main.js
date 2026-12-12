@@ -117,6 +117,8 @@ function renderView(entering = false) {
   if (!entering) root.querySelectorAll('input[data-fk], textarea[data-fk]').forEach(el => { if (el.value !== el.defaultValue) typed[el.dataset.fk] = el.value; });
   const ae = document.activeElement;
   const fk = ae && root.contains(ae) && ae.dataset ? ae.dataset.fk : null;
+  // a focused button (no data-fk) is found again by all its data-* values, so focus does not drop to the page
+  const keep = !fk && ae && root.contains(ae) && ae.dataset && ae.dataset.act ? { ...ae.dataset } : null;
   const before = entering ? null : fx.snapshot(root);
   root.className = 'view' + (view.wide ? ' wide' : '');
   // charts read this to draw themselves in, with their own class that outlasts
@@ -129,6 +131,9 @@ function renderView(entering = false) {
   if (fk) {
     const el = root.querySelector(`[data-fk="${CSS.escape(fk)}"]`);
     if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch { /* not a text field */ } }
+  } else if (keep && !root.contains(ae)) {
+    const sel = Object.entries(keep).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
+    [...root.querySelectorAll(sel)].find(x => Object.keys(x.dataset).length === Object.keys(keep).length)?.focus({ preventScroll: true });
   }
   fx.afterRender(root);
   if (entering) fx.enter(root); else fx.glide(root, before, { hold: ui.flipHold || 0 });

@@ -22,11 +22,11 @@ export const wholeIn = (text, min, max) => Math.min(max, Math.max(min, Math.roun
 
 /** Copy the settings into a plan, so a running session ignores later changes. */
 export function planFrom(fs) {
-  const base = PRESETS[fs.preset] || fs;
+  const base = PRESETS[fs.preset] || fs, w = Math.round;   // a fraction from an older copy or an import: a fractional 'every' never brings the long break
   return {
     kind: fs.ladder && fs.ladder.on ? 'ladder' : 'preset',
-    focus: base.focus, brk: base.brk, longBrk: base.longBrk, every: base.every,
-    steps: [...fs.ladder.steps], ladderBrk: fs.ladder.brk, ladderLongBrk: fs.ladder.longBrk
+    focus: w(base.focus), brk: w(base.brk), longBrk: w(base.longBrk), every: w(base.every),
+    steps: [...fs.ladder.steps], ladderBrk: w(fs.ladder.brk), ladderLongBrk: w(fs.ladder.longBrk)
   };
 }
 

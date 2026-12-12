@@ -952,3 +952,8 @@ test('a ladder\'s break after the last step shows as one full arc, not an empty 
   assert.deepEqual([s[0].k, s[0].from, s[0].to, s[0].state, s[0].open], ['b', 0, 1, 'cur', true]);
   assert.ok(Math.abs(s[0].left - 0.5) < 1e-9);
 });
+
+test('a plan takes whole numbers even when the settings hold a fraction', () => {
+  const p = planFrom({ ...F(), preset: 'custom', focus: 24.6, brk: 4.6, longBrk: 14.6, every: 2.5, ladder: { ...F().ladder, brk: 9.6, longBrk: 19.6 } });
+  assert.deepEqual([p.focus, p.brk, p.longBrk, p.every, p.ladderBrk, p.ladderLongBrk], [25, 5, 15, 3, 10, 20]);
+});

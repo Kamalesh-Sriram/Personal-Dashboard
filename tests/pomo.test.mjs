@@ -709,7 +709,7 @@ test('an open overrun break is bright with a tip; a closed one is a done arc', (
   ]);
   const open = ladderRing(ringSegments(mkp(null), t0 + 70 * MIN), { label: 'x' });
   const brk = open.split('<path').find(x => x.includes('var(--over)'));
-  assert.ok(brk.includes('class="cur"') && !brk.includes('stroke-opacity') && brk.includes('stroke-width="9"'));
+  assert.ok(brk.includes('class="cur"') && !brk.includes('stroke-opacity') && brk.includes('stroke-width="18"'));
   assert.ok(open.includes('class="tip"'));
   const closed = ladderRing(ringSegments(mkp(t0 + 70 * MIN), t0 + 80 * MIN), { label: 'x' });
   const cb = closed.split('<path').find(x => x.includes('var(--over)'));

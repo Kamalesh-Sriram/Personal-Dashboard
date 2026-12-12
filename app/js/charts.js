@@ -64,7 +64,7 @@ export function ladderRing(segs, { label = '' } = {}) {
   const paths = [];
   let tip = '';
   for (const s of segs) {
-    const sw = s.k === 'f' ? 16 : 7, cap = capDeg(sw, r);
+    const sw = 16, cap = capDeg(sw, r);   // breaks as wide as blocks, like the session's cycle ring
     const [a0, a1] = capped(s.from * 360 - 90, s.to * 360 - 90, cap, gap);
     const col = s.state === 'over' ? 'var(--over)' : s.k === 'f' ? `var(--blk-${s.ci + 1})` : 'var(--brk)';
     const w = sw + (s.state === 'over' ? 2 : 0);

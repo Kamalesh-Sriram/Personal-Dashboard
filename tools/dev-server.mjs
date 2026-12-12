@@ -1,6 +1,7 @@
 /* Zero-dependency static server for local development.
 
      node tools/dev-server.mjs            → http://localhost:5173
+     HOST=0.0.0.0 node tools/dev-server.mjs → also reachable from a phone on the same Wi-Fi
 
    Serves the ./app folder exactly as Netlify will. The Netlify functions
    (sync config, push) are not emulated here: use `netlify dev` when you
@@ -37,4 +38,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`Dashboard dev server → http://localhost:${PORT}`));
+}).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Dashboard dev server → http://${process.env.HOST ? '<this PC>' : 'localhost'}:${PORT}`));   // HOST=0.0.0.0 lets a phone on the same Wi-Fi reach it

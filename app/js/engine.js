@@ -73,7 +73,7 @@ function index() {
     const task = s.taskId || linked.get(s.cardId);     // older Pomodoro sessions on a card from a goal carry only the card
     if (task) { if (!byTask.has(task)) byTask.set(task, []); byTask.get(task).push(s); }
   }));
-  _idx = { byDate, byCard, byTask };
+  _idx = { byDate, byCard, byTask, linked };
   return _idx;
 }
 
@@ -131,7 +131,7 @@ export function taskMs(taskId, since = null) {
   let ms = 0;
   (index().byTask.get(taskId) || []).forEach(s => { if (!since || s.date >= since) ms += s.dur; });
   const a = runningActivity();
-  if (a && (a.runTaskId || cardGoalTasks().get(a.runCardId)) === taskId) ms += clamp(Date.now() - a.lastStart, 0, MAX_RUN_MS);
+  if (a && (a.runTaskId || index().linked.get(a.runCardId)) === taskId) ms += clamp(Date.now() - a.lastStart, 0, MAX_RUN_MS);
   return ms;
 }
 export function findGoalTask(id) {

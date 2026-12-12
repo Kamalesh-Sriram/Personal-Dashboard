@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session task picker: mockup (2026-12-12)</title>
+<style>
+  body { margin: 0; padding: 32px 24px 60px; background: #16181b; color: #e6e9ec; font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+  h2 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+  .subtitle { margin: 0 0 8px; color: #9aa3ab; max-width: 980px; }
+  .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8a939b; margin-bottom: 8px; }
+  .wrap { display: flex; gap: 34px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 18px; }
+
+  /* phone: the session screen dimmed behind a bottom sheet */
+  .phone { position: relative; width: 360px; height: 760px; border-radius: 36px; overflow: hidden; box-sizing: border-box;
+    background: radial-gradient(120% 60% at 50% 0%, #0d2228 0%, #080a0d 62%); border: 1px solid #1b2a30; box-shadow: 0 30px 60px -30px #000;
+    font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; color: #E2EAEE; }
+  .behind { padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; opacity: .35; }
+  .pd-t { font: 600 46px/1 "JetBrains Mono", Consolas, monospace; text-align: center; margin: 40px 0 30px; }
+  .pd-row { padding: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05); }
+  .addrow { display: flex; gap: 8px; }
+  .addrow .f { flex: 1; padding: 11px 12px; border-radius: 12px; border: 1px dashed rgba(255,255,255,.12); color: #62777e; font-size: 13px; }
+  .browse { padding: 0 14px; border-radius: 12px; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: #bdeef8;
+    background: rgba(43,212,240,.08); border: 1px solid rgba(43,212,240,.4); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 84%; border-radius: 20px 20px 0 0; background: #0c1116; border-top: 1px solid #1f2d34;
+    display: flex; flex-direction: column; }
+  .grab { width: 38px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); margin: 8px auto 0; }
+
+  /* the picker itself, shared by phone and desktop */
+  .pk-h { display: flex; align-items: center; padding: 12px 18px 4px; }
+  .pk-h h3 { margin: 0 auto 0 0; font: 650 17px/1.25 Inter, sans-serif; }
+  .x { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #8ea6ad; }
+  .filter { margin: 8px 18px 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid #2BD4F0; color: #E2EAEE; font-size: 14px; }
+  .filter span { color: #8aa0a7; }
+  .pk-b { flex: 1; overflow: hidden; padding: 0 10px; display: flex; flex-direction: column; gap: 2px; }
+  .grp { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; font: 600 11px/1 Rajdhani, "Segoe UI", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #7fa3ad; }
+  .grp .n { margin-left: auto; font: 500 12px/1 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: #8aa0a7; }
+  .chev { width: 14px; color: #8aa0a7; font-size: 11px; }
+  .row { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 0 8px; border-radius: 10px; }
+  .row.sub { padding-left: 30px; } .row.sub2 { padding-left: 52px; }
+  .row.on { background: rgba(43,212,240,.07); }
+  .row.in { opacity: .45; }
+  .row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .m { font-size: 12px; color: #7f969d; flex: none; }
+  .row .ms { font-weight: 600; }
+  .cb { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid rgba(255,255,255,.25); flex: none; display: grid; place-items: center; }
+  .cb.on { background: rgba(43,212,240,.85); border-color: transparent; }
+  .cb.on::after, .cb.dis::after { content: ""; width: 8px; height: 4px; border-left: 2px solid #071014; border-bottom: 2px solid #071014; transform: rotate(-45deg) translate(1px,-1px); }
+  .cb.dis { background: rgba(255,255,255,.3); border-color: transparent; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .pk-f { display: flex; gap: 10px; align-items: center; padding: 12px 18px 22px; border-top: 1px solid #172128; }
+  .pk-f .cancel { color: #9fb3b9; font-weight: 600; padding: 11px 14px; }
+  .go { margin-left: auto; padding: 11px 18px; border-radius: 12px; font-weight: 600; color: #d8f7fd;
+    background: rgba(43,212,240,.14); border: 1px solid rgba(43,212,240,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+
+  /* desktop: the session screen with a panel on the right */
+  .desk { position: relative; width: 860px; height: 560px; border-radius: 14px; overflow: hidden; background: radial-gradient(90% 70% at 35% 0%, #0d2228 0%, #080a0d 62%);
+    border: 1px solid #1b2a30; font: 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif; color: #E2EAEE; }
+  .desk .behind { width: 420px; margin: 0 0 0 60px; }
+  .panel { position: absolute; top: 0; right: 0; bottom: 0; width: 380px; background: #0c1116; border-left: 1px solid #1f2d34; display: flex; flex-direction: column; box-shadow: -30px 0 60px -30px #000; }
+  .panel .pk-h { padding-top: 18px; }
+  .note { max-width: 980px; margin: 26px auto 0; color: #9aa3ab; font-size: 13.5px; }
+  .note li { margin: 4px 0; }
+</style></head><body>
+<h2>Session task picker</h2>
+<p class="subtitle">A Browse button beside Add a task opens everything you could work on, grouped the way the app already groups it. Tick as many as you like, then add them in one go.</p>
+
+<div class="wrap">
+  <div><div class="label">Phone · bottom sheet</div>
+  <div class="phone">
+    <div class="behind">
+      <div class="pd-t">18:42</div>
+      <div class="pd-row">Email supervisor</div>
+      <div class="pd-row">Draft chapter 3 intro</div>
+      <div class="addrow"><div class="f">Add a task</div><div class="browse">Browse</div></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="pk-h"><h3>Add to this session</h3><div class="x">✕</div></div>
+      <div class="filter"><span>Filter</span></div>
+      <div class="pk-b">
+        <div class="grp"><span class="chev">▾</span>Today<span class="n">4</span></div>
+        <div class="row in"><i class="cb dis"></i><i class="dot" style="background:#6FB1F0"></i><span class="t">Email supervisor</span><span class="m">In session</span></div>
+        <div class="row on"><i class="cb on"></i><i class="dot" style="background:#F2A65A"></i><span class="t">Invoice Evaraah Luxe</span><span class="m">30m</span></div>
+        <div class="row"><i class="cb"></i><i class="dot" style="background:#3FE0A0"></i><span class="t">Leg day prep</span><span class="m">15m</span></div>
+        <div class="row on"><i class="cb on"></i><i class="dot" style="background:#6FB1F0"></i><span class="t">Read two papers</span><span class="m">1h</span></div>
+        <div class="grp"><span class="chev">▸</span>This week<span class="n">7</span></div>
+        <div class="grp"><span class="chev">▸</span>Backlog<span class="n">12</span></div>
+        <div class="grp"><span class="chev">▾</span>Goals</div>
+        <div class="row"><span class="chev">▾</span><i class="dot" style="background:#8B7CF6"></i><span class="t">Finish the thesis</span></div>
+        <div class="row sub on"><i class="cb on"></i><span class="t ms">Chapter 3 draft</span></div>
+        <div class="row sub2"><i class="cb"></i><span class="t">Method section</span></div>
+        <div class="row sub2"><i class="cb"></i><span class="t">Results tables</span></div>
+        <div class="row sub"><span class="chev">▸</span><span class="t ms">Chapter 4 outline</span></div>
+      </div>
+      <div class="pk-f"><span class="cancel">Cancel</span><span class="go">Add 3 to session</span></div>
+    </div>
+  </div></div>
+
+  <div><div class="label">Desktop · side panel, filtered</div>
+  <div class="desk">
+    <div class="behind">
+      <div class="pd-t">18:42</div>
+      <div class="pd-row">Email supervisor</div>
+      <div class="addrow"><div class="f">Add a task</div><div class="browse">Browse</div></div>
+    </div>
+    <div class="panel">
+      <div class="pk-h"><h3>Add to this session</h3><div class="x">✕</div></div>
+      <div class="filter">chap</div>
+      <div class="pk-b">
+        <div class="grp"><span class="chev">▾</span>This week<span class="n">1</span></div>
+        <div class="row"><i class="cb"></i><i class="dot" style="background:#6FB1F0"></i><span class="t">Draft chapter 3 intro</span><span class="m">45m</span></div>
+        <div class="grp"><span class="chev">▾</span>Goals</div>
+        <div class="row"><span class="chev">▾</span><i class="dot" style="background:#8B7CF6"></i><span class="t">Finish the thesis</span></div>
+        <div class="row sub on"><i class="cb on"></i><span class="t ms">Chapter 3 draft</span></div>
+        <div class="row sub"><i class="cb"></i><span class="t ms">Chapter 4 outline</span></div>
+      </div>
+      <div class="pk-f"><span class="cancel">Cancel</span><span class="go">Add 1 to session</span></div>
+    </div>
+  </div></div>
+</div>
+
+<ul class="note">
+  <li>Today is open; the other board columns start collapsed. Goals open to milestones, milestones open to their tasks. A filter opens every group that has a match.</li>
+  <li>Anything already in the session shows ticked and greyed. Done items are left out.</li>
+  <li>Estimates show on board tasks only: goal tasks and milestones have no estimate today.</li>
+  <li>Rows are 44 px tall, every row is a real checkbox, and Escape closes it.</li>
+</ul>
+</body></html>

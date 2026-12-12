@@ -363,6 +363,29 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .ss-opt[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 @media (hover: hover) and (pointer: fine) { .ss-opt:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); } }
 @media (pointer: coarse) { .ss-opt { min-height: 40px; align-items: center; } }
+.ss-browse { flex: none; }
+/* Browse: the session's picker, a dialog raised over the session screen */
+#focus.open ~ #modal-root .modal-back { z-index: 160; }
+.pk .modal-b { overflow: hidden; }
+.pk-list { display: flex; flex-direction: column; gap: 2px; max-height: min(56dvh, 520px); overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 0 8px; }
+.pk-grp { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; font: inherit; cursor: pointer; text-align: left; color: var(--text-2); font-weight: 600; }
+.pk-grp svg { width: 14px; height: 14px; flex: none; color: var(--text-3); transition: transform .15s; }
+.pk-grp[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.pk-n { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--text-3); }
+.pk-in { display: flex; flex-direction: column; gap: 2px; }
+.pk-in[hidden] { display: none; }
+.pk-row { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 0 10px 0 30px; border-radius: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pk-row .ell { flex: 1; min-width: 0; }
+.pk-row .ss-meta { margin: 0; flex: none; }
+.pk-row.mile .ell { font-weight: 600; }
+.pk-row.sub { padding-left: 52px; }
+.pk-row:has(input:checked:not(:disabled)) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.pk-row:has(input:disabled) { cursor: default; color: var(--text-3); }
+.pk-row input:disabled { opacity: .6; cursor: default; }
+.pk-ms { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.pk-ms > .pk-grp { width: auto; flex-direction: row-reverse; }
+.pk-ms > .pk-in { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .pk-row:hover, .pk-grp:hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
 .ss-foot { margin-top: auto; padding-top: 8px; }
 .ss-stop { width: 100%; height: 44px; background: transparent; color: var(--text-2); }
 .ss-hint { margin-bottom: 8px; text-align: center; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }

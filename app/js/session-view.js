@@ -6,9 +6,9 @@
 import { S, save } from './store.js';
 import * as E from './engine.js';
 import * as Pomo from './pomo.js';
-import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments, findAddable } from './pomocalc.js';
+import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments, findAddable, browseAddable } from './pomocalc.js';
 import { ladderRing } from './charts.js';
-import { registerActions, runAction } from './ui.js';
+import { registerActions, runAction, openModal } from './ui.js';
 import { icon } from './icons.js';
 import { esc, today, fmtTimer, fmtDur, fmtMins, fmtClock, safeColor } from './util.js';
 import * as fx from './fx.js';
@@ -72,6 +72,7 @@ const listHtml = (label, rows, title) => (rows.length ? `<div class="eyebrow ss-
 const addHtml = `<form class="ss-add" data-pomo-add>
     <input class="input" name="text" placeholder="Add a task" maxlength="200" autocomplete="off" aria-label="Add a task to this session" role="combobox" aria-expanded="false" aria-controls="ss-res" aria-autocomplete="list">
     <button type="button" class="icon-btn sm" data-act="pomo.add" aria-label="Add the task">${icon('plus')}</button>
+    <button type="button" class="btn sm ss-browse" data-act="pomo.browse" aria-haspopup="dialog">Browse</button>
   </form><div class="ss-res" id="ss-res" role="listbox" aria-label="Tasks you can add" hidden></div>`;
 
 /* ── the Add a task field's list: what you already have, then a new task ── */
@@ -120,6 +121,75 @@ function wireAdd(form) {
     else if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); e.stopPropagation(); shut = true; drawResults(form); }
   });
   box.addEventListener('mousedown', e => e.preventDefault());   // a tap picks without taking focus off the field
+}
+
+/* ── Browse: every open task, grouped, ticked several at a time. It lives in #modal-root, outside the
+   overlay that redraws, and holds only ids: what it adds is looked up when Add is pressed. ── */
+let pk = null;   // { ticked: Set of 'c:id' / 't:id', open: Set of group keys, q }
+function pickRow(key, text, listed, { color = '', meta = '', cls = '' } = {}) {
+  const on = listed || pk.ticked.has(key);
+  return `<label class="pk-row ${cls}"><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} ${listed ? 'disabled' : ''}>${
+    color ? `<i class="ss-dot" style="background:${safeColor(color)}"></i>` : ''}<span class="ell">${esc(text)}</span>${
+    listed ? '<span class="ss-meta">In session</span>' : meta ? `<span class="ss-meta">${meta}</span>` : ''}</label>`;
+}
+function pickGroup(key, head, body, count = '') {
+  const o = !!pk.q.trim() || pk.open.has(key);
+  return `<button type="button" class="pk-grp" data-pk-open="${esc(key)}" aria-expanded="${o}">${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
+    <div class="pk-in" ${o ? '' : 'hidden'}>${body}</div>`;
+}
+function pickerHtml() {
+  const p = cur();
+  if (!p) return '';
+  const r = browseAddable(S(), p, pk.q);
+  const cols = r.cols.map(k => pickGroup('col:' + k.id, `<span>${esc(k.name)}</span>`,
+    k.items.map(x => pickRow('c:' + x.c, x.text, x.listed, { color: x.color, meta: x.est ? fmtMins(x.est) : '' })).join(''), k.items.length));
+  const goals = r.goals.map(g => pickGroup('goal:' + g.id, `<i class="ss-dot" style="background:${safeColor(g.color, '')}"></i><span>${esc(g.name)}</span>`,
+    g.ms.map(m => (m.tasks.length
+      ? `<div class="pk-ms">${pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' })}${pickGroup('ms:' + m.t, `<span class="sr">Tasks under ${esc(m.name)}</span>`,
+        m.tasks.map(x => pickRow('t:' + x.t, x.name, x.listed, { cls: 'sub' })).join(''), m.tasks.length)}</div>`
+      : pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' }))).join('')));
+  return cols.join('') + goals.join('') || '<p class="ss-hint">Nothing matches that.</p>';
+}
+function drawPicker(el) {
+  const list = el.querySelector('.pk-list'), go = el.querySelector('.modal-f [type=submit]'), n = pk.ticked.size;
+  list.innerHTML = pickerHtml();
+  go.textContent = n ? `Add ${n} to session` : 'Add to session';
+  go.disabled = !n;
+}
+function openPicker() {
+  if (!cur()) return;
+  pk = { ticked: new Set(), open: new Set(['col:today']), q: '' };
+  openModal({
+    title: 'Add to this session', submit: 'Add to session',
+    body: '<input class="input" name="q" placeholder="Filter" maxlength="80" autocomplete="off" aria-label="Filter your tasks"><div class="pk-list"></div>',
+    onMount: el => {
+      el.classList.add('pk');
+      drawPicker(el);
+      el.addEventListener('input', e => { if (e.target.name === 'q') { pk.q = e.target.value; drawPicker(el); } });
+      el.addEventListener('change', e => {
+        const k = e.target.dataset.key;
+        if (!k) return;
+        if (e.target.checked) pk.ticked.add(k); else pk.ticked.delete(k);
+        drawPicker(el);
+        el.querySelector(`[data-key="${CSS.escape(k)}"]`)?.focus();
+      });
+      el.addEventListener('click', e => {
+        const b = e.target.closest('[data-pk-open]');
+        if (!b) return;
+        const k = b.dataset.pkOpen;
+        if (pk.open.has(k)) pk.open.delete(k); else pk.open.add(k);
+        drawPicker(el);
+        el.querySelector(`[data-pk-open="${CSS.escape(k)}"]`)?.focus();
+      });
+    },
+    onSubmit: () => {
+      if (!pk.ticked.size) return false;
+      // the session may have ended while the picker was open: addEntry then returns -1
+      for (const k of pk.ticked) if (Pomo.addEntry(k[0] === 'c' ? { c: k.slice(2) } : { t: k.slice(2) }) < 0) break;
+      redraw();
+    },
+    onClose: () => { pk = null; }
+  });
 }
 
 function nowHtml(e, n) {
@@ -298,6 +368,7 @@ registerActions({
   'pomo.remove': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.removeEntry(i); redraw(); } },
   'pomo.add': (d, e, el) => addFrom(el.closest('form')),
   'pomo.pick': (d, e, el) => pick(el.closest('#ss-res').previousElementSibling, +d.i),
+  'pomo.browse': () => openPicker(),
   'pomo.rate': d => {
     const p = cur();
     if (!p || p.id !== d.pomo) return;

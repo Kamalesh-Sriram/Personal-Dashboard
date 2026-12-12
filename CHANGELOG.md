@@ -7,6 +7,7 @@ Each entry may end with an **After updating** line: something to do once, after 
 ### Added
 
 - **Pomodoro sessions, as an alternative to Lock in:** switch the timer under Settings > Day & scoring > Focus timer. Pick Classic 25/5, 50/10, 52/17 or your own lengths, or turn on the ladder (blocks that step down, 50, 40, 30, 20, 10, with a 10 minute break between). Lock in then opens a session with its own task list: finishing a task moves to the next while the countdown carries on, and each finished task adds a link to your combo. At the end of a block you rate your focus, then keep going or take a break sized to the work. Breaks are earned and keep your combo, and one that runs past its end plus the grace minutes counts as an escape. Your phone is told when a block ends, when a break ends and when the grace runs out. On a phone, swipe a task left to take it off the session, and the screen can stay on while a block runs. Lock in stays the default and works as before.
+- **Browse your tasks from a session:** next to Add a task, Browse opens everything you could work on: your board by column, then each goal with its milestones and their tasks. Tick as many as you like and add them in one go. What is already in the session shows ticked, and the filter at the top narrows the list as you type.
 
 ### Changed
 

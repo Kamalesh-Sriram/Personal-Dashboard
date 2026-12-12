@@ -7,7 +7,7 @@ import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
-import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable } from '../app/js/pomocalc.js';
+import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable, browseAddable } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
 const F = () => defaultSettings().focus;
@@ -824,4 +824,37 @@ test('findAddable with no text suggests Today cards only', () => {
   const r = findAddable(addState(), { list: [{ c: 'c2' }] }, '  ');
   assert.deepEqual(r.tasks.map(x => x.id), ['c1']);
   assert.deepEqual(r.goals, []);
+});
+
+/* ── browseAddable: the session's Browse picker ── */
+const browseState = () => ({
+  ...addState(),
+  columns: [{ id: 'today', name: 'Today' }, { id: 'backlog', name: 'Backlog' }, { id: 'empty', name: 'Empty' }, { id: 'done', name: 'Done' }],
+  tags: [{ id: 'tg', color: '#F2A65A' }]
+});
+
+test('browseAddable lists every open card by column and every open milestone and task by goal, marking what is listed', () => {
+  const st = browseState();
+  st.cards.today[0].tagId = 'tg';
+  st.cards.today[0].est = 30;
+  st.goals[0].color = '#8B7CF6';
+  const r = browseAddable(st, { list: [{ c: 'c1' }, { t: 't1' }] }, '');
+  assert.deepEqual(r.cols.map(k => [k.id, k.name, k.items.map(x => [x.c, x.listed])]),
+    [['today', 'Today', [['c1', true], ['c2', false]]], ['backlog', 'Backlog', [['c3', false]]]]);
+  assert.deepEqual([r.cols[0].items[0].color, r.cols[0].items[0].est], ['#F2A65A', 30]);
+  assert.deepEqual(r.goals.map(g => [g.id, g.color, g.ms.map(m => [m.t, m.listed, m.tasks.map(x => [x.t, x.listed])])]),
+    [['g1', '#8B7CF6', [['m1', false, [['t1', true]]]]]]);
+});
+
+test('browseAddable filters: a matching goal or milestone keeps everything under it', () => {
+  const st = browseState();
+  st.goals[0].milestones[0].tasks.push({ id: 't3', name: 'Book room', done: false });
+  const byTask = browseAddable(st, { list: [] }, 'BOOK');
+  assert.deepEqual(byTask.cols, []);
+  assert.deepEqual(byTask.goals[0].ms.map(m => [m.t, m.tasks.map(x => x.t)]), [['m1', ['t3']]]);
+  const byMs = browseAddable(st, { list: [] }, 'committee');
+  assert.deepEqual(byMs.goals[0].ms[0].tasks.map(x => x.t), ['t1', 't3']);
+  const byGoal = browseAddable(st, { list: [] }, 'thesis');
+  assert.deepEqual(byGoal.goals[0].ms[0].tasks.map(x => x.t), ['t1', 't3']);
+  assert.deepEqual(browseAddable(st, { list: [] }, 'report').cols.map(k => k.items.map(x => x.c)), [['c2']]);
 });

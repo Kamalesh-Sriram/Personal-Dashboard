@@ -129,3 +129,26 @@ export function findAddable(state, p, query, max = 8) {
   const t = tasks.slice(0, max);
   return { tasks: t, goals: goals.slice(0, max - t.length) };
 }
+
+/** Everything the session's Browse picker shows: open cards by board column, then open milestones and their
+    open tasks by goal. Items the session already lists come marked `listed`. A filter keeps matching items;
+    a goal or milestone whose name matches keeps everything under it. Empty groups are left out. */
+export function browseAddable(state, p, query) {
+  const q = String(query || '').trim().toLowerCase(), listed = new Set((p.list || []).map(e => e.c || e.t));
+  const hit = s => !q || (s || '').toLowerCase().includes(q);
+  const color = c => ((state.tags || []).find(t => t.id === c.tagId) || {}).color || '';
+  const cols = (state.columns || []).filter(k => k.id !== 'done').map(k => ({
+    id: k.id, name: k.name,
+    items: ((state.cards || {})[k.id] || []).filter(c => hit(c.text))
+      .map(c => ({ c: c.id, text: c.text, color: color(c), est: c.est || 0, listed: listed.has(c.id) }))
+  })).filter(k => k.items.length);
+  const goals = (state.goals || []).map(g => ({
+    id: g.id, name: g.name, color: g.color || '',
+    ms: (g.milestones || []).filter(m => !m.done).map(m => {
+      const all = hit(g.name) || hit(m.name);
+      const tasks = (m.tasks || []).filter(x => !x.done && (all || hit(x.name))).map(x => ({ t: x.id, name: x.name, listed: listed.has(x.id) }));
+      return all || tasks.length ? { t: m.id, name: m.name, listed: listed.has(m.id), tasks } : null;
+    }).filter(Boolean)
+  })).filter(g => g.ms.length);
+  return { cols, goals };
+}

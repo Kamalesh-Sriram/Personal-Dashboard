@@ -12,7 +12,7 @@ import { L, lockLabel, objectiveRows, monthHtml } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
 import * as fx from '../fx.js';
-import { applyPreset } from '../pomocalc.js';
+import { applyPreset, parseSteps, wholeIn } from '../pomocalc.js';
 
 const tone = (ok, warn) => (ok ? 'good' : warn ? 'warn' : 'bad');
 
@@ -258,10 +258,46 @@ export default {
   }
 };
 
+/* Custom and Ladder on Home ask for their minutes, with the limits Settings uses; the values are written to the
+   live state when you save, so a sync landing while the dialog is open is not lost. */
+const numField = (label, name, v, min, max) => `<div class="field"><label for="ft-${name}">${label}</label><input class="input" id="ft-${name}" type="number" name="${name}" value="${v}" min="${min}" max="${max}" step="1" inputmode="numeric"></div>`;
+function customTimer() {
+  const f = S().settings.focus;
+  openModal({
+    title: 'Custom timer', submit: 'Save',
+    body: `<div class="form-row">${numField('Focus minutes', 'focus', f.focus, 5, 120)}${numField('Break minutes', 'brk', f.brk, 1, 60)}</div>
+      <div class="form-row">${numField('Longer break minutes', 'longBrk', f.longBrk, 0, 60)}${numField('Longer break every (blocks)', 'every', f.every, 0, 12)}</div>`,
+    onSubmit: d => {
+      const v = { focus: wholeIn(d.focus, 5, 120), brk: wholeIn(d.brk, 1, 60), longBrk: wholeIn(d.longBrk, 0, 60), every: wholeIn(d.every, 0, 12) };
+      if (Object.values(v).some(x => !isFinite(x))) { toast('Fill in every field', 'Each one takes a whole number of minutes, or blocks for the last one.', { kind: 'bad', ms: 5000 }); return false; }
+      const fs = S().settings.focus;
+      S().settings.focus = { ...applyPreset({ ...fs, ...v }, 'custom'), ladder: { ...fs.ladder, on: false } };
+      save();
+    }
+  });
+}
+function ladderTimer() {
+  const l = S().settings.focus.ladder;
+  openModal({
+    title: 'Ladder', submit: 'Save',
+    body: `<div class="field"><label for="ft-steps">Steps in minutes</label><input class="input" id="ft-steps" name="steps" value="${esc(l.steps.join(', '))}" placeholder="50, 40, 30, 20, 10" maxlength="60" autocomplete="off"></div>
+      <div class="form-row">${numField('Break minutes', 'brk', l.brk, 1, 60)}${numField('Long break minutes', 'longBrk', l.longBrk, 0, 60)}</div>`,
+    onSubmit: d => {
+      const steps = parseSteps(d.steps), brk = wholeIn(d.brk, 1, 60), longBrk = wholeIn(d.longBrk, 0, 60);
+      if (!steps.length || !isFinite(brk) || !isFinite(longBrk)) { toast('Check the ladder', 'Type the minutes for each step separated by commas, like 50, 40, 30, and fill in both breaks.', { kind: 'bad', ms: 6000 }); return false; }
+      const fs = S().settings.focus;
+      S().settings.focus = { ...fs, ladder: { ...fs.ladder, on: true, steps, brk, longBrk } };
+      save();
+    }
+  });
+}
+
 registerActions({
   'foc.pick': d => {
+    if (d.v === 'custom') return customTimer();
+    if (d.v === 'ladder') return ladderTimer();
     const fs = S().settings.focus;
-    S().settings.focus = d.v === 'ladder' ? { ...fs, ladder: { ...fs.ladder, on: true } } : { ...applyPreset(fs, d.v), ladder: { ...fs.ladder, on: false } };
+    S().settings.focus = { ...applyPreset(fs, d.v), ladder: { ...fs.ladder, on: false } };
     save();
   },
   // start a campaign from Home, or end the one running (the same steps as Settings > Game)

@@ -23,3 +23,13 @@ Open the product build on your phone (install it to the home screen on iPhone, s
 - [ ] The screen stays on while a block runs.
 - [ ] Alerts with the app closed: block end, break end, grace end, with sound and vibration.
 - [ ] A break that runs past its end plus the grace shows as an escape and drops the combo.
+
+## Session picker, milestones, presets, time on goals (2026-12-12)
+
+- [ ] Browse opens as a bottom sheet; groups open and close with a tap; rows are easy to tick; the filter narrows the list; "Add N to session" adds them; what is already in the session shows ticked and greyed.
+- [ ] A milestone in the session lists its tasks under it; ticking the last one finishes the milestone and moves the session on.
+- [ ] The pencil on an Up next task opens Edit task above the session; saving changes the estimate shown on the current task.
+- [ ] The current task shows its estimate and the multiplier pill, and the pill changes as you work.
+- [ ] Home: the preset switch (25/5, 50/10, Custom, Ladder) fits next to Lock in / Pomodoro; Custom and Ladder open their dialogs; the number keypad shows for the minute fields.
+- [ ] Time worked on a goal task or milestone (or a board card sent from a goal) shows on the Goals tab for that milestone and goal.
+- [ ] Desktop only: at about 650 px of window height, the end-of-block rating panel does not crowd the current task.

@@ -12,6 +12,7 @@ import { L, lockLabel, objectiveRows, monthHtml } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
 import * as fx from '../fx.js';
+import { applyPreset } from '../pomocalc.js';
 
 const tone = (ok, warn) => (ok ? 'good' : warn ? 'warn' : 'bad');
 
@@ -113,7 +114,11 @@ function lockHtml() {
   const up = E.dayScore(today()).combo.mult > 1;
   const combo = `<span class="lock-combo ${up ? 'up' : ''}" id="home-combo" title="${esc(comboTitle)}">${comboHtml()}</span>`;
   // the whole bar is one button: Lock in, or open the running timer; the combo is part of it
-  const mode = `<div class="lock-mode">${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], st.settings.focus.mode)}</div>`;
+  const fs = st.settings.focus;
+  // the preset for the next session; one that is running keeps the plan it started with, so it hides meanwhile
+  const preset = fs.mode === 'pomodoro' && !st.game.pomo
+    ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['52-17', '52/17'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : fs.preset).replace('role="group"', 'role="group" aria-label="Pomodoro preset"') : '';
+  const mode = `<div class="lock-mode">${preset}${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode)}</div>`;
   return `
     ${mode}${running
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${icon('zap')} ${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
@@ -254,6 +259,11 @@ export default {
 };
 
 registerActions({
+  'foc.pick': d => {
+    const fs = S().settings.focus;
+    S().settings.focus = d.v === 'ladder' ? { ...fs, ladder: { ...fs.ladder, on: true } } : { ...applyPreset(fs, d.v), ladder: { ...fs.ladder, on: false } };
+    save();
+  },
   // start a campaign from Home, or end the one running (the same steps as Settings > Game)
   'home.campaign': () => {
     const c = S().game.campaign;

@@ -10,6 +10,8 @@ Each entry may end with an **After updating** line: something to do once, after 
 - **Browse your tasks from a session:** next to Add a task, Browse opens everything you could work on: your board by column, then each goal with its milestones and their tasks. Tick as many as you like and add them in one go. What is already in the session shows ticked, and the filter at the top narrows the list as you type.
 - **Milestones in a session:** with a milestone as your current task, its tasks are listed under it so you can tick them off one by one. Ticking off the milestone itself ticks off every task under it.
 - **Edit from a session:** each task in Up next has a pencil that opens its Edit task window (tag, estimate, steps and the rest), or Edit milestone for a milestone. The task you are on shows its estimate and the XP multiplier you would get if you finished it now, as Lock in does.
+- **A session uses the whole screen on a computer:** Up next sits in its own column on the left, the timer, the task you are on and Stop stay in the middle, and on the right a ring like the one in Finance shows this cycle's blocks and breaks, with your focus time so far and the tasks you have finished. Stop no longer moves down as your list grows. Phones keep the single column.
+- **Pick your Pomodoro preset on Home:** next to Lock in and Pomodoro, choose 25/5, 50/10, 52/17, Custom or Ladder for your next session.
 
 ### Changed
 

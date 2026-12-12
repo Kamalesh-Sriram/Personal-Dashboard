@@ -7,7 +7,7 @@ import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
-import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable, browseAddable } from '../app/js/pomocalc.js';
+import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable, browseAddable, cycleMap } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
 const F = () => defaultSettings().focus;
@@ -857,4 +857,39 @@ test('browseAddable filters: a matching goal or milestone keeps everything under
   const byGoal = browseAddable(st, { list: [] }, 'thesis');
   assert.deepEqual(byGoal.goals[0].ms[0].tasks.map(x => x.t), ['t1', 't3']);
   assert.deepEqual(browseAddable(st, { list: [] }, 'report').cols.map(k => k.items.map(x => x.c)), [['c2']]);
+});
+
+/* ── cycleMap: the session map on desktop ── */
+const mapOf = r => r.parts.map(x => `${x.k}${x.long ? 'L' : ''}${x.m}:${x.state}`);
+
+test('cycleMap shows a Classic cycle up to the long break, marking what is done and where you are', () => {
+  const p = sess(planFrom(F()), [fphase(t0, 25), bphase(t0 + 25 * MIN, 5), { ...fphase(t0 + 30 * MIN, 25), end: null }]);
+  const r = cycleMap(p, t0 + 40 * MIN);
+  assert.deepEqual(mapOf(r), ['f25:done', 'b5:done', 'f25:now', 'b5:ahead', 'f25:ahead', 'b5:ahead', 'f25:ahead', 'bL15:ahead']);
+  assert.deepEqual([r.at, r.of, r.long], [2, 4, true]);
+  assert.deepEqual(r.parts.filter(x => x.k === 'f').map(x => x.ci), [0, 1, 2, 3]);
+});
+
+test('cycleMap starts a new cycle after the long break', () => {
+  const ph = [];
+  for (let i = 0; i < 4; i++) ph.push(fphase(t0 + i * 30 * MIN, 25), bphase(t0 + i * 30 * MIN + 25 * MIN, i === 3 ? 15 : 5, { long: i === 3 }));
+  ph.push({ ...fphase(t0 + 130 * MIN, 25), end: null });
+  const r = cycleMap(sess(planFrom(F()), ph), t0 + 131 * MIN);
+  assert.equal(r.at, 1);
+  assert.deepEqual(mapOf(r).slice(0, 2), ['f25:now', 'b5:ahead']);
+  assert.equal(r.parts[0].ci, 4);   // block 5 keeps block 5's colour
+});
+
+test('cycleMap with no long break (52/17) shows rounds of four with a normal break at the end', () => {
+  const p = sess(planFrom({ ...F(), preset: '52-17', focus: 52, brk: 17, longBrk: 0, every: 0 }), [{ ...fphase(t0, 52), end: null }]);
+  const r = cycleMap(p, t0);
+  assert.deepEqual([r.of, r.long, mapOf(r).at(-1)], [4, false, 'b17:ahead']);
+});
+
+test('cycleMap shows a ladder step by step, and a break you skipped', () => {
+  const plan = planFrom({ ...F(), ladder: { on: true, steps: [50, 40, 30], brk: 10, longBrk: 20 } });
+  const p = sess(plan, [fphase(t0, 50, { step: 0 }), { ...fphase(t0 + 50 * MIN, 40, { step: 1 }), end: null }]);
+  const r = cycleMap(p, t0 + 51 * MIN);
+  assert.deepEqual(mapOf(r), ['f50:done', 'b10:skip', 'f40:now', 'b10:ahead', 'f30:ahead', 'bL20:ahead']);
+  assert.deepEqual([r.at, r.of], [2, 3]);
 });

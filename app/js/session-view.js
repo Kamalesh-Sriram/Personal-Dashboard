@@ -6,8 +6,8 @@
 import { S, save } from './store.js';
 import * as E from './engine.js';
 import * as Pomo from './pomo.js';
-import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments, findAddable, browseAddable } from './pomocalc.js';
-import { ladderRing } from './charts.js';
+import { phaseClock, breakFor, nextFocusMs, nextStep, focusDone, overrunAt, ringSegments, findAddable, browseAddable, cycleMap } from './pomocalc.js';
+import { ladderRing, donut } from './charts.js';
 import { registerActions, runAction, openModal } from './ui.js';
 import { icon } from './icons.js';
 import { esc, today, fmtTimer, fmtDur, fmtMins, fmtClock, safeColor } from './util.js';
@@ -222,6 +222,26 @@ function nowHtml(e, n) {
     </div>`;
 }
 
+/* ── the session map, on wide screens only: this cycle's blocks and breaks, drawn like the Finance ring ── */
+const focusSoFar = (p, now) => p.phases.reduce((a, ph) => a + (ph.k === 'f' ? (ph.end ?? now) - ph.start : 0), 0);
+function mapHtml(p, now) {
+  const r = cycleMap(p, now);
+  let b = 0;
+  const parts = r.parts.map((x, i) => ({
+    id: String(i), value: x.m, dim: x.state === 'ahead' || x.state === 'skip',
+    color: x.k === 'f' ? `var(--blk-${x.ci + 1})` : 'var(--brk)',
+    label: `${x.k === 'f' ? `Block ${++b}` : x.long ? 'Long break' : 'Break'}, ${x.m} min${x.state === 'now' ? ', now' : x.state === 'done' ? ', done' : x.state === 'skip' ? ', skipped' : ''}`
+  }));
+  const on = r.parts.findIndex(x => x.state === 'now');
+  return `<div class="eyebrow ss-lab">This cycle</div>
+    <div class="pie-wrap ss-mapring">${donut(parts, { on: on >= 0 ? [String(on)] : [], label: `This cycle: block ${r.at} of ${r.of}` })}
+      <div class="pie-mid"><div class="pie-txt"><b>${r.at} of ${r.of}</b><span>${r.long ? `Long break after ${r.of}` : 'Blocks this round'}</span></div></div></div>
+    <dl class="ss-stats">
+      <div><dt>Focus so far</dt><dd id="ss-fsofar">${fmtDur(focusSoFar(p, now))}</dd></div>
+      <div><dt>Tasks done</dt><dd>${Pomo.entries(p).filter(e => e.done).length}</dd></div>
+    </dl>`;
+}
+
 /* ── the two screens ── */
 function focusScreen(p, c, ph, now) {
   const n = blockNo(p, c.index), list = Pomo.entries(p), sel = Pomo.selected(p);
@@ -249,7 +269,7 @@ function focusScreen(p, c, ph, now) {
     : stopBtn(p, now, 'Stop session');
   const a = E.runningActivity(), e = sel >= 0 ? list[sel] : null, x = e && entryInfo(e);
   const eye = `<b>${esc(a ? E.label(a) : 'Focus')}</b>${x && x.meta && (!a || x.meta !== a.name) ? ' · ' + esc(x.meta) : ''}`;
-  return { eye, color: blkVar(n), under, body: `${nowHtml(e, n)}${listHtml('Up next', open(list).filter(y => y.i !== sel), 'Switch to this task')}${addHtml}`, stop };
+  return { eye, color: blkVar(n), under, now: nowHtml(e, n), queue: `${listHtml('Up next', open(list).filter(y => y.i !== sel), 'Switch to this task')}${addHtml}`, stop };
 }
 
 function breakScreen(p, c, ph, now) {
@@ -269,12 +289,12 @@ function breakScreen(p, c, ph, now) {
     color: ph.over ? 'var(--over)' : 'var(--brk)',
     under: `<p class="ss-cap"><i class="ss-sw" style="background:var(--brk)"></i><b>${what}</b> · block ${nn} is ${nextFocusMs(p) / MIN} min</p>
       <p class="ss-back ${ph.over ? 'bad' : ''}">${back}</p>${rate}`,
-    body: `<div class="eyebrow ss-lab">Next up</div>
+    now: `<div class="eyebrow ss-lab">Next up</div>
       <div class="ss-next" style="--c:${blkVar(nn)}">
         <div><h4>${nx ? esc(nx.text) : 'No task picked. Just work.'}</h4>${x && x.meta ? `<div class="ss-meta">${esc(x.meta)}</div>` : ''}</div>
         <button type="button" class="btn ss-go" data-act="pomo.next">Start block ${nn} now</button>
-      </div>
-      ${listHtml('Then', rest.slice(1), 'Do this one next')}${addHtml}`,
+      </div>`,
+    queue: `${listHtml('Then', rest.slice(1), 'Do this one next')}${addHtml}`,
     stop: stopBtn(p, now, 'End session')
   };
 }
@@ -300,7 +320,7 @@ export function renderSession(el) {
   const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field, shutNow = shut;
   const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
-      <div class="ss-head">
+      <div class="ss-top"><div class="ss-head">
         <span class="eyebrow ss-eye">${s.eye}</span>
         <span class="ss-combo" id="ss-combo" title="Your combo. Back-to-back work multiplies your XP, and each task you finish adds a link.">${comboHtml(ph.k === 'f')}</span>
         <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your session keeps running." aria-label="Hide the session screen">${icon('down')}</button>
@@ -309,9 +329,11 @@ export function renderSession(el) {
         <div id="ss-svg"></div>
         <div class="ss-time ${ph.k === 'b' ? (ph.over ? 'bad' : 'brk') : ''}" id="ss-time"></div>
       </div>
-      ${s.under}
-      ${s.body}
+      ${s.under}</div>
+      <div class="ss-cur">${s.now}</div>
+      <div class="ss-queue">${s.queue}</div>
       <div class="ss-foot">${s.stop}</div>
+      <aside class="ss-map" aria-label="This cycle">${mapHtml(p, now)}</aside>
     </div>`;
   const form = el.querySelector('[data-pomo-add]');
   wireAdd(form);
@@ -344,6 +366,8 @@ function patch(el, p, now) {
   if (combo) combo.innerHTML = comboHtml(ph.k === 'f');
   const lock = el.querySelector('#ss-lock');
   if (lock) lock.textContent = lockText(lockLeft(p, now));
+  const fsofar = el.querySelector('#ss-fsofar');
+  if (fsofar) fsofar.textContent = fmtDur(focusSoFar(p, now));
   if (spent) {
     const sel = Pomo.selected(p), e = sel >= 0 && Pomo.entries(p)[sel], x = e && entryInfo(e), mult = el.querySelector('#ss-mult');
     if (x) spent.textContent = fmtDur(x.ms);

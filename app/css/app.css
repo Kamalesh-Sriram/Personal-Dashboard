@@ -584,3 +584,31 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .lvup.calm .lvup-in > *, .lvup.calm .lvup-n b, .lvup.calm .lvup-bar i { animation: fade .5s ease both; }
 .ss-pace { justify-content: flex-start; gap: 12px; margin-top: 8px; font-size: 13px; }
 .ss-pace .focus-mult { padding: 3px 8px; }
+/* Session layout. A phone keeps one column (the area wrappers step aside); a wide screen gets three:
+   Up next on the left, the timer, the task you are on and Stop in the middle, this cycle on the right. */
+.ss-top, .ss-cur, .ss-queue { display: contents; }
+.ss-map { display: none; }
+@media (min-width: 1080px) {
+  #focus.open.pomo { padding-top: 28px; padding-bottom: 28px; }
+  .ss { width: min(1400px, 100%); height: 100%; min-height: 0; display: grid; gap: 14px clamp(24px, 3vw, 48px);
+    grid-template-columns: minmax(280px, 1.25fr) minmax(380px, 440px) minmax(240px, .9fr); grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: "queue top map" "queue cur map" "queue foot map"; }
+  .ss-top { grid-area: top; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .ss-top > .ss-ring { margin-top: auto; }
+  .ss-top > :last-child { margin-bottom: auto; }
+  .ss-cur { grid-area: cur; display: flex; flex-direction: column; gap: 10px; }
+  .ss-foot { grid-area: foot; margin-top: 0; padding-top: 0; }
+  .ss-ring { width: min(320px, 38vh); }
+  .ss-queue, .ss-map { min-height: 0; padding: 16px; border-radius: var(--r-card); border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 2%, transparent); }
+  .ss-queue { grid-area: queue; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .ss-queue .ss-lab:first-child { margin-top: 0; }
+  .ss-map { grid-area: map; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+  .ss-map .ss-lab { margin-top: 0; }
+  .ss-map .ss-mapring { width: 100%; max-width: 240px; margin: auto; }
+  .ss-mapring .seg { cursor: default; }
+  .ss-mapring .pie-mid b { font-size: 24px; }
+  .ss-stats { margin: auto 0 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .ss-stats div { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .ss-stats dt { color: var(--text-2); }
+  .ss-stats dd { margin: 0; font: 600 13px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+}

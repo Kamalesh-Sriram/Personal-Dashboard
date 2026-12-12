@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomodoro session: desktop layout options (2026-12-12)</title>
+<style>
+  body { margin: 0; padding: 32px 24px 60px; background: #16181b; color: #e6e9ec; font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+  h2 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+  h3 { margin: 40px 0 4px; font-size: 17px; font-weight: 600; }
+  .sub { margin: 0 0 12px; color: #9aa3ab; max-width: 1000px; }
+  /* a 1440 x 860 desktop window drawn at 1000 px wide */
+  .win { width: 1000px; height: 600px; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid #1b2a30;
+    background: radial-gradient(90% 70% at 50% 0%, #0d2228 0%, #080a0d 62%); font: 13px/1.4 Inter, "Segoe UI", sans-serif; color: #E2EAEE; }
+  .eye { font: 600 10px/1 Rajdhani, "Segoe UI", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #7fa3ad; }
+  .eye b { color: #2BD4F0; }
+  .combo { display: inline-flex; align-items: center; gap: 6px; padding: 3px 5px 3px 9px; border-radius: 999px; background: rgba(43,212,240,.08); border: 1px solid rgba(43,212,240,.32); font: 700 12px/1 "JetBrains Mono", Consolas, monospace; color: #2BD4F0; }
+  .lab { font: 600 10px/1 Rajdhani, sans-serif; letter-spacing: .15em; text-transform: uppercase; color: #8aa0a7; margin: 4px 0 6px; }
+  .now { padding: 12px; border-radius: 12px; background: linear-gradient(160deg, rgba(43,212,240,.10), rgba(43,212,240,.02)); border: 1px solid rgba(43,212,240,.45); display: flex; gap: 10px; }
+  .now .t { flex: 1; } .now h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .meta { font-size: 11px; color: #8aa0a7; margin-top: 2px; }
+  .pace { display: flex; gap: 10px; align-items: center; margin-top: 7px; font: 600 11px/1 "JetBrains Mono", monospace; color: #b7c7cc; }
+  .mult { padding: 3px 7px; border-radius: 999px; border: 1px solid #3FE0A0; color: #3FE0A0; background: rgba(63,224,160,.1); }
+  .tick { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid rgba(43,212,240,.7); flex: none; }
+  .row { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); }
+  .row .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row i.d { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .row .ic { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid rgba(255,255,255,.2); flex: none; }
+  .row .pen { color: #8aa0a7; font-size: 11px; }
+  .add { display: flex; gap: 6px; }
+  .add .f { flex: 1; padding: 9px 10px; border-radius: 10px; border: 1px dashed rgba(255,255,255,.14); color: #8aa0a7; }
+  .add .b { padding: 0 10px; border-radius: 10px; display: grid; place-items: center; font-weight: 600; color: #bdeef8; background: rgba(43,212,240,.08); border: 1px solid rgba(43,212,240,.4); }
+  .stop { text-align: center; padding: 11px 0; border-radius: 10px; font-weight: 600; border: 1px solid rgba(255,255,255,.12); color: #9fb3b9; }
+  .list { display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+  .fade { -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+  .ring { position: relative; display: grid; place-items: center; }
+  .ring .tm { position: absolute; font: 600 40px/1 "JetBrains Mono", Consolas, monospace; color: #F2F7F9; }
+  .ring .tm.sm { font-size: 15px; color: #cfe0e5; text-align: center; line-height: 1.3; }
+  .ring .tm.sm span { display: block; font: 500 10px/1.3 Inter, sans-serif; color: #8aa0a7; }
+  .cap { text-align: center; font-size: 11.5px; color: #8ea6ad; } .cap b { color: #cfe0e5; }
+  .legend { display: flex; gap: 12px; justify-content: center; font-size: 10.5px; color: #8aa0a7; }
+  .legend span { display: inline-flex; gap: 5px; align-items: center; } .legend i { width: 12px; height: 4px; border-radius: 2px; }
+  .pin { position: absolute; font: 600 10px/1 Inter, sans-serif; color: #F2A65A; border: 1px dashed rgba(242,166,90,.6); padding: 3px 6px; border-radius: 6px; background: rgba(8,10,13,.85); }
+  .notes { max-width: 1000px; color: #9aa3ab; font-size: 13.5px; margin: 10px 0 0; padding-left: 18px; }
+  .notes li { margin: 3px 0; } .notes b { color: #cfe0e5; font-weight: 600; }
+  .head { display: flex; align-items: center; justify-content: space-between; }
+  /* option A */
+  .A { display: grid; grid-template-columns: 280px 1fr 260px; gap: 26px; padding: 22px 26px; height: 100%; box-sizing: border-box; }
+  .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .side { border-radius: 14px; padding: 14px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.05); }
+  /* option B */
+  .B { display: grid; grid-template-columns: 1fr 380px; height: 100%; }
+  .B .left { padding: 22px 60px; display: flex; flex-direction: column; gap: 12px; }
+  .B .right { padding: 22px; display: flex; flex-direction: column; gap: 10px; background: rgba(255,255,255,.02); border-left: 1px solid rgba(255,255,255,.06); min-height: 0; }
+  .strip { display: flex; gap: 3px; height: 10px; }
+  .strip i { border-radius: 3px; }
+  /* option C */
+  .C { width: 420px; margin: 0 auto; height: 100%; padding: 22px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+</style></head><body>
+<h2>Session screen on desktop: three layouts</h2>
+<p class="sub">Phones keep today's single column in every option. All three are drawn at the same moment: block 2 of a Classic 25/5 session, nine tasks in Up next.</p>
+
+<h3>A. Three columns: list left, timer centre, session map right (your idea)</h3>
+<p class="sub">Up next gets the whole left side and scrolls on its own. The centre holds only the timer, the task you are on and Stop, so Stop never moves. On the right, a second ring shows the session's blocks and breaks.</p>
+<div class="win"><div class="A">
+  <div class="col side">
+    <div class="lab">Up next · 9</div>
+    <div class="list fade" style="flex:1" id="a-list"></div>
+    <div class="add"><div class="f">Add a task</div><div class="b">Browse</div></div>
+  </div>
+  <div class="col" style="align-items:stretch">
+    <div class="head"><span class="eye"><b>Deep work</b> · Study</span><span class="combo">×1.2</span></div>
+    <div class="ring" style="margin:6px 0 2px"><svg width="250" height="250" id="a-main"></svg><div class="tm">18:42</div></div>
+    <div class="cap"><b>Block 2</b> · 5 min break next</div>
+    <div class="now" style="margin-top:auto"><div class="t"><h4>Invoice Evaraah Luxe for November</h4><div class="meta">Clients · 12m</div><div class="pace">◷ 30m <span class="mult">1.50×</span></div></div><div class="tick"></div></div>
+    <div class="stop">Stop session</div>
+  </div>
+  <div class="col side" style="align-items:center">
+    <div class="lab" style="align-self:flex-start">This cycle</div>
+    <div class="ring"><svg width="190" height="190" id="a-map"></svg><div class="tm sm">2 of 4<span>long break after 4</span></div></div>
+    <div class="legend"><span><i style="background:#2BD4F0"></i>Focus</span><span><i style="background:#3FE0A0"></i>Break</span><span><i style="background:#8B7CF6"></i>Long break</span></div>
+    <div style="margin-top:auto; width:100%; font-size:11.5px; color:#8aa0a7; display:flex; flex-direction:column; gap:5px">
+      <div style="display:flex; justify-content:space-between"><span>Focus so far</span><b style="color:#cfe0e5">31m</b></div>
+      <div style="display:flex; justify-content:space-between"><span>Tasks done</span><b style="color:#cfe0e5">2</b></div>
+      <div style="display:flex; justify-content:space-between"><span>Long break at</span><b style="color:#cfe0e5">15:55</b></div>
+    </div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Good:</b> the whole screen is used, Stop is pinned, and you see where you are in the session at a glance.</li>
+  <li><b>Cost:</b> the most work. The map ring is new: in Classic it shows the cycle up to the long break; in the ladder, all five steps; in 52/17, which has no long break, the blocks you have done so far.</li>
+  <li><b>Watch:</b> two rings compete for attention. The map ring stays smaller and quieter, with no glow and no countdown.</li>
+</ul>
+
+<h3>B. Two columns: timer left, list right</h3>
+<p class="sub">Everything about now on the left (timer, task, Stop at the bottom). Everything about later on the right: a thin strip of the session's blocks and breaks, then Up next scrolling under it.</p>
+<div class="win"><div class="B">
+  <div class="left">
+    <div class="head"><span class="eye"><b>Deep work</b> · Study</span><span class="combo">×1.2</span></div>
+    <div class="ring" style="margin:4px 0"><svg width="270" height="270" id="b-main"></svg><div class="tm">18:42</div></div>
+    <div class="cap"><b>Block 2</b> · 5 min break next</div>
+    <div class="now" style="margin-top:auto"><div class="t"><h4>Invoice Evaraah Luxe for November</h4><div class="meta">Clients · 12m</div><div class="pace">◷ 30m <span class="mult">1.50×</span></div></div><div class="tick"></div></div>
+    <div class="stop">Stop session</div>
+  </div>
+  <div class="right">
+    <div class="lab">This cycle · block 2 of 4</div>
+    <div class="strip" id="b-strip"></div>
+    <div class="lab" style="margin-top:10px">Up next · 9</div>
+    <div class="list fade" style="flex:1" id="b-list"></div>
+    <div class="add"><div class="f">Add a task</div><div class="b">Browse</div></div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Good:</b> a clean split between now and later, the list gets the most room, and the session map is a strip rather than a second ring, so the timer stays the one thing that glows.</li>
+  <li><b>Cost:</b> medium. Mostly CSS (a grid above about 1000 px wide), plus the strip.</li>
+</ul>
+
+<h3>C. Keep one column, pin Stop</h3>
+<p class="sub">The smallest change: today's layout, but Up next scrolls inside its own box and Stop is pinned to the bottom of the window.</p>
+<div class="win"><div class="C">
+  <div class="head"><span class="eye"><b>Deep work</b> · Study</span><span class="combo">×1.2</span></div>
+  <div class="ring"><svg width="200" height="200" id="c-main"></svg><div class="tm" style="font-size:34px">18:42</div></div>
+  <div class="cap"><b>Block 2</b> · 5 min break next</div>
+  <div class="now"><div class="t"><h4>Invoice Evaraah Luxe for November</h4><div class="meta">Clients · 12m</div><div class="pace">◷ 30m <span class="mult">1.50×</span></div></div><div class="tick"></div></div>
+  <div class="lab">Up next · 9</div>
+  <div class="list fade" style="flex:1" id="c-list"></div>
+  <div class="add"><div class="f">Add a task</div><div class="b">Browse</div></div>
+  <div class="stop">Stop session</div>
+</div></div>
+<ul class="notes">
+  <li><b>Good:</b> fixes the moving Stop button with a few lines of CSS, and phone and desktop stay the same.</li>
+  <li><b>Cost:</b> smallest. It does not use the extra width, and shows no session map.</li>
+</ul>
+
+<script>
+  const tasks = [['#F2A65A','Fix the KS Marketing contact form'],['#6FB1F0','Read two papers on retrieval'],['#6FB1F0','Email supervisor about chapter 3'],['#8B7CF6','Chapter 3 draft'],['#C792EA','Reply to the landlord'],['#3FE0A0','Book the dentist'],['#F2A65A','Prepare the client call agenda'],['#6FB1F0','Draft the chapter 3 introduction'],['#3FE0A0','Plan leg day and meal prep']];
+  const rows = tasks.map(([c, t]) => `<div class="row"><i class="d" style="background:${c}"></i><span class="t">${t}</span><span class="pen">✎</span><i class="ic"></i></div>`).join('');
+  ['a-list','b-list','c-list'].forEach(id => document.getElementById(id).innerHTML = rows);
+  const NS = 'http://www.w3.org/2000/svg';
+  // ring(svg, size, stroke, [[fraction, colour, opacity]], gap)
+  function ring(id, size, w, segs, gap = 0.012, glow = false) {
+    const s = document.getElementById(id), r = size / 2 - w, C = 2 * Math.PI * r;
+    let at = 0;
+    for (const [f, col, op] of segs) {
+      const c = document.createElementNS(NS, 'circle');
+      Object.entries({ cx: size / 2, cy: size / 2, r, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', opacity: op,
+        'stroke-dasharray': `${Math.max(0, f - gap) * C} ${C}`, transform: `rotate(${at * 360 - 90} ${size / 2} ${size / 2})` }).forEach(([k, v]) => c.setAttribute(k, v));
+      if (glow && op === 1) c.style.filter = 'drop-shadow(0 0 6px rgba(43,212,240,.7))';
+      s.appendChild(c); at += f;
+    }
+  }
+  const main = [[0.25, '#2BD4F0', 0.18], [0.75, '#2BD4F0', 1]];
+  ring('a-main', 250, 14, main, 0.01, true); ring('b-main', 270, 15, main, 0.01, true); ring('c-main', 200, 12, main, 0.01, true);
+  // Classic cycle: 4 x 25 focus, 3 x 5 break, 1 x 15 long break = 130 min
+  const T = 130, f = 25 / T, b = 5 / T, L = 15 / T;
+  ring('a-map', 190, 10, [[f, '#2BD4F0', 0.85], [b, '#3FE0A0', 0.85], [f, '#2BD4F0', 1], [b, '#3FE0A0', 0.25], [f, '#2BD4F0', 0.25], [b, '#3FE0A0', 0.25], [f, '#2BD4F0', 0.25], [L, '#8B7CF6', 0.3]], 0.018);
+  document.getElementById('b-strip').innerHTML = [[25,'#2BD4F0',.85],[5,'#3FE0A0',.85],[25,'#2BD4F0',1],[5,'#3FE0A0',.25],[25,'#2BD4F0',.25],[5,'#3FE0A0',.25],[25,'#2BD4F0',.25],[15,'#8B7CF6',.3]]
+    .map(([m, c, o]) => `<i style="flex:${m}; background:${c}; opacity:${o}"></i>`).join('');
+</script>
+</body></html>

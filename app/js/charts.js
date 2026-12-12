@@ -206,10 +206,11 @@ function ringSweeps(values, min) {
   }
   return sw;
 }
-/** A donut chart. parts: [{ id, label, value, color }]. Each slice is its
+/** A donut chart. parts: [{ id, label, value, color, dim }]. Each slice is its
  *  own rounded, glowing arc, so it can grow on hover and be pressed. `on`
- *  lists the chosen slices. With `draw`, the ring grows in from the top,
- *  one slice after the next. */
+ *  lists the chosen slices (with `act`, the rest fade). A colour may be a
+ *  theme variable, var(--name); a `dim` slice is faint. With `draw`, the ring
+ *  grows in from the top, one slice after the next. */
 export function donut(parts, { on = [], act = '', draw = false, label = 'Spending by category' } = {}) {
   const list = parts.filter(p => p.value > 0);
   const cx = 120, cy = 120, r = 86, SW = 20, cap = capDeg(SW, r), gap = list.length > 1 ? 3.4 : 0;
@@ -219,10 +220,10 @@ export function donut(parts, { on = [], act = '', draw = false, label = 'Spendin
   const segs = list.map((p, i) => {
     const [a0, a1] = list.length > 1 ? capped(a, a + sweeps[i], cap, gap) : [-90, 269.99];
     a += sweeps[i];
-    const c = safeColor(p.color);
-    return `<path class="seg ${on.includes(p.id) ? 'on' : ''}" pathLength="1" d="${arcPath(cx, cy, r, a0, a1)}" stroke="${c}" style="--i:${i};--d:${times[i].d}ms;--t:${times[i].dur}ms;color:${c}" data-seg="${i}" ${act ? `data-act="${act}" data-cat="${esc(p.id)}" role="button" tabindex="0" aria-pressed="${on.includes(p.id)}" aria-label="${esc(p.label)}"` : ''}><title>${esc(p.label)}</title></path>`;
+    const c = /^var\(--[a-z0-9-]+\)$/.test(p.color) ? p.color : safeColor(p.color);
+    return `<path class="seg ${on.includes(p.id) ? 'on' : ''} ${p.dim ? 'dim' : ''}" pathLength="1" d="${arcPath(cx, cy, r, a0, a1)}" stroke="${c}" style="--i:${i};--d:${times[i].d}ms;--t:${times[i].dur}ms;color:${c}" data-seg="${i}" ${act ? `data-act="${act}" data-cat="${esc(p.id)}" role="button" tabindex="0" aria-pressed="${on.includes(p.id)}" aria-label="${esc(p.label)}"` : ''}><title>${esc(p.label)}</title></path>`;
   }).join('');
-  return `<svg class="pie ${draw ? 'draw' : ''} ${on.length ? 'picking' : ''}" viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
+  return `<svg class="pie ${draw ? 'draw' : ''} ${on.length && act ? 'picking' : ''}" viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--card-3)" stroke-width="${SW}" opacity=".35"/>
     <circle cx="${cx}" cy="${cy}" r="${r - SW / 2 - 12}" fill="none" stroke="var(--line)" stroke-width="1"/>
     <circle cx="${cx}" cy="${cy}" r="${r + SW / 2 + 9}" fill="none" stroke="var(--line)" stroke-width="1" opacity=".6"/>

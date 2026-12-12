@@ -112,6 +112,33 @@ export function ringSegments(p, now) {
   });
 }
 
+/** The session map on desktop: this cycle's blocks and breaks, each 'done', 'now', 'ahead' or 'skip' (a break
+    not taken). A cycle runs up to the long break: a ladder's steps, else `every` blocks, or rounds of 4 when the
+    preset has no long break. at is the block you are on (or just finished) within the cycle, from 1.
+    shortcut: every part shows its planned length, though a later block is sized to the work before it; fine for a map. */
+export function cycleMap(p, now) {
+  const { plan, phases } = p, ladder = plan.kind === 'ladder', cur = phaseClock(p, now).index;
+  const n = ladder ? plan.steps.length : plan.every || 4;
+  const longMin = ladder ? plan.ladderLongBrk : plan.every ? plan.longBrk : 0;
+  const k = phases.slice(0, cur + 1).filter(ph => ph.k === 'f').length;   // blocks so far, the current one included
+  const base = ladder ? 0 : Math.floor(Math.max(0, k - 1) / n) * n;       // the cycle's first block, counted from 0
+  const first = ladder ? phases.findLastIndex((ph, i) => i <= cur && ph.k === 'f' && ph.step === 0)
+    : phases.findIndex((ph, i) => ph.k === 'f' && phases.slice(0, i).filter(x => x.k === 'f').length === base);
+  const parts = [];
+  for (let j = 0; j < n; j++) {
+    parts.push({ k: 'f', m: ladder ? plan.steps[j] : plan.focus, ci: (base + j) % 5, state: 'ahead' });
+    const last = j === n - 1;
+    if (last && longMin > 0) parts.push({ k: 'b', long: true, m: longMin, state: 'ahead' });
+    else if (!last || !ladder) parts.push({ k: 'b', m: ladder ? plan.ladderBrk : plan.brk, state: 'ahead' });
+  }
+  let q = 0;
+  if (first >= 0) for (let i = first; i <= cur && q < parts.length; i++) {
+    while (q < parts.length && parts[q].k !== phases[i].k) parts[q++].state = 'skip';
+    if (q < parts.length) parts[q++].state = phases[i].end != null ? 'done' : 'now';
+  }
+  return { parts, at: Math.max(1, first < 0 ? 1 : phases.slice(first, cur + 1).filter(ph => ph.k === 'f').length), of: n, long: longMin > 0 };
+}
+
 /** What the session's "Add a task" field offers: board cards (not Done) and open goal milestones and tasks,
     matched on their text, minus what the session already lists; at most 8 in all, tasks first.
     No text: the Today cards not yet listed. */

@@ -184,7 +184,7 @@ The result of the day before is announced once: the first time you open the dash
 
 Lock in is an open-ended timer. If you would rather work in blocks, switch under **Settings > Day & scoring > Focus timer > Timer**. The button on Home and Tasks then reads "Lock in · Pomodoro". A session that is already open keeps the plan it started with.
 
-- **Presets.** Classic is 25 minutes of work and 5 off, with a longer break every fourth block. 50/10 gives you a 20-minute break after every third block. 52/17 has no longer break. Custom lets you set every length; a longer break of 0 minutes means you always get the normal one.
+- **Presets.** Classic is 25 minutes of work and 5 off, with a longer break every fourth block. 50/10 gives you a 20-minute break after every third block. Custom lets you set every length; a longer break of 0 minutes means you always get the normal one.
 - **The ladder.** Turn it on to work in blocks that step down, 50, 40, 30, 20, 10 by default (edit the steps, up to eight), with a break between each. After the last step you choose a long break, starting again, or stopping.
 - **The session list.** It starts with the task you locked in on. Add tasks from Today or type new ones; tap a task to switch to it, tick it to finish it and the next one starts while the countdown carries on. On a phone, swipe a task left to take it off the session (on a computer, use its x). Taking it off never deletes the task.
 - **Ratings.** When a block ends, rate how focused you were from 1 to 5. The rating scales that block's XP the same way Deep blocks are rated in Lock in.

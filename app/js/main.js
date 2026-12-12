@@ -117,8 +117,9 @@ function renderView(entering = false) {
   if (!entering) root.querySelectorAll('input[data-fk], textarea[data-fk]').forEach(el => { if (el.value !== el.defaultValue) typed[el.dataset.fk] = el.value; });
   const ae = document.activeElement;
   const fk = ae && root.contains(ae) && ae.dataset ? ae.dataset.fk : null;
-  // a focused button (no data-fk) is found again by all its data-* values, so focus does not drop to the page
-  const keep = !fk && ae && root.contains(ae) && ae.dataset && ae.dataset.act ? { ...ae.dataset } : null;
+  // a focused button (no data-fk) is found again by all its data-* values, so focus does not drop to the page;
+  // never a delete or clear button, where the same values can name the next item and a held Enter would remove it too
+  const keep = !fk && ae && root.contains(ae) && ae.dataset && ae.dataset.act && !/del|remove|clear/i.test(ae.dataset.act) ? { ...ae.dataset } : null;
   const before = entering ? null : fx.snapshot(root);
   root.className = 'view' + (view.wide ? ' wide' : '');
   // charts read this to draw themselves in, with their own class that outlasts

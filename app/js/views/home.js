@@ -7,6 +7,7 @@ import { icon } from '../icons.js';
 import { esc, today, addDays, fmtDur, fmtMins, fmtDate, fmtTimer, clamp, uid, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { duelDial } from '../charts.js';
+import { channel, startTyping } from '../channel.js';
 import { L, lockLabel, objectiveRows, monthHtml } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
@@ -44,17 +45,21 @@ function duelHtml() {
   const dayTime = now < w.start ? `starts in ${fmtMins(Math.ceil(w.start - now))}` : now >= w.end ? '' : fmtMins(Math.floor(leftMin));
   const dayTitle = now < w.start ? `Your day starts in ${fmtMins(Math.ceil(w.start - now))}` : now >= w.end ? 'Your working day has ended' : `${fmtMins(Math.floor(leftMin))} left of the ${fmtMins(w.total)} you set`;
   const sub = rest ? 'rest day' : show ? `${him} to beat` : '';
-  const line = rest ? E.voice('rest') : E.voice(sc.total === 0 ? 'idle' : gap >= 0 ? 'ahead' : 'behind');
-  const tier = rest ? 'rest' : sc.total === 0 ? 'idle' : gap >= 0 ? 'ahead' : 'behind';
-  if (duelHtml.tier !== tier) { duelHtml.tier = tier; duelHtml.line = line; }     // stable until the situation changes
   const standing = gap === 0 ? "You're level." : `You're ${Math.abs(gap)} XP ${gap > 0 ? 'ahead' : 'behind'}.`;
   const his = pace >= him ? `${name} has finished the day with ${him} XP.` : `${name} is at ${pace} XP and will end the day with ${him} XP.`;
   return `
     <div class="dial-day" title="${esc(dayTitle)}"><b>${esc(dayNote)}</b>${dayTime ? `<span>${esc(dayTime)}</span>` : ''}</div>
     <div class="dial-wrap">${duelDial({ you: sc.total, shadow: him, pace, dayFrac: (now - w.start) / w.total, showShadow: show, rest, sub, dayNote, dayTitle })}</div>
     ${rest ? `<div class="pace tone-info">It's a rest day. Nothing is scored.</div>`
-      : show ? `<div class="pace tone-${gap >= 0 ? 'good' : 'bad'}">${standing}</div><div class="small muted" style="text-align:center">${his}</div>` : ''}
-    ${show && duelHtml.line ? `<blockquote class="quote">${esc(duelHtml.line)}<cite>${name}</cite></blockquote>` : ''}`;
+      : show ? `<div class="pace tone-${gap >= 0 ? 'good' : 'bad'}">${standing}</div><div class="small muted" style="text-align:center">${his}</div>` : ''}`;
+}
+/** The rival's line under the dial: one per situation a day, on the Ops channel. Kept out of the dial so the tick never cuts its typing. */
+function opsHtml() {
+  const st = S(), t = today();
+  if (!st.settings.modules.shadow) return '';
+  const sc = E.dayScore(t), gap = sc.total - E.shadowPaceNow();
+  const kind = E.isRest(t) ? 'rest' : sc.total === 0 ? 'idle' : gap >= 0 ? 'ahead' : 'behind';
+  return channel('home', kind, L().shadow);
 }
 /** Streak and what it takes to win the month. Kept apart from the month's
  *  record above it, which is a button and must not be redrawn every second
@@ -199,6 +204,7 @@ export default {
           <button class="btn sm ${rest ? 'primary' : 'ghost'}" data-act="rest.toggle" aria-label="${rest ? 'Rest day on' : 'Rest day'}" title="A rest day is not scored. You have ${b.left} of ${b.allowed} left this week.">${icon('moon')}<span class="lbl">${rest ? 'Rest day on' : 'Rest day'}</span></button>
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>
         <div id="home-duel">${duelHtml()}</div>
+        <div id="home-ops">${opsHtml()}</div>
         ${st.settings.modules.shadow ? monthHtml(t.slice(0, 7), { link: true, line: false }) : ''}
         ${st.settings.modules.shadow ? `<div class="mini-stats" id="home-stats">${statsHtml()}</div>` : ''}
       </section>
@@ -212,6 +218,8 @@ export default {
     </div>`;
   },
   mount(root) {
+    const ops = root.querySelector('#home-ops');
+    if (ops) { ops.dataset.html = ops.innerHTML = opsHtml(); startTyping(ops); }
     if (ui.selPulse) { const el = root.querySelector(`.task[data-id="${CSS.escape(ui.selPulse)}"]`); ui.selPulse = null; if (el && fx.motion() !== 'off') el.classList.add('fx-pick'); }
     if (ui.dgFocus != null) { const el = root.querySelector(`.dg[data-i="${ui.dgFocus}"]`); ui.dgFocus = null; if (el) el.focus(); }
     const tasks = root.querySelector('.tasks');
@@ -233,6 +241,8 @@ export default {
     // while Home is still opening, the dial is left alone so its fill can finish
     const duel = root.querySelector('#home-duel');
     if (duel && !root.classList.contains('entering')) duel.innerHTML = duelHtml();
+    const ops = root.querySelector('#home-ops'), oh = opsHtml();
+    if (ops && ops.dataset.html !== oh) { ops.dataset.html = oh; ops.innerHTML = oh; startTyping(ops); }   // redrawn only when the line or the view changes
     const stats = root.querySelector('#home-stats');
     if (stats) stats.innerHTML = statsHtml();
     const combo = root.querySelector('#home-combo');

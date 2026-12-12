@@ -8,6 +8,11 @@ Each entry may end with an **After updating** line: something to do once, after 
 
 - **Pomodoro sessions, as an alternative to Lock in:** switch the timer under Settings > Day & scoring > Focus timer. Pick Classic 25/5, 50/10, 52/17 or your own lengths, or turn on the ladder (blocks that step down, 50, 40, 30, 20, 10, with a 10 minute break between). Lock in then opens a session with its own task list: finishing a task moves to the next while the countdown carries on, and each finished task adds a link to your combo. At the end of a block you rate your focus, then keep going or take a break sized to the work. Breaks are earned and keep your combo, and one that runs past its end plus the grace minutes counts as an escape. Your phone is told when a block ends, when a break ends and when the grace runs out. On a phone, swipe a task left to take it off the session, and the screen can stay on while a block runs. Lock in stays the default and works as before.
 
+### Changed
+
+- **The rival now speaks on a secure channel:** in the mission window, the break check and under the Home dial, its line types out on a channel strip with the time it was said. It says one line per situation a day, so the words no longer change while you look at them. Tap Encrypted to see everything it has said today.
+- **A cleaner mission window:** it greets you by the time of day and asks for your mission, without the block of numbers at the top. The three fields are now Critical, Primary and Fallback, each with a short line on what goes there.
+
 ### Fixed
 
 - **Edits sometimes did not stick** and had to be made twice: a new task, steps on a task, an activity's colour, tags, and the other edit dialogs. With sync on, each upload was mistaken for a change from another device, so the app reloaded the whole dashboard a moment later. A dialog open at that moment saved into the old copy. Sync now recognises its own upload, and every dialog saves into the dashboard as it is when you press Save. If the item was deleted on another device in the meantime, you are told instead of the edit vanishing.

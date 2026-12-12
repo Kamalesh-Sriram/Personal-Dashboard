@@ -3,8 +3,31 @@
    ══════════════════════════════════════════════════════════════════════ */
 
 /* ── shared bits ── */
-.quote { margin: 14px 0 0; padding: 10px 14px; border-left: 2px solid var(--accent); color: var(--text-2); font-size: 13.5px; line-height: 1.5; background: var(--accent-soft); border-radius: 0 var(--r-s) var(--r-s) 0; }
-.quote cite { display: block; margin-top: 4px; font-style: normal; font-size: 11px; color: var(--text-3); letter-spacing: .04em; }
+/* the Ops channel: the rival on a secure channel (channel.js) */
+.ops { position: relative; overflow: hidden; margin: 14px 0 0; background: color-mix(in srgb, var(--card-2) 86%, transparent); border: 1px solid var(--line-2); border-radius: var(--r-s); }
+.ops-bar { display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px; border-bottom: 1px solid var(--line-2); font-size: 11px; color: var(--text-3); min-width: 0; }
+.ops-sig { display: flex; gap: 2px; align-items: flex-end; height: 11px; flex: none; filter: drop-shadow(0 0 4px var(--accent-glow)); }
+.ops-sig i { width: 3px; background: var(--accent); }
+.ops-sig i:nth-child(1) { height: 4px; } .ops-sig i:nth-child(2) { height: 7px; } .ops-sig i:nth-child(3), .ops-sig i:nth-child(4) { height: 11px; } .ops-sig i:nth-child(4) { opacity: .3; }
+.ops-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-name b { color: var(--accent-text); font-weight: 600; }
+.ops-more { margin-left: auto; flex: none; min-height: 40px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--text-3); font: inherit; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; cursor: pointer; border-radius: 0 var(--r-s) 0 0; }
+.ops-more::after { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.ops-more[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
+.ops-more:hover { color: var(--text); }
+.ops-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ops-log { position: relative; padding: 10px 14px 12px; font: 13px/1.65 var(--font-mono); color: var(--text); }
+.ops-l + .ops-l { margin-top: 2px; }
+.ops-l.old { color: var(--text-3); }
+.ops-t { color: var(--text-3); margin-right: 10px; }
+.ops-who { color: var(--accent-text); margin-right: 8px; }
+.ops-x.typing::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: 2px; vertical-align: -.15em; background: var(--accent); animation: ops-caret .9s step-end infinite; }
+@keyframes ops-caret { 50% { opacity: 0; } }
+.ops-scan { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ops-scan::after { content: ""; position: absolute; left: 0; right: 0; height: 40%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 5%, transparent), transparent); animation: ops-scan 3.5s linear infinite; }
+@keyframes ops-scan { from { transform: translateY(-100%); } to { transform: translateY(250%); } }
+:root[data-motion="off"] .ops-scan { display: none; }
+@media (prefers-reduced-motion: reduce) { .ops-scan { display: none; } }
 .telemetry { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; }
 .telemetry.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .telemetry > div { background: var(--card-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }

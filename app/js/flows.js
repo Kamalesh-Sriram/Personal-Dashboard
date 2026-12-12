@@ -13,6 +13,7 @@ import { notify, pushEvent } from './notify.js';
 import * as fx from './fx.js';
 import * as Pomo from './pomo.js';
 import { renderSession, tickSession } from './session-view.js';
+import { channel, startTyping, toggle as toggleChannel } from './channel.js';
 
 export const L = () => S().settings.labels;
 /** The Lock in button's name: it starts a Pomodoro session in that mode. */
@@ -168,33 +169,20 @@ export function completeCard(id) {
 }
 
 /* ══════════════════════ MISSION: BRIEF ══════════════════════ */
-function statusLines() {
-  const t = today(), lv = E.levelState();
-  const y = S().game.days[addDays(t, -1)];
-  const yLine = !y ? 'No data' : y.v === 'R' ? 'Rest day' : `${y.v === 'W' ? 'Won' : 'Lost'} · ${y.ex ?? 0}% execution · ${y.x} XP`;
-  return `<div class="telemetry">
-    <div><span>Level ${lv.level}</span><b class="tone-accent">${esc(lv.rank.cur.name)}</b><i>${lv.level >= E.LEVEL_MAX ? 'the top level' : `${lv.need - lv.into} XP to level ${lv.level + 1}`}</i></div>
-    <div><span>Yesterday</span><b>${esc(yLine)}</b></div>
-    <div><span>${esc(shadowName())} today</span><b>${E.shadowXP(t)} XP</b><i>${esc(E.shadowBasis(t))}</i></div>
-    <div><span>Average start delay</span><b>${fmtMins(E.serviceRecord().ttfbAvg)}</b></div>
-  </div>`;
-}
 function openBrief() {
   const t = today(), m = E.missionFor(t) || {};
-  const line = E.voice(E.hasMission(t) ? 'morning' : 'nomission');
-  const v = o => esc((o && o.t) || '');
+  const v = o => esc((o && o.t) || ''), h = new Date().getHours();
   openModal({
-    title: E.hasMission(t) ? "Good morning. Is this still today's mission?" : 'Good morning. What is today for?',
+    title: `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}. What is your mission for today?`,
     submit: 'Set mission', wide: true,
-    body: `${statusLines()}
-      ${line ? `<blockquote class="quote">${esc(line)}<cite>${esc(shadowName())}</cite></blockquote>` : ''}
-      <div class="field"><label>Critical: the one thing that makes today count</label><input class="input" name="c" value="${v(m.c)}" maxlength="140" autofocus></div>
-      <div class="field"><label>Primary: up to three more</label>
+    onMount: startTyping,
+    body: `${channel('brief', E.hasMission(t) ? 'morning' : 'nomission', shadowName())}
+      <div class="field"><label>Critical · The one thing to get done today</label><input class="input" name="c" value="${v(m.c)}" maxlength="140" autofocus></div>
+      <div class="field"><label>Primary · Up to three main tasks</label>
         <input class="input" name="p0" value="${v((m.p || [])[0])}" maxlength="140" placeholder="Optional">
         <input class="input" name="p1" value="${v((m.p || [])[1])}" maxlength="140" placeholder="Optional">
         <input class="input" name="p2" value="${v((m.p || [])[2])}" maxlength="140" placeholder="Optional"></div>
-      <div class="field"><label>Fallback: the least you'll accept from today</label><input class="input" name="f" value="${v(m.f)}" maxlength="140">
-        <div class="hint">Having a fallback keeps a bad morning from becoming a wasted day.</div></div>`,
+      <div class="field"><label>Fallback · The least you'd like to do today</label><input class="input" name="f" value="${v(m.f)}" maxlength="140"></div>`,
     onSubmit: d => {
       const prev = E.missionFor(t) || {};
       const keep = (txt, old) => ({ t: txt.trim(), done: !!(txt.trim() && old && old.t === txt.trim() && old.done) });
@@ -300,16 +288,17 @@ function refreshDebrief() {
 /* ══════════════════════ BREAK CHALLENGE ══════════════════════ */
 let escTimer = null;
 function escapeChallenge(a) {
-  const g = S().game, wk = E.breakWeek(), line = E.voice('escape'), until = g.notif.holdUntil || 0, holding = until > Date.now();
+  const g = S().game, wk = E.breakWeek(), until = g.notif.holdUntil || 0, holding = until > Date.now();
   const at = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   openModal({
     title: holding ? 'Your 15 minutes are not up yet' : 'Taking a break already?', cancel: '',
+    onMount: startTyping,
     body: `<div class="esc-score" style="--won:${wk.holds + wk.folds ? (wk.holds / (wk.holds + wk.folds) * 100).toFixed(1) : 50}%" title="This week, Monday to Sunday">
         <div class="esc-n good"><b class="num">${wk.holds}</b><span>Stayed strong</span></div>
         <div class="esc-n bad"><b class="num">${wk.folds}</b><span>Gave in</span></div>
         <div class="esc-bar" aria-hidden="true"><i></i></div>
       </div>
-      ${line ? `<blockquote class="quote">${esc(line)}<cite>${esc(shadowName())}</cite></blockquote>` : ''}
+      ${channel('escape', 'escape', shadowName())}
       <div class="esc-meta">${holding ? `Your break is yours at <b>${at(until)}</b>` : `<b>${fmtDur(E.focusMsOn(today()))}</b> of focus today`}</div>`,
     footer: `<button type="button" class="btn ghost" data-act="escape.fold" data-id="${esc(a.id)}">Take it anyway</button>
              <button type="button" class="btn primary" data-act="escape.hold" autofocus>${holding ? 'Keep going' : 'Work 15 minutes first'}</button>`
@@ -404,6 +393,7 @@ registerActions({
   },
   'brief.open': openBrief,
   'debrief.open': openDebrief,
+  'channel.toggle': (d, e, el) => toggleChannel(el, shadowName()),
   'mission.toggle': d => { toggleObjective(d.path); refreshDebrief(); },
   'escape.hold': async () => {
     closeModal();

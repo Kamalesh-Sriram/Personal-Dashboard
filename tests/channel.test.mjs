@@ -61,3 +61,31 @@ test('merge: a later-dated log beats an earlier one, either way round', () => {
   assert.equal(mergeStates(none, mk(Y)).game.voiceLog.date, Y);
   assert.equal(mergeStates(mk(Y), none).game.voiceLog.date, Y);
 });
+
+/* ── the channel markup (Task 2) ── */
+import { channelHtml } from '../app/js/channel.js';
+const LINES = [
+  { at: 1000, kind: 'morning', text: 'First <b>bold</b> line' },
+  { at: 2000, kind: 'behind', text: 'Second line' }
+];
+test('channelHtml escapes markup in a line and in the name', () => {
+  const h = channelHtml({ lines: LINES, latestKind: 'morning', expanded: false, name: '<i>Rival</i>' });
+  assert.ok(!h.includes('<b>bold'));
+  assert.ok(h.includes('&lt;b&gt;bold&lt;/b&gt;'));
+  assert.ok(!h.includes('<i>Rival'));
+});
+test('channelHtml collapsed shows only the line for the current situation', () => {
+  const h = channelHtml({ lines: LINES, latestKind: 'morning', expanded: false, name: 'Shadow' });
+  assert.ok(h.includes('First'));
+  assert.ok(!h.includes('Second line'));
+  assert.ok(h.includes('aria-expanded="false"'));
+});
+test('channelHtml expanded shows all of today, oldest first, current one not dimmed', () => {
+  const h = channelHtml({ lines: LINES, latestKind: 'behind', expanded: true, name: 'Shadow' });
+  assert.ok(h.indexOf('First') < h.indexOf('Second line'));
+  assert.equal((h.match(/class="ops-l old"/g) || []).length, 1);
+  assert.ok(h.includes('aria-expanded="true"'));
+});
+test('channelHtml draws nothing when there is no line to show', () => {
+  assert.equal(channelHtml({ lines: [], latestKind: 'idle', expanded: false, name: 'Shadow' }), '');
+});

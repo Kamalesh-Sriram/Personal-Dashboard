@@ -96,14 +96,16 @@ export function ringSegments(p, now) {
   const { plan, phases } = p, clock = phaseClock(p, now);
   const state = (ph, i) => !ph ? 'ahead' : ph.k === 'b' && ph.over ? 'over' : ph.end != null ? 'done' : i === clock.index ? 'cur' : 'ahead';
   const leftOf = ph => ph && ph.end == null && !(ph.k === 'b' && ph.over) && ph.planMs ? clock.leftMs / ph.planMs : 0;
-  if (plan.kind !== 'ladder') {
+  const single = () => {                         // the current phase alone, as one full arc
     const i = clock.index, ph = phases[i];
     if (!ph) return [];
     return [{ k: ph.k, ci: ph.k === 'f' ? (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5 : -1, from: 0, to: 1, state: state(ph, i), left: leftOf(ph), open: true }];
-  }
+  };
+  if (plan.kind !== 'ladder') return single();
   const parts = plan.steps.flatMap((m, s) => s ? [{ k: 'b', m: plan.ladderBrk }, { k: 'f', m, s }] : [{ k: 'f', m, s }]);
   const total = parts.reduce((a, x) => a + x.m, 0);
   const start = phases.findLastIndex(ph => ph.k === 'f' && ph.step === 0);
+  if (start >= 0 && clock.index >= start + parts.length) return single();   // the break after the last step
   let at = 0;
   return parts.map((x, n) => {
     const i = start < 0 ? -1 : start + n, ph = phases[i], from = at / total;

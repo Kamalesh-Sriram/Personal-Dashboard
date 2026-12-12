@@ -941,3 +941,14 @@ test('past card-only sessions on a goal-linked card count for the goal task, onc
   assert.equal(E.taskMs('gt1'), 35 * MIN);
   assert.equal(E.cardMs('c1'), 35 * MIN);
 });
+
+test('a ladder\'s break after the last step shows as one full arc, not an empty ring', () => {
+  const steps = ladderPlan().steps, ph = [];
+  let at = t0;
+  steps.forEach((m, s) => { if (s) { ph.push(bphase(at, 10)); at += 10 * MIN; } ph.push(fphase(at, m, { step: s })); at += m * MIN; });
+  ph.push({ ...bphase(at, 30, { long: true }), end: null });
+  const s = ringSegments(sess(ladderPlan(), ph), at + 15 * MIN);
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].k, s[0].from, s[0].to, s[0].state, s[0].open], ['b', 0, 1, 'cur', true]);
+  assert.ok(Math.abs(s[0].left - 0.5) < 1e-9);
+});

@@ -592,7 +592,7 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .ss-map { display: none; }
 @media (min-width: 1080px) {
   #focus.open.pomo { padding-top: 24px; padding-bottom: 24px; }
-  .ss { width: min(1360px, 100%); height: min(100%, 880px); min-height: 0; margin: auto; display: grid; gap: 16px clamp(24px, 3vw, 44px);
+  .ss { width: min(1440px, 100%); height: min(100%, 880px); min-height: 0; margin: auto; display: grid; gap: 20px clamp(36px, 4.5vw, 72px);
     grid-template-columns: minmax(280px, 1fr) minmax(400px, 460px) minmax(280px, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas: "head head head" "queue top map" "queue cur map" "queue foot map"; }
   .ss-head { grid-area: head; padding: 0 4px; }
@@ -602,7 +602,7 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
   .ss-ring { width: min(320px, 36vh); }
   .ss-cur { grid-area: cur; display: flex; flex-direction: column; gap: 10px; }
   .ss-foot { grid-area: foot; margin-top: 0; padding: 0 0 18px; display: flex; flex-direction: column; justify-content: flex-end; }
-  .ss-queue, .ss-map { position: relative; min-height: 0; display: grid; grid-template-rows: subgrid; row-gap: 16px; padding: 18px; border-radius: var(--r-card);
+  .ss-queue, .ss-map { position: relative; min-height: 0; display: grid; grid-template-rows: subgrid; row-gap: 20px; padding: 18px; border-radius: var(--r-card);
     border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 2%, transparent); }
   .ss-queue { grid-area: queue; }
   .ss-map { grid-area: map; }

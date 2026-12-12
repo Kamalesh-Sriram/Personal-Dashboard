@@ -214,7 +214,8 @@ function ringSweeps(values, min) {
 export function donut(parts, { on = [], act = '', draw = false, label = 'Spending by category' } = {}) {
   const list = parts.filter(p => p.value > 0);
   const cx = 120, cy = 120, r = 86, SW = 20, cap = capDeg(SW, r), gap = list.length > 1 ? 3.4 : 0;
-  const sweeps = list.length > 1 ? ringSweeps(list.map(p => p.value), 2 * cap + gap + 3) : [360];
+  // the shortest slice still shows an arc when chosen and drawn wider, not a dot
+  const sweeps = list.length > 1 ? ringSweeps(list.map(p => p.value), 2 * capDeg(28, r) + gap + 8) : [360];
   const times = drawTimes(sweeps);
   let a = -90;
   const segs = list.map((p, i) => {

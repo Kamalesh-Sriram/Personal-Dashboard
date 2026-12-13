@@ -10,7 +10,7 @@
    numbers cannot drift between devices because there is nothing to drift.
    ══════════════════════════════════════════════════════════════════════ */
 import { S, save, saveQuiet, touch, tombstone, onChange } from './store.js';
-import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin } from './util.js';
+import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur } from './util.js';
 
 /* ── constants ── */
 export const TIERS = {
@@ -1265,6 +1265,26 @@ export function levelState() {
     const at = levelAt(xp), rank = rankForLevel(at.level);
     return { xp: Math.round(xp), ...at, rank, gain, today: day || levelDay(t), days: days.slice(-14), since: first, earned, lost, toNextRank: rank.next ? Math.max(0, levelStart(rank.next.lv) - Math.round(xp)) : 0 };
   });
+}
+/** Today's measures against yesterday, one entry per Home radar axis. `share` is 0..1 for the chart, `shown` the label. */
+export function homeMeasures(date = today()) {
+  const st = S(), y = addDays(date, -1), mods = st.settings.modules, tg = st.settings.targets || {};
+  const lv = levelState(), best = Math.max(1, ...lv.days.slice(-7).map(x => x.total));
+  const lvOn = d => { const f = lv.days.find(x => x.d === d); return f ? f.total : levelDay(d).total; };
+  const done = d => habitsDue(d).filter(h => h.history[d] === 'done').length;
+  const pct = v => (v == null ? '-' : Math.round(v) + '%');
+  const m = (key, label, tab, t, yv, share, shown) => ({ key, label, tab, today: t, yesterday: yv, share: clamp(Number.isFinite(share) ? share : 0, 0, 1), shown, delta: t == null || yv == null ? null : t - yv });
+  const due = habitsDue(date).length, hours = Math.max(0.5, Number(tg.hours) || 6), tasks = Math.max(1, Number(tg.tasks) || 5);
+  const out = [
+    m('habits', 'Habits', 'habits', done(date), done(y), due ? done(date) / due : 0, done(date) + '/' + due),
+    m('tasks', 'Tasks today', 'board', tasksDoneOn(date), tasksDoneOn(y), tasksDoneOn(date) / tasks, tasksDoneOn(date) + '/' + tasks),
+    m('focus', 'Focus today', 'track', focusMsOn(date), focusMsOn(y), focusMsOn(date) / (hours * 3600000), fmtDur(focusMsOn(date))),
+  ];
+  if (mods.mission) { const t = execScoreFor(date), yv = execScoreFor(y); out.push(m('mission', 'Mission', null, t, yv, (t || 0) / 100, pct(t))); }
+  if (mods.rank) { const t = lvOn(date), yv = lvOn(y); out.push(m('level', 'Level XP today', null, t, yv, t / best, t > 0 ? '+' + t : String(t))); }
+  const e = d => { const v = (st.days[d] || {}).efficacy; return Number.isFinite(v) ? v : null; };
+  out.push(m('efficacy', 'Efficacy', null, e(date), e(y), (e(date) || 0) / 100, pct(e(date))));
+  return out;
 }
 /** A milestone remembers the day it was cleared, which is what its level XP hangs on. */
 export function stampMilestone(m) {

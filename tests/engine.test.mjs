@@ -627,3 +627,52 @@ test('a task with a priority lands at the top of its band', () => {
   assert.equal(E.priSlot(col('low,high,med'), 'high', 'c0'), 0);   // its own entry does not count
   assert.equal(E.priSlot([], 'med'), 0);
 });
+
+const measureSeed = st => {
+  st.habits.push(habit('a', Y, { [T]: 'done' }), habit('b', Y, {}));
+  st.cards.done.push({ id: 'c1', text: 'x', doneAt: T }, { id: 'c2', text: 'y', doneAt: T }, { id: 'c3', text: 'z', doneAt: Y });
+  st.settings.targets = { hours: 6, tasks: 5 };
+  st.days[T] = { efficacy: 80 };
+};
+const finiteAll = ms => ms.forEach(m => {
+  assert.ok(m.share >= 0 && m.share <= 1, m.key);
+  [m.today, m.yesterday, m.delta].forEach(v => assert.ok(v === null || Number.isFinite(v), m.key));
+});
+
+test('homeMeasures: six measures in order with everything on', () => {
+  fresh(st => { measureSeed(st); st.settings.modules.mission = true; st.settings.modules.rank = true; });
+  const ms = E.homeMeasures(T);
+  assert.deepEqual(ms.map(m => m.key), ['habits', 'tasks', 'focus', 'mission', 'level', 'efficacy']);
+  assert.deepEqual(ms.map(m => m.tab), ['habits', 'board', 'track', null, null, null]);
+  const by = k => ms.find(m => m.key === k);
+  assert.equal(by('habits').shown, '1/2');
+  assert.equal(by('tasks').shown, '2/5');
+  assert.equal(by('tasks').delta, 1);
+  assert.equal(by('efficacy').shown, '80%');
+  assert.equal(by('efficacy').share, 0.8);
+  finiteAll(ms);
+});
+
+test('homeMeasures: mission and rank off drop their axes', () => {
+  fresh(st => { measureSeed(st); st.settings.modules.mission = false; st.settings.modules.rank = false; });
+  assert.deepEqual(E.homeMeasures(T).map(m => m.key), ['habits', 'tasks', 'focus', 'efficacy']);
+});
+
+test('homeMeasures: empty dashboard gives zeros and dashes, never NaN', () => {
+  fresh(st => { st.settings.modules.mission = true; st.settings.modules.rank = true; });
+  const ms = E.homeMeasures(T), by = k => ms.find(m => m.key === k);
+  assert.equal(by('habits').shown, '0/0');
+  assert.equal(by('habits').share, 0);
+  assert.equal(by('mission').shown, '-');
+  assert.equal(by('efficacy').shown, '-');
+  assert.equal(by('level').shown, '0');
+  finiteAll(ms);
+});
+
+test("homeMeasures: delta is null when yesterday's efficacy is missing", () => {
+  fresh(st => { measureSeed(st); });
+  const e = E.homeMeasures(T).find(m => m.key === 'efficacy');
+  assert.equal(e.today, 80);
+  assert.equal(e.yesterday, null);
+  assert.equal(e.delta, null);
+});

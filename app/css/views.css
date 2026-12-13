@@ -1101,3 +1101,17 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 :root[data-motion="full"] .entering .wb b, :root[data-motion="full"] .entering .wb u { animation: fadein .3s calc(.8s + var(--i) * 60ms) both; }
 :root[data-motion="full"] .entering .rgrid text { animation: fadein .4s .5s both; }
 @media (prefers-reduced-motion: reduce) { .rad-you, .wb i, .wb b, .wb u, .rgrid text { animation: none !important; } }
+
+/* ── Home on phones: goals and the duel details fold away (state in localStorage, class .fold-open) ── */
+.fold-btn, .fold-n { display: none; }
+.fold-btn svg { transition: transform .15s; }
+.fold-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (max-width: 760px) {
+  .fold-btn { display: inline-flex; align-self: flex-start; }
+  .fold-n { display: inline; }
+  .home-goals .fold-goals { align-self: stretch; justify-content: space-between; }
+  .home-goals:not(.fold-open) .dgs, .home-goals:not(.fold-open) .goals-row > .pill, .home-goals:not(.fold-open) .goals-row > .btn:not(.fold-btn) { display: none; }
+  .home-duel .fold-duel { align-self: center; margin-top: 8px; }
+  .home-duel:not(.fold-open) .vs, .home-duel:not(.fold-open) #home-ops, .home-duel:not(.fold-open) #home-stats { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .fold-btn svg { transition: none; } }

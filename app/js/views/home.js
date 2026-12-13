@@ -16,6 +16,11 @@ import * as fx from '../fx.js';
 import { applyPreset, parseSteps, wholeIn } from '../pomocalc.js';
 
 
+/* Phone folds, per device (never in S()). Absent = closed. Kept on the section's class, which the tick never rewrites. */
+const foldKey = k => 'hq.home.' + k + 'Open';
+function foldOpen(k) { try { return localStorage.getItem(foldKey(k)) === '1'; } catch { return false; } }
+const foldBtn = (k, label, cls = '') => `<button class="btn sm ghost fold-btn ${cls}" data-act="home.fold" data-k="${k}" aria-expanded="${foldOpen(k)}">${label}${icon('down')}</button>`;
+
 /* ── main goals: the lasting ones, written out again each morning ── */
 function goalsHtml() {
   const t = today(), cur = E.dayGoals(t), prev = E.prevDayGoals(t), x = S().settings.xp;
@@ -29,7 +34,8 @@ function goalsHtml() {
       <button class="icon-btn sm dg-x" data-act="home.goalDel" data-i="${i}" data-n="${n}" title="Remove this goal" aria-label="Remove goal ${i + 1}">${icon('x')}</button></div>`;
   }
   const earned = E.goalXP(t);
-  return `<div class="goals-row"><span class="eyebrow">Main goals</span>
+  const filled = cur.filter(g => g.t).length;
+  return `<div class="goals-row"><span class="eyebrow">Main goals<span class="fold-n"> \u00b7 ${filled}</span></span>${foldBtn('goals', 'Goals', 'fold-goals')}
     <div class="dgs">${rows}</div>
     <span class="pill ${earned ? 'good' : ''}" title="Writing your goals out each day earns ${x.goal} XP each, for up to ${x.goalCap} goals.">${earned ? `+${earned} XP` : `+${x.goal} XP each`}</span>
     <button class="btn sm ghost" data-act="home.goalAdd" data-n="${n}" title="Add another goal">${icon('plus')} Add goal</button></div>`;
@@ -220,13 +226,14 @@ export default {
   render() {
     const st = S(), t = today(), rest = E.isRest(t), b = E.restBudget(t);
     return `<div class="home">
-      <section class="card home-goals" aria-label="Main goals">${goalsHtml()}</section>
-      <section class="card home-duel" aria-label="Today's score">
+      <section class="card home-goals${foldOpen('goals') ? ' fold-open' : ''}" aria-label="Main goals">${goalsHtml()}</section>
+      <section class="card home-duel${foldOpen('duel') ? ' fold-open' : ''}" aria-label="Today's score">
         <div class="card-h"><span class="eyebrow">${st.settings.modules.shadow ? `You vs ${esc(L().shadow)}` : 'Today'}</span>
           <button class="btn sm ghost" data-act="home.campaign" aria-label="${st.game.campaign.on ? 'End campaign' : 'Start a campaign'}" title="${st.game.campaign.on ? `End ${esc(st.game.campaign.name)}` : 'Start a campaign'}">${icon('crosshair')}<span class="lbl">${st.game.campaign.on ? 'End campaign' : 'Campaign'}</span></button>
           <button class="btn sm ${rest ? 'primary' : 'ghost'}" data-act="rest.toggle" aria-label="${rest ? 'Rest day on' : 'Rest day'}" title="A rest day is not scored. You have ${b.left} of ${b.allowed} left this week.">${icon('moon')}<span class="lbl">${rest ? 'Rest day on' : 'Rest day'}</span></button>
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>
         <div id="home-duel">${duelHtml()}</div>
+        ${foldBtn('duel', 'Details', 'fold-duel')}
         <div id="home-ops">${opsHtml()}</div>
         <div id="home-stats">${monthBlockHtml()}</div>
       </section>
@@ -343,6 +350,13 @@ registerActions({
     });
   },
   'home.select': (d, e) => { if (e && e.target.closest('button')) return; ui.selCard = d.id; ui.selPulse = d.id; fx.sound('lift'); refresh(); },
+  // Phone fold: flip the class and the stored flag in place, so nothing re-renders and the tick never touches it.
+  'home.fold': (d, e, el) => {
+    const sec = el.closest('section'), open = !sec.classList.contains('fold-open');
+    sec.classList.toggle('fold-open', open);
+    el.setAttribute('aria-expanded', open);
+    try { localStorage.setItem(foldKey(d.k), open ? '1' : '0'); } catch {}
+  },
   'home.goal': (d, e, el) => E.setDayGoal(today(), +d.i, { t: el.value.trim() }),
   // Open one more line and put the cursor in it. If a line is already empty, use that one.
   'home.goalAdd': d => {

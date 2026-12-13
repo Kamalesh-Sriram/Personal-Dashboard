@@ -1293,6 +1293,12 @@ export function homeMeasures(date = today()) {
   out.push(m('efficacy', 'Efficacy', null, e(date), e(y), (e(date) || 0) / 100, pct(e(date))));
   return out;
 }
+/** Days won out of days played (verdicts W and L) over the 7 days ending `date`, and over the 7 before them. */
+export function weekTally(date = today()) {
+  const g = S().game.days, count = from => { let won = 0, played = 0; for (let i = 0; i < 7; i++) { const v = (g[addDays(date, from - i)] || {}).v; if (v === 'W') won++; if (v === 'W' || v === 'L') played++; } return { won, played }; };
+  const a = count(0), b = count(-7);
+  return { won: a.won, played: a.played, prevWon: b.won, prevPlayed: b.played };
+}
 /** A milestone remembers the day it was cleared, which is what its level XP hangs on. */
 export function stampMilestone(m) {
   const done = (m.tasks || []).length ? m.tasks.every(t => t.done) : !!m.done;

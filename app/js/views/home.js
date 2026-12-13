@@ -6,7 +6,7 @@ import { registerActions, runAction, toast, openModal, segHtml } from '../ui.js'
 import { icon } from '../icons.js';
 import { esc, today, addDays, fmtDur, fmtMins, fmtDate, fmtTimer, clamp, uid, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
-import { duelDial, monthDots } from '../charts.js';
+import { duelDial, monthDots, radarChart, weekColumns } from '../charts.js';
 import { rollHtml, rollIn } from '../roll.js';
 import { channel, startTyping } from '../channel.js';
 import { L, lockLabel, objectiveRows } from '../flows.js';
@@ -15,7 +15,6 @@ import { priHtml } from './board.js';
 import * as fx from '../fx.js';
 import { applyPreset, parseSteps, wholeIn } from '../pomocalc.js';
 
-const tone = (ok, warn) => (ok ? 'good' : warn ? 'warn' : 'bad');
 
 /* ── main goals: the lasting ones, written out again each morning ── */
 function goalsHtml() {
@@ -30,10 +29,10 @@ function goalsHtml() {
       <button class="icon-btn sm dg-x" data-act="home.goalDel" data-i="${i}" data-n="${n}" title="Remove this goal" aria-label="Remove goal ${i + 1}">${icon('x')}</button></div>`;
   }
   const earned = E.goalXP(t);
-  return `<div class="card-h"><span class="eyebrow">Main goals</span>
-      <span class="pill ${earned ? 'good' : ''}" title="Writing your goals out each day earns ${x.goal} XP each, for up to ${x.goalCap} goals.">${earned ? `+${earned} XP` : `+${x.goal} XP each`}</span>
-      <button class="btn sm ghost" data-act="home.goalAdd" data-n="${n}" title="Add another goal">${icon('plus')} Add goal</button></div>
-    <div class="dgs">${rows}</div>`;
+  return `<div class="goals-row"><span class="eyebrow">Main goals</span>
+    <div class="dgs">${rows}</div>
+    <span class="pill ${earned ? 'good' : ''}" title="Writing your goals out each day earns ${x.goal} XP each, for up to ${x.goalCap} goals.">${earned ? `+${earned} XP` : `+${x.goal} XP each`}</span>
+    <button class="btn sm ghost" data-act="home.goalAdd" data-n="${n}" title="Add another goal">${icon('plus')} Add goal</button></div>`;
 }
 
 /* ── you vs the rival ── */
@@ -53,10 +52,10 @@ function duelHtml() {
       <div class="vs-m"><span class="k">${lead}</span></div>
       <div class="vs-s sh"><span class="k">${name}</span><b>${rollHtml('pace', pace)}</b></div></div>` : ''}`;
 }
-/** Redraw only the slots whose markup changed; true when the set of slots changed and the whole window was rebuilt. */
-function patchDuel(host) {
+/** Redraw only the slots whose markup changed; when the set of slots changed the whole host is rebuilt. */
+function patchSlots(host, html) {
   const tmp = document.createElement('div');
-  tmp.innerHTML = duelHtml();
+  tmp.innerHTML = html;
   const next = [...tmp.querySelectorAll(':scope > [data-slot]')], cur = [...host.querySelectorAll(':scope > [data-slot]')];
   if (next.map(n => n.dataset.slot).join() !== cur.map(n => n.dataset.slot).join()) { host.innerHTML = tmp.innerHTML; signSlots(host); return; }
   next.forEach((n, i) => { if (cur[i].dataset.sig !== n.outerHTML) { n.dataset.sig = n.outerHTML; cur[i].replaceWith(n); } });
@@ -149,8 +148,8 @@ function lockHtml() {
 /* ── logbook ── */
 function logbookHtml() {
   const lb = E.logStatus(), x = S().settings.xp, day = S().days[today()] || {};
-  const item = (ok, label, act, ico, hint, val = '') => `<button class="log-item ${ok ? 'ok' : ''}" data-act="${act}" title="${esc(hint)}">${icon(ok ? 'check' : ico)}<span>${label}</span>${val ? `<i>${esc(val)}</i>` : ''}</button>`;
-  return `<div class="card-h" style="margin-bottom:10px"><span class="eyebrow">Logbook</span>
+  const item = (ok, label, act, ico, hint, val = '') => `<button class="log ${ok ? 'ok' : ''}" data-act="${act}" title="${esc(hint)}">${icon(ok ? 'check' : ico)}<span>${label}</span>${val ? `<i>${esc(val)}</i>` : ''}</button>`;
+  return `<div class="card-h"><span class="eyebrow">Logbook</span>
       <span class="pill ${lb.complete ? 'good' : ''}" title="Each entry you fill in earns ${x.log} XP.">${lb.count} of 4</span>
       ${lb.chain ? `<span class="streak ${lb.chain >= 7 ? 'hot' : ''}" title="${lb.chain} days in a row with a full logbook">${icon('flame')}${lb.chain}</span>` : ''}</div>
     <div class="logbook">
@@ -161,41 +160,48 @@ function logbookHtml() {
     </div>`;
 }
 
-/* ── identity strip ── */
-function hudHtml() {
-  const st = S(), t = today();
-  const ex = E.execScoreFor(t), e7 = E.exec7(), tt = E.ttfbFor(t), avgT = E.serviceRecord().ttfbAvg;
-  const due = E.habitsDue(t), left = due.filter(h => h.history[t] !== 'done').length, sw = E.sweepStatus(), rest = E.isRest(t);
-  const cells = [];
-  // habits are a count here; the list lives on its own tab
-  cells.push(`<button class="hud-cell" data-act="nav.go" data-tab="habits"><span class="eyebrow">Habits</span>
-    <b class="num ${!due.length || rest ? 'tone-mute' : left ? '' : 'tone-good'}">${!due.length ? 'None due' : rest ? 'Rest day' : left ? left + ' left' : 'All done'}</b>
-    <span>${!due.length ? 'Nothing is due today' : rest ? 'Your streaks are frozen' : left ? (sw.chain ? `Keep your ${sw.chain}-day sweep` : `${due.length - left} of ${due.length} done`) : `${sw.chain}-day sweep, +${sw.bonus} XP`}</span></button>`);
-  if (st.settings.modules.rank) {
-    const lv = E.levelState();
-    cells.push(`<button class="hud-cell" data-act="level.open"><span class="eyebrow">Level XP today</span><b class="num ${lv.today.total < 0 ? 'tone-bad' : lv.today.total ? 'tone-good' : 'tone-mute'}">${lv.today.total >= 0 ? '+' : ''}${lv.today.total}</b>
-      <span>${lv.level >= E.LEVEL_MAX ? 'You are at the top level' : `${lv.need - lv.into} XP to level ${lv.level + 1}`}</span></button>`);
-  }
-  if (st.settings.modules.mission) {
-    cells.push(`<div class="hud-cell"><span class="eyebrow">Execution</span><b class="num tone-${ex === null ? 'mute' : tone(ex >= 60, ex >= 40)}">${ex === null ? '-' : ex + '%'}</b><span>${e7 !== null ? `Your 7-day average is ${e7}%` : ex === null ? 'Set a mission to score this' : 'Of the mission you set'}</span></div>`);
-  }
-  cells.push(`<div class="hud-cell"><span class="eyebrow">Time to first block</span><b class="num tone-${tt === null ? 'mute' : tone(avgT === null || tt <= avgT, true)}">${fmtMins(tt)}</b><span>${tt === null ? 'No deep work yet today' : avgT !== null ? `Your average is ${fmtMins(avgT)}` : 'Your first record'}</span></div>`);
-  cells.push(`<div class="hud-cell"><span class="eyebrow">Focus today</span><b class="num">${fmtDur(E.focusMsOn(t))}</b><span>Target ${st.settings.targets.hours}h · ${E.tasksDoneOn(t)} of ${st.settings.targets.tasks} tasks</span></div>`);
-  return cells.join('');
+/* ── today: the radar beside the measures, against yesterday ── */
+/** "↑ 1 vs yesterday": arrow and words, so the tone is never the only signal. Nothing when yesterday has no figure. */
+function deltaLine(m, vs = 'yesterday') {
+  if (m.delta == null) return '';
+  const mins = m.key === 'focus' ? Math.round(Math.abs(m.delta) / 60000) : Math.abs(m.delta);
+  if (!mins) return `<span class="md">Same as ${vs}</span>`;
+  const up = m.delta > 0, n = m.key === 'focus' ? fmtMins(mins) : mins + (m.key === 'mission' || m.key === 'efficacy' ? '%' : '');
+  return `<span class="md ${up ? 'up' : 'dn'}">${up ? '\u2191' : '\u2193'} ${n} <span>vs ${vs}</span></span>`;
 }
-const fmtSigned = n => (n > 0 ? '+' : '') + n;
+function todayBodyHtml() {
+  const ms = E.homeMeasures();
+  return `<div class="rad-box" data-slot="radar">${radarChart(ms, { id: 'home' })}</div>
+    <div class="mets" data-slot="mets">${ms.map(m => {
+      const tag = m.tab ? 'button' : 'div', label = `${esc(m.label)}: ${esc(m.shown)}`;
+      return `<${tag} class="met"${m.tab ? ` data-act="nav.go" data-tab="${m.tab}" aria-label="${label}. Open ${m.tab === 'board' ? 'Tasks' : m.tab === 'track' ? 'Track' : 'Habits'}"` : ''}>
+        <span class="ml">${esc(m.label)}</span><b>${rollHtml('m-' + m.key, m.shown)}</b>${deltaLine(m)}${m.tab ? icon('right') : ''}</${tag}>`;
+    }).join('')}</div>`;
+}
+function todayHtml() {
+  return `<div class="card-h"><span class="eyebrow">Today</span><span class="meta">against yesterday</span></div>
+    <div class="today-b" id="home-today-b">${todayBodyHtml()}</div>`;
+}
 
 /* ── lower row ── */
+/** The line under the week's figure; also refreshed by the tick, because the Shadow's pace moves. */
+function weekOpenHtml() {
+  const t = today();
+  if (!S().settings.modules.shadow || E.isRest(t)) return '';
+  const gap = E.dayScore(t).total - E.shadowPaceNow();
+  return `Today is still open: ${gap === 0 ? 'level' : `${Math.abs(gap)} XP ${gap > 0 ? 'ahead' : 'behind'}`}`;
+}
 function weekHtml() {
-  const g = S().game, t = today(), days = [];
-  for (let i = 6; i >= 1; i--) days.push(addDays(t, -i));
-  const rows = days.map(d => ({ d, x: (g.days[d] || {}).x || 0, s: (g.days[d] || {}).s || 0, v: (g.days[d] || {}).v || '' }));
+  const g = S().game, t = today(), shadow = S().settings.modules.shadow, rows = [];
+  for (let i = 6; i >= 1; i--) { const d = addDays(t, -i), r = g.days[d] || {}; rows.push({ d, x: r.x || 0, s: r.s || 0, v: r.v || '' }); }
   rows.push({ d: t, x: E.dayXP(t), s: E.shadowXP(t), v: E.isRest(t) ? 'R' : 'T' });
-  const max = Math.max(1, ...rows.map(r => Math.max(r.x, r.s)));
-  return `<div class="card-h"><span class="eyebrow">Last 7 days</span>${S().settings.modules.shadow ? `<span class="tiny dim">The line is ${esc(L().shadow)}</span>` : ''}</div>
-    <div class="week">${rows.map(r => `<div class="week-d" title="${fmtDate(r.d)}: you ${r.x} XP${r.s ? ', ' + esc(L().shadow) + ' ' + r.s : ''}">
-        <div class="week-bar">${r.s ? `<u style="bottom:${r.s / max * 100}%"></u>` : ''}<i class="${r.v === 'W' ? 'w' : r.v === 'L' ? 'l' : r.v === 'R' ? 'r' : r.v === 'T' ? 't' : ''}" style="height:${Math.max(2, r.x / max * 100)}%"></i></div>
-        <b>${r.x || '·'}</b><span>${parseDay(r.d)}</span></div>`).join('')}</div>`;
+  const w = E.weekTally(t), diff = w.won - w.prevWon, open = weekOpenHtml();
+  const vs = !w.played && !w.prevPlayed ? '' : diff === 0 ? '<span class="md">Same as last week</span>'
+    : `<span class="md ${diff > 0 ? 'up' : 'dn'}">${diff > 0 ? '\u2191' : '\u2193'} ${Math.abs(diff)} <span>vs last week</span></span>`;
+  return `<div class="card-h"><span class="eyebrow">Last 7 days</span>${shadow ? `<span class="meta"><i class="rv-key"></i>${esc(L().shadow)}</span>` : ''}</div>
+    <div class="kpi"><b>${rollHtml('wk', `${w.won}/${w.played}`)}</b><span class="u">days won</span>${vs}</div>
+    <p class="cmp" id="home-wkopen">${open}</p>
+    ${weekColumns(rows, { showShadow: shadow })}`;
 }
 const parseDay = d => fmtDate(d, { weekday: 'narrow' });
 
@@ -225,7 +231,7 @@ export default {
         <div id="home-stats">${monthBlockHtml()}</div>
       </section>
       <section class="card home-main" aria-label="Mission and tasks">${missionHtml()}<div id="home-lock">${lockHtml()}</div></section>
-      <section class="hud" id="home-hud" aria-label="Standing">${hudHtml()}</section>
+      <section class="card home-today" id="home-today" aria-label="Today at a glance">${todayHtml()}</section>
       <div class="home-row">
         <section class="card" aria-label="Logbook">${logbookHtml()}</section>
         <section class="card">${weekHtml()}</section>
@@ -234,8 +240,9 @@ export default {
     </div>`;
   },
   mount(root) {
-    const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats');
+    const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats'), tb = root.querySelector('#home-today-b');
     if (duel) signSlots(duel);
+    if (tb) signSlots(tb);
     if (stats) stats.dataset.html = monthBlockHtml();
     rollIn(root, { fromZero: !!ui.entering });
     const ops = root.querySelector('#home-ops');
@@ -260,7 +267,10 @@ export default {
   tick(root) {
     // while Home is still opening the window is left alone so its build-in can finish
     const duel = root.querySelector('#home-duel');
-    if (duel && !root.classList.contains('entering')) { patchDuel(duel); rollIn(root); }
+    if (duel && !root.classList.contains('entering')) { patchSlots(duel, duelHtml());
+      const tb = root.querySelector('#home-today-b');
+      if (tb && new Date().getSeconds() % 15 === 0) patchSlots(tb, todayBodyHtml());   // rolling shows the change; an unchanged radar is not redrawn
+      rollIn(root); }
     const ops = root.querySelector('#home-ops'), oh = opsHtml();
     if (ops && ops.dataset.html !== oh) { ops.dataset.html = oh; ops.innerHTML = oh; startTyping(ops); }   // redrawn only when the line or the view changes
     const stats = root.querySelector('#home-stats'), mh = monthBlockHtml();
@@ -269,7 +279,8 @@ export default {
     if (combo) { combo.innerHTML = comboHtml(); combo.classList.toggle('up', E.dayScore(today()).combo.mult > 1); }
     const run = root.querySelector('#home-run'), a = E.runningActivity();
     if (run && a) run.textContent = fmtTimer(Date.now() - a.lastStart);
-    if (new Date().getSeconds() % 15 === 0) { const hud = root.querySelector('#home-hud'); if (hud) hud.innerHTML = hudHtml(); }
+    const wk = root.querySelector('#home-wkopen'), wo = weekOpenHtml();
+    if (wk && wk.textContent !== wo) wk.textContent = wo;
   }
 };
 

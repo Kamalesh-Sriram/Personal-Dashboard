@@ -1,7 +1,7 @@
 /* Hand-drawn SVG charts. No chart library: these three shapes are all the
    dashboard needs, and drawing them directly keeps them themeable through
    the same CSS variables as everything else. */
-import { esc, clamp, safeColor } from './util.js';
+import { esc, clamp, safeColor, fmtDate } from './util.js';
 
 const polar = (cx, cy, r, deg) => { const a = deg * Math.PI / 180; return [+(cx + r * Math.cos(a)).toFixed(2), +(cy + r * Math.sin(a)).toFixed(2)]; };
 export function arcPath(cx, cy, r, a0, a1) {
@@ -10,42 +10,118 @@ export function arcPath(cx, cy, r, a0, a1) {
   return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
 }
 
+const fin = v => (Number.isFinite(v) ? v : 0);
 /**
- * The Day Dial: the dashboard's signature. A 270° gauge:
- *   outer ticks   the productive window; lit ticks are time already spent
- *   thick arc     your XP today
+ * The Day Dial: a stroked gauge, 270°, with no text inside (the centre is HTML).
+ *   outer bars    the productive window; lit bars are time already spent
+ *   thick arc     your XP today (gradient; solid blue on a rest day, red when behind)
  *   thin arc      where the rival's pace is right now
  *   notch         the rival's bar for the whole day
+ * A pure function of its inputs: particles are seeded, so a redraw does not jump.
  */
-export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest = false, label = 'XP today', sub = '', dayNote = '', dayTitle = '' }) {
+export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest = false, id = 'd' }) {
+  you = fin(you); shadow = fin(shadow); pace = fin(pace);
   const cx = 150, cy = 150, A0 = 135, SW = 270;
   const scale = Math.max(shadow * 1.18, you * 1.06, 1);
   const ang = v => A0 + SW * clamp(v / scale, 0, 1);
-  const N = 72, lit = Math.round(N * clamp(dayFrac, 0, 1));
-  let ticks = '';
+  const N = 60, lit = Number.isFinite(dayFrac) && dayFrac >= 0 ? Math.round(N * clamp(dayFrac, 0, 1)) : -1;
+  let on = '', off = '';
   for (let i = 0; i <= N; i++) {
-    const a = A0 + SW * (i / N), major = i % 6 === 0;
-    const [x0, y0] = polar(cx, cy, major ? 127 : 131, a), [x1, y1] = polar(cx, cy, 140, a);
-    ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${i <= lit ? 'var(--dial-day, var(--accent))' : 'var(--card-3)'}" stroke-opacity="${i <= lit ? 0.7 : 1}" stroke-width="${major ? 2 : 1.2}" stroke-linecap="round"/>`;
+    const a = A0 + SW * i / N, [x0, y0] = polar(cx, cy, i % 5 ? 136 : 129, a), [x1, y1] = polar(cx, cy, 149, a);
+    const l = `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" style="--i:${i}"/>`;
+    if (i <= lit) on += l; else off += l;
   }
-  const ahead = you >= pace;
-  let shadowBits = '';
-  if (showShadow && !rest) {
-    const [nx0, ny0] = polar(cx, cy, 96, ang(shadow)), [nx1, ny1] = polar(cx, cy, 120, ang(shadow));
-    shadowBits = `
-      <path d="${arcPath(cx, cy, 91, A0, A0 + SW)}" stroke="var(--card-3)" stroke-width="3" fill="none" stroke-linecap="round"/>
-      ${pace > 0 ? `<path class="dial-pace" pathLength="1" d="${arcPath(cx, cy, 91, A0, ang(pace))}" stroke="var(--dial-rival, var(--text-2))" stroke-width="3" fill="none" stroke-linecap="round"/>` : ''}
-      <line x1="${nx0}" y1="${ny0}" x2="${nx1}" y2="${ny1}" stroke="var(--dial-rival, var(--text))" stroke-width="2.5" stroke-linecap="round"/>`;
+  let seed = 7, parts = '';
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const litEnd = A0 + SW * Math.max(lit, 0) / N;
+  for (let i = 0; i < 70; i++) {
+    const a = A0 + (litEnd - A0) * rnd(), r = 126 + 34 * rnd(), [x, y] = polar(cx, cy, r, a);
+    parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
-  return `<svg class="dial" viewBox="0 0 300 258" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
-    ${ticks}
-    <path d="${arcPath(cx, cy, 108, A0, A0 + SW)}" stroke="var(--card-3)" stroke-width="13" fill="none" stroke-linecap="round"/>
-    ${you > 0 ? `<path class="dial-xp" pathLength="1" d="${arcPath(cx, cy, 108, A0, ang(you))}" stroke="${rest ? 'var(--info)' : `var(--dial-xp, ${ahead || !showShadow ? 'var(--accent)' : 'var(--bad)'})`}" stroke-width="13" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 7px ${rest ? 'var(--info)' : `var(--dial-xp, ${ahead || !showShadow ? 'var(--accent-glow)' : 'var(--bad)'})`})"/>` : ''}
-    ${shadowBits}
-    <text x="150" y="116" text-anchor="middle" font-size="11" font-weight="600" letter-spacing="1.2" fill="var(--text-3)" style="fill:var(--text-3);text-transform:uppercase">${esc(label)}</text>
-    <text x="150" y="168" text-anchor="middle" font-size="58" font-weight="650" letter-spacing="-2.5" data-count="${you}">${you}</text>
-    <text x="150" y="192" text-anchor="middle" font-size="12.5" style="fill:var(--text-2)">${esc(sub)}</text>
+  const behind = showShadow && you < pace;
+  const xpStroke = rest ? 'var(--info)' : behind ? 'var(--bad)' : `url(#a${id})`;
+  const stop = (o, h) => `<stop offset="${o}" style="stop-color:var(--dial-xp, ${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'})"/>`;
+  let rival = '';
+  if (showShadow) {
+    const [nx0, ny0] = polar(cx, cy, 94, ang(shadow)), [nx1, ny1] = polar(cx, cy, 122, ang(shadow));
+    rival = `<path d="${arcPath(cx, cy, 90, A0, A0 + SW)}" stroke="var(--card-2)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      ${pace > 0 ? `<path d="${arcPath(cx, cy, 90, A0, ang(pace))}" stroke="var(--dial-rival, var(--text-2))" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#g${id})"/>` : ''}
+      <line x1="${nx0}" y1="${ny0}" x2="${nx1}" y2="${ny1}" stroke="var(--dial-rival, var(--text-2))" stroke-width="2.5" stroke-linecap="round"/>`;
+  }
+  return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
+    <defs>
+      <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${stop(0, '- 60')}${stop(0.5, '')}${stop(1, '+ 70')}</linearGradient>
+    </defs>
+    <g stroke="var(--card-3)" stroke-width="4.5" stroke-linecap="round">${off}</g>
+    <g class="gt" stroke="var(--dial-day, var(--accent))" stroke-width="4.5" stroke-linecap="round" filter="url(#g${id})">${on}</g>
+    <g class="parts" fill="var(--dial-day, var(--accent))">${parts}</g>
+    <path d="${arcPath(cx, cy, 108, A0, A0 + SW)}" stroke="var(--card-2)" stroke-width="12" fill="none" stroke-linecap="round"/>
+    ${you > 0 ? `<path class="xparc" pathLength="1" d="${arcPath(cx, cy, 108, A0, ang(you))}" stroke="${xpStroke}" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#g${id})"/>` : ''}
+    ${rival}
   </svg>`;
+}
+
+/** The radar behind the Home duel: measures (homeMeasures) as a closed curve. A share of 0 sits on a ring just outside the hub. */
+export function radarChart(measures, { id = 'd' } = {}) {
+  const n = measures.length;
+  if (n < 3) return '';
+  const cx = 150, cy = 136, R = 96, H = 32, f1 = v => v.toFixed(2);
+  const ang = i => (-90 + 360 * i / n) * Math.PI / 180;
+  const rad = v => H + (R - H) * clamp(fin(v), 0, 1);
+  const pt = (i, r) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))];
+  const P = measures.map((m, i) => pt(i, rad(m.share)));
+  let d = `M${f1(P[0][0])} ${f1(P[0][1])}`;
+  for (let i = 0; i < n; i++) {   // closed Catmull-Rom as cubic Beziers
+    const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
+    d += `C${f1(p1[0] + (p2[0] - p0[0]) / 6)} ${f1(p1[1] + (p2[1] - p0[1]) / 6)} ${f1(p2[0] - (p3[0] - p1[0]) / 6)} ${f1(p2[1] - (p3[1] - p1[1]) / 6)} ${f1(p2[0])} ${f1(p2[1])}`;
+  }
+  const spokes = measures.map((m, i) => {
+    const [x, y] = pt(i, R), [lx, ly] = pt(i, R * 1.2), c = Math.cos(ang(i));
+    return `<line x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}"/><text x="${f1(lx)}" y="${f1(ly + 4)}" text-anchor="${c > .3 ? 'start' : c < -.3 ? 'end' : 'middle'}">${esc(m.label)}</text>`;
+  }).join('');
+  const pct = m => Math.round(clamp(fin(m.share), 0, 1) * 100);
+  const avg = Math.round(measures.reduce((a, m) => a + pct(m), 0) / n);
+  return `<svg class="radar" viewBox="0 0 300 272" role="img" aria-label="${esc(`Today across ${n} measures: ` + measures.map(m => `${m.label} ${pct(m)}%`).join(', '))}">
+    <defs>
+      <radialGradient id="rf${id}" cx="${cx}" cy="${cy}" r="${R}" gradientUnits="userSpaceOnUse"><stop offset=".2" stop-color="var(--accent)" stop-opacity="0"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".4"/></radialGradient>
+      <filter id="rg${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <g class="rgrid">${[0, 1 / 3, 2 / 3, 1].map(v => `<circle cx="${cx}" cy="${cy}" r="${f1(rad(v))}"/>`).join('')}${spokes}</g>
+    <path class="rad-you" d="${d}Z" fill="url(#rf${id})" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" filter="url(#rg${id})"/>
+    <circle cx="${cx}" cy="${cy}" r="27" fill="#000" stroke="color-mix(in srgb, var(--accent) 45%, transparent)"/>
+    <text class="hub" x="${cx}" y="${cy + 6}" text-anchor="middle">${avg}%</text>
+  </svg>`;
+}
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** A month as a Sunday-first grid of dots sized by XP (board = E.monthBoard). The weekday header is the caller's. */
+export function monthDots(board, { xpOf, today }) {
+  const [y, m] = board.month.split('-').map(Number), n = board.days.length;
+  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const prev = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+  const trail = (7 - (lead + n) % 7) % 7;
+  const out = k => `<span class="cc out">${k}</span>`;
+  const cells = board.days.map((day, i) => {
+    const k = day.v === 'W' || day.v === 'L' || day.v === 'R' || day.v === 'T' ? day.v : 'F';
+    const xp = Math.round(fin(xpOf(day.date)));
+    const sz = k === 'F' ? 4 : k === 'R' ? 10 : Math.round(7 + Math.min(Math.max(xp, 0), 135) / 135 * 13);
+    const what = k === 'R' ? 'rest day' : k === 'T' || day.date === today ? 'today' : k === 'F' ? '' : `${k === 'W' ? 'won' : 'lost'}, ${xp} XP`;
+    return `<span class="cc ${k}" style="--s:${sz}px;--i:${i}" title="${esc(`${i + 1} ${MON[m - 1]}${what ? ': ' + what : ''}`)}"><i></i></span>`;
+  });
+  return Array.from({ length: lead }, (_, i) => out(prev - lead + 1 + i)).concat(cells, Array.from({ length: trail }, (_, i) => out(i + 1))).join('');
+}
+
+/** The last seven days as columns (rows: [{ d, x, s, v }]); the `.wk` grid. */
+export function weekColumns(rows, { showShadow = true } = {}) {
+  const max = Math.max(1, ...rows.map(r => Math.max(fin(r.x), showShadow ? fin(r.s) : 0)));
+  const col = v => (v === 'W' ? 'var(--dial-day)' : v === 'L' ? 'var(--bad)' : v === 'T' ? 'var(--accent)' : 'var(--card-3)');
+  return `<div class="wk">${rows.map((r, i) => {
+    const x = fin(r.x), s = showShadow ? fin(r.s) : 0, top = Math.max(x, s) / max * 100;
+    return `<div class="wd ${r.v === 'T' ? 'today' : ''}" style="--i:${i}"><div class="wb">
+      <i style="height:${Math.max(2, x / max * 100)}%;--c:${col(r.v)}"></i>${s ? `<u style="bottom:${s / max * 100}%"></u>` : ''}
+      <b style="bottom:calc(${top}% + 6px)">${x || '·'}</b></div><span>${esc(fmtDate(r.d, { weekday: 'short' }))}</span></div>`;
+  }).join('')}</div>`;
 }
 
 /** Degrees a round stroke cap reaches past the end of an arc. */

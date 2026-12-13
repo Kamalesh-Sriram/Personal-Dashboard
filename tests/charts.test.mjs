@@ -1,0 +1,69 @@
+/* Home chart builders: pure strings, no DOM.  npm test */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { duelDial, radarChart, monthDots, weekColumns } from '../app/js/charts.js';
+
+const dial = (o = {}) => duelDial({ you: 80, shadow: 100, pace: 60, dayFrac: 0.5, ...o });
+const lit = s => (s.match(/class="gt"[^>]*>(.*?)<\/g>/)[1].match(/<line/g) || []).length;
+
+test('duelDial is a pure function of its inputs', () => {
+  assert.equal(dial(), dial());
+});
+test('duelDial lights 60 * dayFrac bars and none when dayFrac is negative or NaN', () => {
+  assert.equal(lit(dial({ dayFrac: 0.5 })), 31);       // bars 0..30
+  assert.equal(lit(dial({ dayFrac: 0 })), 1);          // i <= 0: the first bar, per the formula
+  assert.equal(lit(dial({ dayFrac: -1 })), 0);
+  assert.equal(lit(dial({ dayFrac: NaN })), 0);
+  assert.ok(!dial({ dayFrac: NaN }).includes('NaN'));
+});
+test('duelDial without the Shadow has no rival arc', () => {
+  assert.ok(dial().includes('--dial-rival'));
+  assert.ok(!dial({ showShadow: false }).includes('--dial-rival'));
+});
+test('duelDial colours the XP arc for rest and behind', () => {
+  assert.match(dial({ rest: true }), /class="xparc"[^>]*stroke="var\(--info\)"/);
+  assert.match(dial({ you: 40, pace: 60 }), /class="xparc"[^>]*stroke="var\(--bad\)"/);
+  assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="url\(#aq\)"/);
+});
+
+const nums = d => d.match(/-?\d+(\.\d+)?/g).map(Number);
+const curve = s => { const d = s.match(/class="rad-you" d="([^"]+)"/)[1]; return nums(d); };
+test('radarChart keeps the curve off the hub', () => {
+  const m = v => Array.from({ length: 6 }, (_, i) => ({ key: 'k' + i, label: 'L' + i, share: v }));
+  for (const [v, test] of [[0, r => r >= 32 - 0.01], [1, r => r <= 96 + 0.01]]) {
+    const n = curve(radarChart(m(v)));
+    // on-curve points: the start, then every third pair after each C's two controls
+    const pts = [[n[0], n[1]]];
+    for (let i = 2; i + 5 < n.length; i += 6) pts.push([n[i + 4], n[i + 5]]);
+    assert.equal(pts.length, 7);
+    pts.forEach(([x, y]) => assert.ok(test(Math.hypot(x - 150, y - 136)), `${v}: ${x},${y}`));
+  }
+});
+test('radarChart returns nothing for fewer than three measures', () => {
+  assert.equal(radarChart([{ label: 'a', share: 1 }, { label: 'b', share: 1 }]), '');
+});
+
+const board = (month, firstWd, n, over = {}) => ({ month, days: Array.from({ length: n }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, v: over[i + 1] ?? '' })) });
+test('monthDots starts on the right weekday', () => {
+  const html = monthDots(board('2026-12', 2, 31), { xpOf: () => 0, today: '2026-12-13' });
+  const cells = html.match(/<span class="cc[^>]*>[^<]*(<i><\/i>)?<\/span>/g);
+  assert.match(cells[0], /cc out[^>]*>29</);
+  assert.match(cells[1], /cc out[^>]*>30</);
+  assert.equal(cells.length % 7, 0);
+  // 2026-02 starts on a Sunday and has 28 days: no filler at all
+  assert.ok(!monthDots(board('2026-02', 0, 28), { xpOf: () => 0, today: '2026-02-10' }).includes('cc out'));
+});
+test('monthDots sizes', () => {
+  const html = monthDots(board('2026-12', 2, 31, { 1: 'W', 2: '-', 3: 'R' }), { xpOf: d => (d === '2026-12-01' ? 135 : NaN), today: '2026-12-13' });
+  assert.match(html, /cc W" style="--s:20px;--i:0"[^>]*title="1 Dec: won, 135 XP"/);
+  assert.match(html, /cc F" style="--s:4px;--i:1"/);     // unscored past day counts as future
+  assert.match(html, /cc R" style="--s:10px;--i:2"[^>]*title="3 Dec: rest day"/);
+  assert.ok(!html.includes('NaN') && !html.includes('--s:-'));
+});
+
+test('weekColumns never divides by zero', () => {
+  const rows = Array.from({ length: 7 }, (_, i) => ({ d: `2026-12-0${i + 1}`, x: 0, s: 0, v: '' }));
+  const html = weekColumns(rows, { showShadow: true });
+  assert.ok(!/NaN|Infinity/.test(html));
+  assert.match(html, /height:2%/);
+});

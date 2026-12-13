@@ -19,7 +19,9 @@ import { applyPreset, parseSteps, wholeIn } from '../pomocalc.js';
 /* Phone folds, per device (never in S()). Absent = closed. Kept on the section's class, which the tick never rewrites. */
 const foldKey = k => 'hq.home.' + k + 'Open';
 function foldOpen(k) { try { return localStorage.getItem(foldKey(k)) === '1'; } catch { return false; } }
-const foldBtn = (k, label, cls = '') => `<button class="btn sm ghost fold-btn ${cls}" data-act="home.fold" data-k="${k}" aria-expanded="${foldOpen(k)}">${label}${icon('down')}</button>`;
+const FOLD_LABEL = { goals: 'main goals', duel: 'details' };
+const foldAria = (k, open) => `${open ? 'Hide' : 'Show'} ${FOLD_LABEL[k]}`;
+const foldBtn = (k, label, cls = '') => `<button class="btn sm ghost fold-btn ${cls}" data-act="home.fold" data-k="${k}" aria-expanded="${foldOpen(k)}" aria-label="${foldAria(k, foldOpen(k))}">${label}${icon('down')}</button>`;
 
 /* ── main goals: the lasting ones, written out again each morning ── */
 function goalsHtml() {
@@ -35,7 +37,7 @@ function goalsHtml() {
   }
   const earned = E.goalXP(t);
   const filled = cur.filter(g => g.t).length;
-  return `<div class="goals-row"><span class="eyebrow">Main goals<span class="fold-n"> \u00b7 ${filled}</span></span>${foldBtn('goals', 'Goals', 'fold-goals')}
+  return `<div class="goals-row"><span class="eyebrow">Main goals<span class="fold-n"> \u00b7 ${filled}</span></span>${foldBtn('goals', '', 'fold-goals')}
     <div class="dgs">${rows}</div>
     <span class="pill ${earned ? 'good' : ''}" title="Writing your goals out each day earns ${x.goal} XP each, for up to ${x.goalCap} goals.">${earned ? `+${earned} XP` : `+${x.goal} XP each`}</span>
     <button class="btn sm ghost" data-act="home.goalAdd" data-n="${n}" title="Add another goal">${icon('plus')} Add goal</button></div>`;
@@ -355,6 +357,7 @@ registerActions({
     const sec = el.closest('section'), open = !sec.classList.contains('fold-open');
     sec.classList.toggle('fold-open', open);
     el.setAttribute('aria-expanded', open);
+    el.setAttribute('aria-label', foldAria(d.k, open));
     try { localStorage.setItem(foldKey(d.k), open ? '1' : '0'); } catch {}
   },
   'home.goal': (d, e, el) => E.setDayGoal(today(), +d.i, { t: el.value.trim() }),

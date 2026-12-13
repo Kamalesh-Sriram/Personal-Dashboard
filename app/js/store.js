@@ -29,11 +29,12 @@ export const DEVICE_ID = (() => {
 
 export const DEFAULT_COLUMNS = [
   { id: 'today',   name: 'Today',      color: '#2BD4F0' },
-  { id: 'soon',    name: 'Next 48h',   color: '#F26D63' },
-  { id: 'week',    name: 'This week',  color: '#F0A44B' },
-  { id: 'someday', name: 'Someday',    color: '#8B7CF6' },
-  { id: 'waiting', name: 'Waiting on', color: '#56CFB2' },
-  { id: 'done',    name: 'Done',       color: '#72726D' }
+  { id: 'soon',     name: '48 hours',    color: '#F26D63' },
+  { id: 'week',     name: 'A week',      color: '#F0A44B' },
+  { id: 'someday',  name: 'Someday',     color: '#8B7CF6' },
+  { id: 'waiting',  name: 'Waiting for', color: '#56CFB2' },
+  { id: 'reminder', name: 'Reminder',    color: '#FFD93D' },
+  { id: 'done',     name: 'Done',        color: '#72726D' }
 ];
 
 /* Ranks are bands of levels: `lv` is the level a rank begins at. (`at` is
@@ -80,7 +81,7 @@ export function defaultSettings() {
     density: 'comfortable',     // comfortable | compact
     reduceMotion: false,        // from before 5.2: true still means motion off
     level: { ...DEFAULT_LEVEL },
-    dial: { day: null, xp: null, rival: null },   // ring colours on Home; null follows the theme
+    dial: { day: null, xp: null, rival: null },   // ring colours on Home; null = DIAL_DEFAULTS (theme.js), 'theme' = follow the theme
     motion: 'full',             // full | subtle | off
     sound: { on: true, volume: 40 },
     shopKinds: ['Groceries', 'Products'],   // the lists the Shopping tab is divided into
@@ -122,7 +123,7 @@ export function defaultState() {
   DEFAULT_COLUMNS.forEach(c => { cards[c.id] = []; });
   return {
     v: 5,
-    profile: { name: '', owner: '', onboarded: false, createdAt: t },
+    profile: { name: '', owner: '', username: '', avatar: '', onboarded: false, createdAt: t },   // name = the dashboard's; username + avatar = the signed-in person's
     settings: defaultSettings(),
     columns: deepClone(DEFAULT_COLUMNS),
     cards,

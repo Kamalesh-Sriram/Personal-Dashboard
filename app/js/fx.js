@@ -77,6 +77,8 @@ function layer() {
   if (!el) { el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
   return el;
 }
+/** The page's CSS zoom (0.9 on a computer, see app.css). Screen pixels / zoom = CSS pixels. */
+export const zoom = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
 const centre = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(r.width, r.height) / 2 }; };
 const colourOf = el => { try { return getComputedStyle(el).getPropertyValue('--c').trim() || getComputedStyle(el).getPropertyValue('--accent').trim(); } catch { return ''; } };
 
@@ -86,7 +88,8 @@ export function burst(el, color) {
   const { x, y, r } = centre(el), c = color || colourOf(el), n = 8;
   const b = document.createElement('div');
   b.className = 'fx-burst';
-  b.style.cssText = `left:${x}px;top:${y}px;--r:${Math.round(r)}px;${c ? `--c:${c};` : ''}`;
+  const z = zoom();
+  b.style.cssText = `left:${x / z}px;top:${y / z}px;--r:${Math.round(r)}px;${c ? `--c:${c};` : ''}`;
   let rays = '<u></u>';
   for (let i = 0; i < n; i++) rays += `<i style="--a:${i * (360 / n) + 22}deg"></i>`;
   b.innerHTML = rays;
@@ -99,7 +102,8 @@ export function float(el, text, tone = '') {
   const { x, y, r } = centre(el), f = document.createElement('div');
   f.className = 'fx-float ' + tone;
   f.textContent = text;
-  f.style.cssText = `left:${x}px;top:${y - r - 4}px`;
+  const z = zoom();
+  f.style.cssText = `left:${x / z}px;top:${(y - r - 4) / z}px`;
   layer().appendChild(f);
   setTimeout(() => f.remove(), 950);
 }
@@ -150,7 +154,7 @@ export function glide(root, before, { hold = 0, fresh = true } = {}) {
   root.querySelectorAll('[data-flip]').forEach(el => {
     const was = before.get(el.dataset.flip), now = el.getBoundingClientRect();
     if (!was) { if (fresh && before.size) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: ease }); return; }
-    const dx = was.left - now.left, dy = was.top - now.top;
+    const z = zoom(), dx = (was.left - now.left) / z, dy = (was.top - now.top) / z;
     if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return;
     // far-off rows are not worth animating, and would streak across the screen
     if (Math.abs(dy) > innerHeight * 1.5) return;

@@ -20,7 +20,7 @@
    A mouse drag starts after a few pixels of movement. On a touch screen it
    starts after a short press-and-hold, so swiping still scrolls.
    ══════════════════════════════════════════════════════════════════════ */
-import { sound, buzz, motion } from './fx.js';
+import { sound, buzz, motion, zoom } from './fx.js';
 
 const EASE = 'cubic-bezier(.2,.8,.2,1)', SETTLE = 150;
 const DEFAULT_IGNORE = 'button, input, textarea, select, a, [contenteditable]';
@@ -32,7 +32,7 @@ function flip(before) {
   if (motion() === 'off') return;
   before.forEach((was, el) => {
     if (!el.isConnected || !el.animate) return;
-    const now = el.getBoundingClientRect(), dx = was.left - now.left, dy = was.top - now.top;
+    const now = el.getBoundingClientRect(), z = zoom(), dx = (was.left - now.left) / z, dy = (was.top - now.top) / z;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: SETTLE, easing: EASE });
   });
@@ -43,8 +43,9 @@ function begin(p, x, y) {
   const ghost = src.cloneNode(true);
   ghost.removeAttribute('data-flip');
   ghost.classList.add('drag-ghost');
-  ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
-  ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
+  const z = zoom();
+  ghost.style.left = r.left / z + 'px'; ghost.style.top = r.top / z + 'px';
+  ghost.style.width = r.width / z + 'px'; ghost.style.height = r.height / z + 'px';
   document.body.appendChild(ghost);
   src.classList.add('drag-src');
   document.documentElement.classList.add('dragging-on');
@@ -54,7 +55,7 @@ function begin(p, x, y) {
   move(x, y);
   d.raf = requestAnimationFrame(edgeLoop);
 }
-const ghostAt = (x, y, lift = true) => `translate(${x - d.ox - d.left}px, ${y - d.oy - d.top}px)${lift ? ' scale(1.03) rotate(.8deg)' : ''}`;
+const ghostAt = (x, y, lift = true) => `translate(${(x - d.ox - d.left) / zoom()}px, ${(y - d.oy - d.top) / zoom()}px)${lift ? ' scale(1.03) rotate(.8deg)' : ''}`;
 function move(x, y) {
   if (!d) return;
   d.x = x; d.y = y;
@@ -142,7 +143,7 @@ function finish(commit) {
   // the lifted copy settles into the slot before the page is told
   const r = src.getBoundingClientRect();
   if (motion() === 'off' || !ghost.animate) { done(); return; }
-  const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${r.left - cur.left}px, ${r.top - cur.top}px)` }], { duration: 140, easing: EASE, fill: 'forwards' });
+  const a = ghost.animate([{ transform: ghost.style.transform }, { transform: `translate(${(r.left - cur.left) / zoom()}px, ${(r.top - cur.top) / zoom()}px)` }], { duration: 140, easing: EASE, fill: 'forwards' });
   a.onfinish = done; a.oncancel = done;
 }
 

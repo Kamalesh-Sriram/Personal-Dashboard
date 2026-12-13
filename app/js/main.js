@@ -8,7 +8,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 import { S, saveQuiet, onChange, APP_VERSION } from './store.js';
 import * as E from './engine.js';
-import { applyTheme, loadBgImage } from './theme.js';
+import { applyTheme, loadBgImage, avatarFromFile } from './theme.js';
 import { initDelegation, registerActions, runAction, toast, modalOpen, openModal } from './ui.js';
 import { icon } from './icons.js';
 import { esc, today, addDays, fmtTimer, fmtDate, pad, safeColor } from './util.js';
@@ -35,18 +35,32 @@ function badgeFor(tab) {
   if (tab === 'subs') return VIEWS.subs.dueSoon ? VIEWS.subs.dueSoon() : 0;
   return 0;
 }
+/* The sidebar's groups. A tab not listed here joins the last group. */
+const NAV_GROUPS = [['Main', ['home', 'board', 'track', 'habits']], ['Plan', ['goals', 'calendar']], ['Life', ['gym', 'finance', 'shop', 'subs', 'review']]];
+/** Keys for the tabs in their Settings order: 1 to 9, then - and =. 0 is Settings. */
+const TAB_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '-', '='];
+const NAV_ICON = { home: 'nHome', board: 'nBoard', habits: 'nHabits', goals: 'nGoals', track: 'nTrack', calendar: 'nCalendar', gym: 'nGym', finance: 'nFinance', shop: 'nShop', subs: 'nSubs', review: 'nReview', settings: 'nSettings' };
 function renderSide() {
-  const st = S(), open = sideOpen();
+  const st = S(), open = sideOpen(), tabs = visibleTabs();
   const item = (tab, key) => {
     const m = TAB_META[tab], b = badgeFor(tab);
     return `<button class="nav-item ${ui.tab === tab ? 'on' : ''}" data-act="nav.go" data-tab="${tab}" title="${esc(m.label)}${key ? ` (${key})` : ''}" ${ui.tab === tab ? 'aria-current="page"' : ''}>
-      <span class="nav-ico">${icon(m.icon)}</span><span class="nav-lbl">${esc(m.label)}</span>${b ? `<span class="nav-badge">${b}</span>` : ''}${key ? `<span class="nav-key">${key}</span>` : ''}</button>`;
+      <span class="nav-ico">${icon(NAV_ICON[tab] || m.icon)}</span><span class="nav-lbl">${esc(m.label)}</span>${b ? `<span class="nav-badge">${b}</span>` : ''}${key ? `<span class="nav-key">${key}</span>` : ''}</button>`;
   };
+  // number keys follow the tab order set in Settings, as before
+  const keyOf = t => TAB_KEYS[tabs.indexOf(t)] || '';
+  const listed = NAV_GROUPS.flatMap(g => g[1]);
+  const groups = NAV_GROUPS.map(([name, ids], gi) => [name, tabs.filter(t => ids.includes(t) || (gi === NAV_GROUPS.length - 1 && !listed.includes(t) && t !== 'settings'))
+    .sort((a, b) => tabs.indexOf(a) - tabs.indexOf(b))]).filter(g => g[1].length);
+  // the person, once signed in: their username and picture (the dashboard's own name stays in the top bar)
+  const inn = Sync.status().signedIn, who = inn ? (st.profile.username || 'Add your username') : 'Sign in';
+  const pic = inn && typeof st.profile.avatar === 'string' && st.profile.avatar.startsWith('data:image/') ? `<img src="${esc(st.profile.avatar)}" alt="">` : icon('nLogo');
   $('side').innerHTML = `
-    <button class="nav-item side-toggle" data-act="nav.toggle" title="${open ? 'Collapse the sidebar' : 'Show all tab names'}" aria-expanded="${open}">
-      <span class="nav-ico">${icon(open ? 'collapse' : 'expand')}</span><span class="nav-lbl brand-name">${esc(st.profile.name || 'Dashboard')}</span></button>
-    <nav class="nav">${visibleTabs().map((t, i) => item(t, i < 9 ? String(i + 1) : '')).join('')}</nav>
+    <button class="nav-item side-toggle" data-act="nav.toggle" title="${open ? 'Collapse the sidebar' : 'Show all tab names'}" aria-label="${open ? 'Collapse the sidebar' : 'Expand the sidebar'}" aria-expanded="${open}">
+      <span class="nav-ico">${icon(open ? 'collapse' : 'expand')}</span></button>
+    <nav class="nav">${groups.map(([name, ids]) => `<div class="nav-grp"><div class="nav-grp-h">${esc(name)}</div>${ids.map(t => item(t, keyOf(t))).join('')}</div>`).join('')}</nav>
     <div class="side-foot">
+      <button class="nav-item side-me" ${inn ? 'data-act="profile.open"' : 'data-act="nav.go" data-tab="settings" data-sub="sync"'} title="${esc(inn ? 'Your profile' : 'Sign in to sync')}"><span class="nav-ico"><span class="me-logo">${pic}</span></span><span class="nav-lbl">${esc(who)}</span></button>
       ${item('settings', '0')}
     </div>`;
   $('shell').classList.toggle('side-open', open);
@@ -304,8 +318,30 @@ function housekeeping() {
 }
 
 /* ── actions ── */
+/* The signed-in person: username and a round picture. Written to the live state on save, so a sync landing meanwhile is kept. */
+function openProfile() {
+  const p = S().profile, sy = Sync.status();
+  let pic = p.avatar || '';
+  const face = () => pic ? `<img src="${esc(pic)}" alt="Your picture">` : icon('nLogo');
+  const m = openModal({
+    title: 'Your profile', submit: 'Save',
+    body: `<div class="prof"><span class="prof-pic" id="prof-pic">${face()}</span>
+        <div class="row wrap"><button type="button" class="btn" id="prof-choose">Choose a picture</button><input type="file" accept="image/*" id="prof-file" hidden tabindex="-1"><button type="button" class="btn ghost" id="prof-rm" ${pic ? '' : 'hidden'}>Remove</button></div></div>
+      <div class="field"><label for="prof-name">Username</label><input class="input" id="prof-name" name="username" value="${esc(p.username || '')}" maxlength="40" autocomplete="nickname" autofocus></div>
+      ${sy.signedIn ? `<div class="field"><label>Signed in as</label><div>${esc(sy.email)}</div></div>` : ''}`,
+    onSubmit: d => { const pr = S().profile; pr.username = String(d.username || '').trim().slice(0, 40); pr.avatar = pic; saveQuiet(); renderSide(); }
+  });
+  const root = (m && m.el) || document;
+  const show = () => { const el = root.querySelector('#prof-pic'); if (el) el.innerHTML = face(); const rm = root.querySelector('#prof-rm'); if (rm) rm.hidden = !pic; };
+  root.querySelector('#prof-file')?.addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { pic = await avatarFromFile(f); show(); } catch (err) { toast('Could not use that picture', err.message, { kind: 'bad' }); }
+  });
+  root.querySelector('#prof-choose')?.addEventListener('click', () => root.querySelector('#prof-file').click());
+  root.querySelector('#prof-rm')?.addEventListener('click', () => { pic = ''; show(); });
+}
 function shortcutsModal() {
-  const rows = [['1 - 9', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task'], ['N', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
+  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task'], ['N', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
   openModal({ title: 'Keyboard shortcuts', cancel: 'Close', body: `<div class="list">${rows.map(([k, v]) => `<div class="li"><span class="kbd">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>` });
 }
 registerActions({
@@ -323,6 +359,7 @@ registerActions({
     renderTop();
   },
   'help.shortcuts': shortcutsModal,
+  'profile.open': openProfile,
   'campaign.conclude': () => VIEWS.settings.concludeCampaign()
 });
 
@@ -332,7 +369,7 @@ document.addEventListener('keydown', e => {
   if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
   const k = e.key;
   if (k === 'Enter' && t && t.id === 'status') { t.click(); return; }
-  if (/^[1-9]$/.test(k)) { const tab = visibleTabs()[+k - 1]; if (tab) { e.preventDefault(); go(tab); } return; }
+  if (TAB_KEYS.includes(k)) { const tab = visibleTabs()[TAB_KEYS.indexOf(k)]; if (tab) { e.preventDefault(); go(tab); } return; }
   const map = {
     '0': () => go('settings'),
     l: () => document.querySelector('[data-act="lock.in"]') ? document.querySelector('[data-act="lock.in"]').click() : (go('home')),

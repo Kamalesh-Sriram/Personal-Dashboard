@@ -5,7 +5,7 @@ import { registerActions, runAction, openModal, confirmDialog, toast, switchHtml
 import { icon } from '../icons.js';
 import { esc, today, addDays, uid, safeColor, clamp, deepClone, dayOffsetMin, fmtMinOfDay } from '../util.js';
 import { ui, refresh } from '../bus.js';
-import { applyTheme, ACCENTS, setBgImage, clearBgImage, hasBgImage } from '../theme.js';
+import { applyTheme, ACCENTS, setBgImage, clearBgImage, hasBgImage, DIAL_DEFAULTS } from '../theme.js';
 import { TAB_META } from './tabs.js';
 import * as Sync from '../sync.js';
 import * as Points from '../snapshots.js';
@@ -47,16 +47,16 @@ function lookHtml() {
       ${row('Accent colour', 'Used for buttons, progress and highlights. Text on it switches between black and white automatically.',
         `<div class="swatches">${ACCENTS.map(([n, c]) => `<button class="swatch ${s.accent.toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.accent" data-c="${c}" title="${n}" aria-label="${n}"></button>`).join('')}
           <input type="color" class="input" value="${safeColor(s.accent)}" data-change="set.accentCustom" title="Any colour" aria-label="Custom accent colour"></div>`)}
-      ${row('Typeface', 'Classic is the look of the earlier versions (Rajdhani, Inter, JetBrains Mono) and loads from Google Fonts. The other four are already on your device, so nothing is fetched.', seg('settings.font', [['classic', 'Classic'], ['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']], s.font))}
+      ${row('Typeface', 'Classic uses Instrument Sans and IBM Plex Mono and loads from Google Fonts. The other four are already on your device, so nothing is fetched.', seg('settings.font', [['classic', 'Classic'], ['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']], s.font))}
       ${row('Corners', '', seg('settings.corners', [['soft', 'Soft'], ['sharp', 'Sharp']], s.corners))}
       ${row('Density', 'Compact fits more on screen.', seg('settings.density', [['comfortable', 'Comfortable'], ['compact', 'Compact']], s.density))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Home dial</span><button class="btn sm ghost" data-act="set.dialReset">Follow the theme</button></div>
       <p class="hint" style="margin-bottom:4px">Each ring can have its own colour. These stay as you set them during a campaign too.</p>
       ${[['day', 'Day ring', 'The outer ticks: how much of your working day has passed.'], ['xp', 'XP ring', 'The thick arc. Left on the theme, it turns red while you are behind.'], ['rival', 'Rival ring', `The thin arc and the notch: where ${esc(s.labels.shadow)} is now and where he will finish.`]].map(([k, t, h]) =>
-        row(t, h, `<div class="swatches dial-sw"><button class="swatch sm auto ${s.dial[k] ? '' : 'on'}" data-act="set.dialPick" data-k="${k}" data-c="" title="Follow the theme" aria-label="Follow the theme">A</button>
-          ${RING_COLORS.map(c => `<button class="swatch sm ${(s.dial[k] || '').toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.dialPick" data-k="${k}" data-c="${c}" aria-label="${c}"></button>`).join('')}
-          <input type="color" class="input" value="${safeColor(s.dial[k], safeColor(s.accent))}" data-change="set.dial" data-k="${k}" title="Any colour: the picker takes RGB, HSL or hex" aria-label="${t}: any colour"></div>`)).join('')}
+        (cur => row(t, h, `<div class="swatches dial-sw"><button class="swatch sm auto ${/^#/.test(cur || '') ? '' : 'on'}" data-act="set.dialPick" data-k="${k}" data-c="" title="Follow the theme" aria-label="Follow the theme">A</button>
+          ${RING_COLORS.map(c => `<button class="swatch sm ${(cur || '').toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.dialPick" data-k="${k}" data-c="${c}" aria-label="${c}"></button>`).join('')}
+          <input type="color" class="input" value="${safeColor(/^#/.test(cur || '') ? cur : '', safeColor(s.accent))}" data-change="set.dial" data-k="${k}" title="Any colour: the picker takes RGB, HSL or hex" aria-label="${t}: any colour"></div>`))(s.dial[k] ?? DIAL_DEFAULTS[k])).join('')}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Motion and sound</span></div>
       ${row('Motion', 'Full: panels rise in when a tab opens, ticks draw themselves, things glide to their new place. Subtle keeps the fades and drops the rest. The "reduce motion" setting of your device always wins.', seg('settings.motion', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']], s.reduceMotion ? 'off' : (s.motion || 'full')))}
@@ -263,6 +263,7 @@ function syncHtml() {
     </section>
     ${sy.signedIn ? `<section class="card"><div class="card-h"><span class="eyebrow">Account</span><span class="pill ${sy.state === 'error' ? 'bad' : sy.state === 'idle' ? 'good' : ''}">${{ idle: 'Synced', syncing: 'Syncing…', error: 'Problem', offline: 'Offline', off: 'Off' }[sy.state]}</span></div>
         ${row('Signed in as', `Last synced: ${when}${sy.error ? ' · ' + esc(sy.error) : ''}`, `<b>${esc(sy.email)}</b>`)}
+        ${row('Your profile', 'Your username and picture, shown in the sidebar.', `<button class="btn" data-act="profile.open">${S().profile.username ? esc(S().profile.username) : 'Add your username'}</button>`)}
         <div class="row wrap" style="margin-top:12px"><button class="btn" data-act="sync.now">${icon('refresh')} Sync now</button><button class="btn" data-act="sync.password">Change password</button><button class="btn danger" data-act="sync.signOut">Sign out</button></div>
         <p class="hint" style="margin-top:10px">Signing out leaves the data on this device untouched.</p></section>
       <section class="card"><div class="card-h"><span class="eyebrow">If your devices show different things</span></div>
@@ -444,8 +445,8 @@ registerActions({
   },
   'set.notifyPlan': async () => { await replanNow(); refresh(); },
   'set.dial': (d, e, el) => { if (/^#[0-9a-fA-F]{6}$/.test(el.value)) { S().settings.dial[d.k] = el.value; save(); } },
-  'set.dialPick': d => { S().settings.dial[d.k] = /^#[0-9a-fA-F]{6}$/.test(d.c || '') ? d.c : null; save(); },
-  'set.dialReset': () => { S().settings.dial = { day: null, xp: null, rival: null }; save(); },
+  'set.dialPick': d => { S().settings.dial[d.k] = /^#[0-9a-fA-F]{6}$/.test(d.c || '') ? d.c : 'theme'; save(); },
+  'set.dialReset': () => { S().settings.dial = { day: 'theme', xp: 'theme', rival: 'theme' }; save(); },
   // an optional time: emptied, it goes back to following the window
   'set.time': (d, e, el) => { setPath(d.path, /^\d\d:\d\d$/.test(el.value) ? el.value : null); E.invalidate(); save(); },
   'set.num': (d, e, el) => {

@@ -15,9 +15,11 @@ export const ACCENTS = [
 ];
 
 const LOOK_KEY = 'hq.v5.look';
-const CLASSIC_FONTS = 'https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap';
+const CLASSIC_FONTS = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap';
 const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null;
 let bgUrl = null;
+/** Ring colours used until the owner picks one (Settings > Home dial): the third and second swatches. */
+export const DIAL_DEFAULTS = { day: '#2BF0A0', xp: null, rival: '#8AB4F8' };
 /** The dark backdrop is #07090C with 3% of the accent mixed in (see tokens.css). */
 function tintedBg(accent) {
   const rgb = hexToRgb(accent), base = [7, 9, 12];
@@ -61,7 +63,7 @@ export function applyTheme() {
 
   // The Home dial's three rings can each have their own colour, and keep it in a campaign.
   const dial = s.dial || {};
-  [['--dial-day', dial.day], ['--dial-xp', dial.xp], ['--dial-rival', dial.rival]].forEach(([k, v]) => {
+  [['--dial-day', dial.day ?? DIAL_DEFAULTS.day], ['--dial-xp', dial.xp ?? DIAL_DEFAULTS.xp], ['--dial-rival', dial.rival ?? DIAL_DEFAULTS.rival]].forEach(([k, v]) => {
     if (/^#[0-9a-fA-F]{6}$/.test(v || '')) root.style.setProperty(k, v); else root.style.removeProperty(k);
   });
 
@@ -142,6 +144,21 @@ export async function setBgImage(file) {
   if (!blob) throw new Error('This browser could not process that image.');
   await kv('readwrite', s => s.put(blob, 'bg'));
   await loadBgImage();
+}
+/** A profile picture: centre-cropped to a square, 192 px, as a small JPEG data URL (it syncs with the profile). */
+export async function avatarFromFile(file) {
+  if (!file || !/^image\/(jpeg|png|webp|avif|gif)$/.test(file.type)) throw new Error('Choose a JPG, PNG or WebP image.');
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch { throw new Error('This device could not open that image. Try a smaller copy.'); }
+  const side = Math.min(bmp.width, bmp.height), out = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = out;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+  if (bmp.close) bmp.close();
+  return canvas.toDataURL('image/jpeg', 0.85);
 }
 export async function clearBgImage() {
   try { await kv('readwrite', s => s.delete('bg')); } catch { /* nothing stored */ }

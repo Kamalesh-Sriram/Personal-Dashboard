@@ -2,7 +2,7 @@
    theme.js keeps a tiny mirror of the look in localStorage so this can set
    the right attributes without parsing the whole state document. */
 (function () {
-  var FONTS = 'https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap';
+  var FONTS = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap';
   function classicFonts() {
     if (document.getElementById('hq-fonts')) return;
     var l = document.createElement('link');

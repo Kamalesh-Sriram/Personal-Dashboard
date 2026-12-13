@@ -53,6 +53,20 @@ const P = {
   gym: '<path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/>',
   cart: '<path d="M3 4.5h2.3l2.2 10.5h10.3l2-7.2H6.5M9.5 19.5h0M17 19.5h0"/>',
   wallet: '<path d="M4 7.5h14.5A1.5 1.5 0 0 1 20 9v9a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18V6a1.5 1.5 0 0 1 1.5-1.5H16M16 13.5h.5"/>',
+  // sidebar set
+  nHome: '<path d="M4 11l8-7 8 7v9H4z"/>',
+  nBoard: '<rect x="4" y="4" width="6" height="16" rx="1.5"/><rect x="14" y="4" width="6" height="10" rx="1.5"/>',
+  nHabits: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.4 2.4 4.6-5"/>',
+  nGoals: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
+  nTrack: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  nCalendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  nGym: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
+  nFinance: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',
+  nShop: '<path d="M4 5h2l2 10h10l2-7H7.5"/><circle cx="9.5" cy="19" r=".9"/><circle cx="16.5" cy="19" r=".9"/>',
+  nSubs: '<path d="M5 10a7 7 0 0 1 12.5-3.5L19 8M19 4v4h-4M19 14a7 7 0 0 1-12.5 3.5L5 16M5 20v-4h4"/>',
+  nReview: '<path d="M6 3.5h9.5a1.5 1.5 0 0 1 1.5 1.5v4M6 3.5A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5h6M8 3.5v17"/><path d="m19.8 12.2 1.5 1.5-6.6 6.6-2.2.7.7-2.2z"/>',
+  nSettings: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>',
+  nLogo: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17.5 5-4.5 3.5 3 3-2.5 4.5 4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 export function icon(name, cls = '') {

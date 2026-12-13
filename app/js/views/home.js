@@ -76,7 +76,7 @@ function statsHtml() {
 /** The combo beside Lock in: back-to-back blocks multiply what they pay. */
 function comboHtml() {
   const c = E.dayScore(today()).combo;
-  return `<b class="num">${c.mult.toFixed(1)}×</b><span>${c.chain > 1 ? `Combo · ${c.chain} in a row` : 'Combo · chain blocks'}</span>`;
+  return `<b class="num">${c.mult.toFixed(1)}×</b>${c.chain > 1 ? `<span>${c.chain} in a row</span>` : ''}`;
 }
 const comboTitle = 'Working in back-to-back blocks multiplies your XP. A gap of more than 10 minutes, or a break, resets it.';
 
@@ -118,7 +118,7 @@ function lockHtml() {
   // the preset for the next session; one that is running keeps the plan it started with, so it hides meanwhile
   const preset = fs.mode === 'pomodoro' && !st.game.pomo
     ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : ['classic', '50-10'].includes(fs.preset) ? fs.preset : 'custom').replace('role="group"', 'role="group" aria-label="Pomodoro preset"') : '';
-  const mode = `<div class="lock-mode">${preset}${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode)}</div>`;
+  const mode = `<div class="lock-mode">${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode)}${preset}</div>`;   // the mode switch stays first, so it never moves
   return `
     ${mode}${running
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${icon('zap')} ${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>

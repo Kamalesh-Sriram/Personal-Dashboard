@@ -16,7 +16,6 @@ export const ACCENTS = [
 
 const LOOK_KEY = 'hq.v5.look';
 const CLASSIC_FONTS = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap';
-const mq = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: light)') : null;
 let bgUrl = null;
 /** Ring colours used until the owner picks one (Settings > Home dial): the third and second swatches. */
 export const DIAL_DEFAULTS = { day: '#2BF0A0', xp: null, rival: '#8AB4F8' };
@@ -26,12 +25,9 @@ function tintedBg(accent) {
   return '#' + rgb.map((v, i) => Math.round(base[i] + (v - base[i]) * 0.03).toString(16).padStart(2, '0')).join('');
 }
 
-export function resolvedTheme() {
-  const st = S();
-  if (st.game.campaign.on) return 'dark';
-  if (st.settings.theme === 'system') return mq && mq.matches ? 'light' : 'dark';
-  return st.settings.theme;
-}
+/** Dark only for now. Light mode is parked for a later release: its tokens stay in tokens.css,
+ *  and settings.theme is still stored, so bringing it back is a matter of reading it here again. */
+export function resolvedTheme() { return 'dark'; }
 
 export function applyTheme() {
   const st = S(), s = st.settings, root = document.documentElement;
@@ -87,7 +83,6 @@ export function applyTheme() {
     }));
   } catch { /* storage blocked: the only cost is a flash on next load */ }
 }
-if (mq) mq.addEventListener('change', () => applyTheme());
 
 /* ── IndexedDB: one tiny key/value store for device-local assets ── */
 function idb() {

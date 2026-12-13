@@ -18,7 +18,6 @@ export function startOnboarding(done) {
         <div class="hint">It appears at the top of every page. You can rename it any time.</div></div>
       <p class="muted">Tasks, time tracking, habits, goals and a rival built from your own track record: all stored privately in this browser.</p>`,
     () => `<div><div class="eyebrow">Look</div><h1 class="onb-title">Make it yours.</h1></div>
-      <div class="field"><label>Theme</label><div class="seg" id="onb-theme">${[['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" class="${s.theme === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div></div>
       <div class="field"><label>Accent colour</label><div class="swatches" id="onb-accent">${ACCENTS.map(([n, c]) => `<button type="button" class="swatch ${s.accent === c ? 'on' : ''}" style="background:${c}" data-c="${c}" title="${n}" aria-label="${n}"></button>`).join('')}</div>
         <div class="hint">More in Settings afterwards: any colour, four typefaces, and your own background image.</div></div>`,
     () => `<div><div class="eyebrow">Your day</div><h1 class="onb-title">When do you work?</h1></div>
@@ -68,8 +67,6 @@ export function startOnboarding(done) {
     form.addEventListener('submit', e => { e.preventDefault(); capture(); if (step === steps.length - 1) finish(); else { step++; render(); } });
     const back = root.querySelector('#onb-back');
     if (back) back.addEventListener('click', () => { capture(); step--; render(); });
-    const th = root.querySelector('#onb-theme');
-    if (th) th.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; s.theme = b.dataset.v; applyTheme(); render(); });
     const ac = root.querySelector('#onb-accent');
     if (ac) ac.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; s.accent = b.dataset.c; applyTheme(); render(); });
     const first = root.querySelector('#onb-name');

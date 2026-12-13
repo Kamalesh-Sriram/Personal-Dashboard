@@ -43,7 +43,6 @@ function lookHtml() {
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Theme</span></div>
       ${camp ? `<div class="notice">${icon('crosshair')} A campaign is running, so the red campaign theme is in force. Your own theme below returns the moment the campaign ends.</div>` : ''}
-      ${row('Mode', 'System follows your device and switches by itself at night.', seg('settings.theme', [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.theme))}
       ${row('Accent colour', 'Used for buttons, progress and highlights. Text on it switches between black and white automatically.',
         `<div class="swatches">${ACCENTS.map(([n, c]) => `<button class="swatch ${s.accent.toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.accent" data-c="${c}" title="${n}" aria-label="${n}"></button>`).join('')}
           <input type="color" class="input" value="${safeColor(s.accent)}" data-change="set.accentCustom" title="Any colour" aria-label="Custom accent colour"></div>`)}

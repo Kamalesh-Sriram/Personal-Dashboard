@@ -13,14 +13,11 @@
     var look = JSON.parse(localStorage.getItem('hq.v5.look') || 'null');
     var root = document.documentElement;
     if (!look) {
-      root.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      root.dataset.theme = 'dark';
       classicFonts();
       return;
     }
-    var theme = look.theme === 'system'
-      ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-      : look.theme;
-    root.dataset.theme = look.campaign ? 'dark' : theme;
+    root.dataset.theme = 'dark';   // dark only for now; light mode is parked for a later release
     root.dataset.campaign = look.campaign ? 'on' : 'off';
     root.dataset.font = look.font || 'classic';
     if (root.dataset.font === 'classic') classicFonts();

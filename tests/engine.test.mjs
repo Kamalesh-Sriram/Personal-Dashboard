@@ -676,3 +676,10 @@ test("homeMeasures: delta is null when yesterday's efficacy is missing", () => {
   assert.equal(e.yesterday, null);
   assert.equal(e.delta, null);
 });
+
+test('dayLeft before, during and after the working day', () => {
+  const w = { start: 540, end: 1260, total: 720 };
+  assert.deepEqual(E.dayLeft(480, w), { figure: '1h 00m', label: 'until your day starts', title: 'Your day starts in 1h 00m' });
+  assert.deepEqual(E.dayLeft(600, w), { figure: '11h 00m', label: 'left today', title: '11h 00m left of the 12h 00m you set' });
+  assert.deepEqual(E.dayLeft(1300, w), { figure: '', label: 'Your day has ended', title: 'Your working day has ended' });
+});

@@ -10,7 +10,7 @@
    numbers cannot drift between devices because there is nothing to drift.
    ══════════════════════════════════════════════════════════════════════ */
 import { S, save, saveQuiet, touch, tombstone, onChange } from './store.js';
-import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur } from './util.js';
+import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur, fmtMins } from './util.js';
 
 /* ── constants ── */
 export const TIERS = {
@@ -86,6 +86,13 @@ export function winMinutes() {
   // an end before the start means the next morning: 07:00 to 01:00 is a 18-hour window ending at minute 1500
   if (end <= start) end = end > 0 && end < start ? end + 24 * 60 : 24 * 60;
   return { start, end, total: end - start };
+}
+/** What the Home hours figure shows: time left in the working day, time until it starts, or that it ended. */
+export function dayLeft(now, w) {
+  if (now < w.start) { const f = fmtMins(Math.ceil(w.start - now)); return { figure: f, label: 'until your day starts', title: `Your day starts in ${f}` }; }
+  if (now >= w.end) return { figure: '', label: 'Your day has ended', title: 'Your working day has ended' };
+  const f = fmtMins(Math.floor(w.end - now));
+  return { figure: f, label: 'left today', title: `${f} left of the ${fmtMins(w.total)} you set` };
 }
 export function nowMinutes() { return minOfDay(Date.now(), today()); }
 

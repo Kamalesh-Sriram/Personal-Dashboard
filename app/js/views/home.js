@@ -6,9 +6,10 @@ import { registerActions, runAction, toast, openModal, segHtml } from '../ui.js'
 import { icon } from '../icons.js';
 import { esc, today, addDays, fmtDur, fmtMins, fmtDate, fmtTimer, clamp, uid, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
-import { duelDial } from '../charts.js';
+import { duelDial, monthDots } from '../charts.js';
+import { rollHtml, rollIn } from '../roll.js';
 import { channel, startTyping } from '../channel.js';
-import { L, lockLabel, objectiveRows, monthHtml } from '../flows.js';
+import { L, lockLabel, objectiveRows } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
 import * as fx from '../fx.js';
@@ -36,24 +37,32 @@ function goalsHtml() {
 }
 
 /* ── you vs the rival ── */
+/* The window is a few slots (data-slot). The tick rewrites a slot only when its markup changed, so the dial's particles,
+   the rolling figures and the build-in animations are not restarted every second. */
 function duelHtml() {
-  const st = S(), t = today(), rest = E.isRest(t), show = st.settings.modules.shadow, name = esc(L().shadow);
-  const sc = E.dayScore(t), him = E.shadowXP(t), pace = E.shadowPaceNow(), w = E.winMinutes();
-  const gap = sc.total - pace;
-  // the outer ring is the working day: lit as it passes, with what is left written at the top
-  const now = E.nowMinutes(), leftMin = clamp(w.end - Math.max(now, w.start), 0, w.total), pct = Math.round(leftMin / w.total * 100);
-  const dayNote = now < w.start ? 'Day not started' : now >= w.end ? 'Day closed' : `${pct}% of day left`;
-  const dayTime = now < w.start ? `starts in ${fmtMins(Math.ceil(w.start - now))}` : now >= w.end ? '' : fmtMins(Math.floor(leftMin));
-  const dayTitle = now < w.start ? `Your day starts in ${fmtMins(Math.ceil(w.start - now))}` : now >= w.end ? 'Your working day has ended' : `${fmtMins(Math.floor(leftMin))} left of the ${fmtMins(w.total)} you set`;
-  const sub = rest ? 'rest day' : show ? `${him} to beat` : '';
-  const standing = gap === 0 ? "You're level." : `You're ${Math.abs(gap)} XP ${gap > 0 ? 'ahead' : 'behind'}.`;
-  const his = pace >= him ? `${name} has finished the day with ${him} XP.` : `${name} is at ${pace} XP and will end the day with ${him} XP.`;
-  return `
-    <div class="dial-day" title="${esc(dayTitle)}"><b>${esc(dayNote)}</b>${dayTime ? `<span>${esc(dayTime)}</span>` : ''}</div>
-    <div class="dial-wrap">${duelDial({ you: sc.total, shadow: him, pace, dayFrac: (now - w.start) / w.total, showShadow: show, rest, sub, dayNote, dayTitle })}</div>
-    ${rest ? `<div class="pace tone-info">It's a rest day. Nothing is scored.</div>`
-      : show ? `<div class="pace tone-${gap >= 0 ? 'good' : 'bad'}">${standing}</div><div class="small muted" style="text-align:center">${his}</div>` : ''}`;
+  const t = today(), rest = E.isRest(t), show = S().settings.modules.shadow, name = esc(L().shadow);
+  const sc = E.dayScore(t), him = E.shadowXP(t), pace = E.shadowPaceNow(), w = E.winMinutes(), now = E.nowMinutes();
+  const dl = E.dayLeft(now, w), gap = sc.total - pace, vs = show && !rest;
+  const sub = rest ? "It's a rest day" : show ? `${him} to beat` : '';
+  const lead = gap === 0 ? 'Level' : `${gap > 0 ? 'Ahead' : 'Behind'} <b>${rollHtml('gap', (gap > 0 ? '+' : '-') + Math.abs(gap))}</b>`;
+  return `<div class="daybar" data-slot="hours" title="${esc(dl.title)}"><span></span><b>${esc(dl.figure)}</b><span class="k">${esc(dl.label)}</span></div>
+    <div class="dial-box" data-slot="dial">${duelDial({ you: sc.total, shadow: him, pace, dayFrac: (now - w.start) / w.total, showShadow: vs, rest, id: 'home' })}
+      <div class="dc"><span class="k">${show ? 'XP today' : 'Today'}</span><b>${rollHtml('xp', sc.total)}</b>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</div></div>
+    ${vs ? `<div class="vs ${gap > 0 ? 'ahead' : gap === 0 ? 'level' : 'behind'}" data-slot="vs">
+      <div class="vs-s you"><span class="k">You</span><b>${rollHtml('you', sc.total)}</b></div>
+      <div class="vs-m"><span class="k">${lead}</span></div>
+      <div class="vs-s sh"><span class="k">${name}</span><b>${rollHtml('pace', pace)}</b></div></div>` : ''}`;
 }
+/** Redraw only the slots whose markup changed; true when the set of slots changed and the whole window was rebuilt. */
+function patchDuel(host) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = duelHtml();
+  const next = [...tmp.querySelectorAll(':scope > [data-slot]')], cur = [...host.querySelectorAll(':scope > [data-slot]')];
+  if (next.map(n => n.dataset.slot).join() !== cur.map(n => n.dataset.slot).join()) { host.innerHTML = tmp.innerHTML; signSlots(host); return; }
+  next.forEach((n, i) => { if (cur[i].dataset.sig !== n.outerHTML) { n.dataset.sig = n.outerHTML; cur[i].replaceWith(n); } });
+}
+/** Remember what each slot was drawn from (before a rolling figure rewrites its inside). */
+const signSlots = host => host.querySelectorAll(':scope > [data-slot]').forEach(n => { n.dataset.sig = n.outerHTML; });
 /** The rival's line under the dial: one per situation a day, on the Ops channel. Kept out of the dial so the tick never cuts its typing. */
 function opsHtml() {
   const st = S(), t = today();
@@ -62,16 +71,19 @@ function opsHtml() {
   const kind = E.isRest(t) ? 'rest' : sc.total === 0 ? 'idle' : gap >= 0 ? 'ahead' : 'behind';
   return channel('home', kind, L().shadow);
 }
-/** Streak and what it takes to win the month. Kept apart from the month's
- *  record above it, which is a button and must not be redrawn every second
- *  under the pointer. */
-function statsHtml() {
+/** The month: wins still needed, a calendar of dots and the count of days won, lost and rested. A button, so the tick rewrites it only when it changes. */
+function monthBlockHtml() {
   if (!S().settings.modules.shadow) return '';
-  const sb = E.scoreboard(), b = E.monthBoard(today().slice(0, 7));
-  const win = b.secured ? 'Won' : b.outOfReach ? '-' : `${b.need}<small>/${b.open}</small>`;
-  const tip = b.secured ? 'You have already won this month.' : b.outOfReach ? `The month is out of reach. Best finish: ${b.w + b.open} wins.` : `Win ${b.need} of the ${b.open} days left to win the month.`;
-  return `<div><b class="num">${sb.streak}</b><span>Win streak</span></div>
-      <div title="${esc(tip)}"><b class="num ${b.secured ? 'tone-good' : b.outOfReach ? 'tone-mute' : ''}">${win}</b><span>Days to win</span></div>`;
+  const t = today(), month = t.slice(0, 7), b = E.monthBoard(month);
+  const name = new Date(+month.slice(0, 4), +month.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long' });
+  const xpOf = d => (S().game.days[d] || {}).x || (d === t ? E.dayXP(d) : 0);
+  const head = b.secured ? 'Won' : b.outOfReach ? 'Out of reach' : `<b>${b.need}</b>to win`;
+  const tip = b.secured ? `You have won ${name}.` : b.outOfReach ? `${name} is out of reach. Best finish: ${b.w + b.open} wins.` : `Wins still needed to take ${name}, from ${b.open} day${b.open === 1 ? '' : 's'} left`;
+  const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<span class="cd">${d}</span>`).join('');
+  return `<button class="month" data-act="nav.go" data-tab="calendar" title="Open the calendar">
+    <span class="month-h"><span class="eyebrow">${esc(name)}</span><span class="towin" title="${esc(tip)}">${head}</span></span>
+    <span class="cal" role="img" aria-label="${esc(`${name} so far: ${b.w} won, ${b.l} lost, ${b.r} rest`)}">${dow}${monthDots(b, { xpOf, today: t })}</span>
+    <span class="cal-k"><span><i class="W"></i><b>${b.w}</b>won</span><span><i class="L"></i><b>${b.l}</b>lost</span><span><i class="R"></i><b>${b.r}</b>rest</span></span></button>`;
 }
 /** The combo beside Lock in: back-to-back blocks multiply what they pay. */
 function comboHtml() {
@@ -210,8 +222,7 @@ export default {
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>
         <div id="home-duel">${duelHtml()}</div>
         <div id="home-ops">${opsHtml()}</div>
-        ${st.settings.modules.shadow ? monthHtml(t.slice(0, 7), { link: true, line: false }) : ''}
-        ${st.settings.modules.shadow ? `<div class="mini-stats" id="home-stats">${statsHtml()}</div>` : ''}
+        <div id="home-stats">${monthBlockHtml()}</div>
       </section>
       <section class="card home-main" aria-label="Mission and tasks">${missionHtml()}<div id="home-lock">${lockHtml()}</div></section>
       <section class="hud" id="home-hud" aria-label="Standing">${hudHtml()}</section>
@@ -223,6 +234,10 @@ export default {
     </div>`;
   },
   mount(root) {
+    const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats');
+    if (duel) signSlots(duel);
+    if (stats) stats.dataset.html = monthBlockHtml();
+    rollIn(root, { fromZero: !!ui.entering });
     const ops = root.querySelector('#home-ops');
     if (ops) { ops.dataset.html = ops.innerHTML = opsHtml(); startTyping(ops); }
     if (ui.selPulse) { const el = root.querySelector(`.task[data-id="${CSS.escape(ui.selPulse)}"]`); ui.selPulse = null; if (el && fx.motion() !== 'off') el.classList.add('fx-pick'); }
@@ -243,13 +258,13 @@ export default {
     });
   },
   tick(root) {
-    // while Home is still opening, the dial is left alone so its fill can finish
+    // while Home is still opening the window is left alone so its build-in can finish
     const duel = root.querySelector('#home-duel');
-    if (duel && !root.classList.contains('entering')) duel.innerHTML = duelHtml();
+    if (duel && !root.classList.contains('entering')) { patchDuel(duel); rollIn(root); }
     const ops = root.querySelector('#home-ops'), oh = opsHtml();
     if (ops && ops.dataset.html !== oh) { ops.dataset.html = oh; ops.innerHTML = oh; startTyping(ops); }   // redrawn only when the line or the view changes
-    const stats = root.querySelector('#home-stats');
-    if (stats) stats.innerHTML = statsHtml();
+    const stats = root.querySelector('#home-stats'), mh = monthBlockHtml();
+    if (stats && stats.dataset.html !== mh && !root.classList.contains('entering')) { stats.dataset.html = stats.innerHTML = mh; }
     const combo = root.querySelector('#home-combo');
     if (combo) { combo.innerHTML = comboHtml(); combo.classList.toggle('up', E.dayScore(today()).combo.mult > 1); }
     const run = root.querySelector('#home-run'), a = E.runningActivity();

@@ -45,7 +45,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   if (showShadow) {
     const [nx0, ny0] = polar(cx, cy, 94, ang(shadow)), [nx1, ny1] = polar(cx, cy, 122, ang(shadow));
     rival = `<path d="${arcPath(cx, cy, 90, A0, A0 + SW)}" stroke="var(--card-2)" stroke-width="3" fill="none" stroke-linecap="round"/>
-      ${pace > 0 ? `<path d="${arcPath(cx, cy, 90, A0, ang(pace))}" stroke="var(--dial-rival, var(--text-2))" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#g${id})"/>` : ''}
+      ${pace > 0 ? `<path class="rvarc" pathLength="1" d="${arcPath(cx, cy, 90, A0, ang(pace))}" stroke="var(--dial-rival, var(--text-2))" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#g${id})"/>` : ''}
       <line x1="${nx0}" y1="${ny0}" x2="${nx1}" y2="${ny1}" stroke="var(--dial-rival, var(--text-2))" stroke-width="2.5" stroke-linecap="round"/>`;
   }
   return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">

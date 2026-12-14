@@ -14,13 +14,15 @@ export function bgKind(file) {
 /** The kind, or an Error whose message is shown to the owner. */
 export function checkBgFile(file) {
   const kind = bgKind(file);
-  if (!kind) throw new Error('Choose a JPG, PNG or WebP image, or an MP4 or WebM video.');
+  if (!kind) throw new Error('Choose a JPG, PNG, WebP or AVIF image, or an MP4 or WebM video.');
   const max = kind === 'video' ? BG_VIDEO_MAX : BG_IMAGE_MAX;
   if (file.size > max) throw new Error(`That file is over ${max / 1024 / 1024} MB. Export a smaller copy and try again.`);
   return kind;
 }
 /** A video plays only while the page is visible and motion is allowed; otherwise it rests on its first frame. */
 export const videoShouldPlay = ({ hidden, motionOff }) => !hidden && !motionOff;
-/** A JPEG, PNG, WebP or AVIF of at most 40 MB and 7680 px a side is stored untouched; anything else is re-encoded smaller. */
-export const keepOriginal = (file, { width, height }) =>
-  /^image\/(jpeg|png|webp|avif)$/.test(file.type) && file.size <= 40 * 1024 * 1024 && Math.max(width, height) <= 7680;
+/** The size a photo is saved at: its own, unless the longer side is over 7680 px. Every photo is re-drawn at this size, which drops its EXIF and GPS data. */
+export function bgSize(width, height) {
+  const k = Math.min(1, 7680 / Math.max(width, height, 1));
+  return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
+}

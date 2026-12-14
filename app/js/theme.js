@@ -3,12 +3,13 @@
 
    The background image is stored in IndexedDB on this device only (it is
    far too large for the synced document, and it never leaves the browser).
-   Uploads are downscaled and re-encoded through a canvas, which also
-   strips any EXIF/location metadata from the photo.
+   Photos are re-drawn through a canvas at full size (down to 7680 px a side
+   at most) and saved as WebP, or JPEG where WebP cannot be encoded. That
+   strips any EXIF/location metadata; the camera's orientation is applied first.
    ══════════════════════════════════════════════════════════════════════ */
 import { S } from './store.js';
 import { onColor, safeColor, clamp, hexToRgb } from './util.js';
-import { BG_KEYS, checkBgFile, videoShouldPlay, keepOriginal } from './bgmedia.js';
+import { BG_KEYS, checkBgFile, videoShouldPlay, bgSize } from './bgmedia.js';
 
 export const ACCENTS = [
   ['Cyan', '#2BD4F0'], ['Gold', '#E0B25A'], ['Ember', '#F2793A'], ['Vision blue', '#2F7BFF'],
@@ -144,14 +145,7 @@ export async function loadBgImage() {
 }
 export const hasBgImage = () => !!bgUrl;
 
-/** The stored copy is as sharp as this screen can show, up to 4K. Anything
- *  finer is thrown away by the display, and a huge bitmap behind a blur
- *  makes scrolling stutter on a phone. */
-function bgTargetPx() {
-  const longest = Math.max(screen.width || 0, screen.height || 0) * (window.devicePixelRatio || 1);
-  return Math.round(Math.min(3840, Math.max(2560, longest * 1.25)));
-}
-/** Image or video. A video is stored as it is (no re-encode); an image is downscaled below. */
+/** Image or video. A video is stored as it is (no re-encode); an image is re-saved below. */
 export async function setBgMedia(file) {
   if (checkBgFile(file) === 'video') {
     await kv('readwrite', s => s.put(file, BG_KEYS.video));
@@ -161,25 +155,20 @@ export async function setBgMedia(file) {
   await setBgImage(file);
 }
 export async function setBgImage(file) {
-  if (checkBgFile(file) !== 'image') throw new Error('Choose a JPG, PNG or WebP image.');
+  if (checkBgFile(file) !== 'image') throw new Error('Choose a JPG, PNG, WebP or AVIF image.');
   let bmp;
-  try { bmp = await createImageBitmap(file); }
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch { throw new Error('This device could not open that image. It may be too large for its memory. Try a smaller copy.'); }
-  if (keepOriginal(file, bmp)) {                       // as sharp as it came: no resampling, no re-encode
-    if (bmp.close) bmp.close();
-    await kv('readwrite', s => s.put(file, BG_KEYS.image));
-    await kv('readwrite', s => s.delete(BG_KEYS.video));
-    return loadBgImage();
-  }
-  const scale = Math.min(1, bgTargetPx() / Math.max(bmp.width, bmp.height));
+  const { width, height } = bgSize(bmp.width, bmp.height);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
+  canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   if (bmp.close) bmp.close();
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/webp', 0.95));
+  const enc = type => new Promise(r => canvas.toBlob(r, type, 0.95));
+  let blob = await enc('image/webp');
+  if (!blob || blob.type !== 'image/webp') blob = await enc('image/jpeg');   // a browser that cannot encode WebP hands back a PNG
   if (!blob) throw new Error('This browser could not process that image.');
   await kv('readwrite', s => s.put(blob, BG_KEYS.image));
   await kv('readwrite', s => s.delete(BG_KEYS.video));

@@ -160,24 +160,18 @@ a { color: var(--accent-text); }
 .clk-d { font: 500 13px/1 var(--font-sans); color: var(--text-2); white-space: nowrap; }
 .top-actions { display: flex; gap: 6px; }
 
-/* the war mode row: a compact tab hanging from the top bar, its top the same fill as the bar so it blends in (no border: the bar's glowing line is continued round it by stripline.js). Sized to its content, 560px at most; the 3px progress line runs just above its bottom edge.
+/* the war mode row: a compact tab hanging from the top bar, overlapping the bar's bottom hairline by 1px, hairline on its sides and bottom (the bar's own line runs under it). Sized to its content, 560px at most; the 3px progress line runs just above its bottom edge.
    Past 40px of scroll it tucks up into the bar (slides up by its own height and fades, the row collapsing in step so the island follows) and comes back the same way. */
 #strip { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 280ms cubic-bezier(0.23, 1, 0.32, 1); }
 #strip.tucked { grid-template-rows: 0fr; transition-duration: 240ms; }
 .strip-clip { min-height: 0; }
-.strip { position: relative; z-index: -1; display: flex; align-items: center; justify-content: center; gap: 18px; width: fit-content; max-width: min(560px, calc(100% - 28px)); margin: 0 auto; padding: 8px 18px 12px; overflow: hidden; background: #040507; border-radius: 0 0 10px 10px;
+/* the full-width boxes let clicks through to the page scrolled under them; only the pill and tab take them */
+#strip, .isl-wrap { pointer-events: none; }
+.strip, .isl { pointer-events: auto; }
+.strip { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 18px; width: fit-content; max-width: min(560px, calc(100% - 28px)); margin: -1px auto 0; padding: 8px 18px 12px; overflow: hidden; background: #040507; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px;
   transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), opacity 280ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
 #strip.tucked .strip { transform: translateY(-100%); opacity: 0; visibility: hidden; transition-duration: 240ms, 240ms, 0s; transition-delay: 0s, 0s, 240ms; }
 #top.stuck + #strip .strip { background: rgb(4 5 7 / .9); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
-/* the bar's own line and hairline give way to the continued one while a strip is on the page */
-.topstack:has(.strip) .top::after { opacity: 0; }
-.topstack:has(.strip) .top.stuck { border-bottom-color: transparent; }
-.strip-line { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
-.strip-line path { fill: none; stroke: url(#slg); stroke-width: 1; }
-.strip-line .s0 { stop-color: var(--accent); stop-opacity: 0; }
-.strip-line .s1 { stop-color: var(--accent); stop-opacity: .6; }
-.strip-line .s2 { stop-color: oklch(from var(--accent) l c calc(h + 70)); stop-opacity: .45; }
-.strip-line .s3 { stop-color: oklch(from var(--accent) l c calc(h + 70)); stop-opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #strip { transition: none !important; } .strip, #strip.tucked .strip { transform: none !important; transition: opacity 150ms linear, visibility 0s !important; } #strip.tucked .strip { transition-delay: 0s, 150ms !important; } }
 .st-n { font: 600 13px/1 var(--font-sans); color: var(--accent); }
 .st-d, .st-m, .st-l { font: 500 12px/1 var(--font-mono); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -546,13 +540,6 @@ html:has(#focus.open) { overflow: hidden; }
 .check.pop::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: var(--c, var(--accent)); animation: check-flood .42s cubic-bezier(.2, .8, .2, 1) both; }
 .check.pop svg path { stroke-dasharray: 20; animation: check-draw .26s cubic-bezier(.6, 0, .3, 1) .1s both; }
 
-/* a row being chosen: a ring leaves its edge and light sweeps across it */
-/* --pick is the picked thing's own colour (a task takes its tag's), else the accent */
-@keyframes pick-ring { from { box-shadow: 0 0 0 0 var(--pick, var(--accent)), inset 0 0 0 1px var(--pick, var(--accent)); } to { box-shadow: 0 0 0 12px transparent, inset 0 0 0 1px var(--pick-end, var(--line-2)); } }
-.task.tagged.fx-pick { --pick: var(--c); --pick-end: color-mix(in srgb, var(--c) 60%, transparent); }
-@keyframes pick-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-.fx-pick { position: relative; overflow: hidden; animation: pick-ring .5s cubic-bezier(.2, .8, .2, 1); }
-.fx-pick::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--pick, var(--accent)) 26%, transparent) 50%, transparent 70%); animation: pick-sweep .55s ease-out both; }
 /* overlays drawn above the page: rays, a rising label, a sweep of light */
 #fx { position: fixed; inset: 0; z-index: 400; pointer-events: none; overflow: hidden; }
 .fx-burst { position: absolute; width: 0; height: 0; --c: var(--accent); }
@@ -681,7 +668,7 @@ html:has(#focus.open) { overflow: hidden; }
 .orb-slot { flex: none; width: 44px; height: 32px; margin: 0 auto; }
 @media (max-width: 760px) { .orb-slot { margin: 0 0 0 auto; } }
 /* on a wide screen it sits on the window's exact middle (the island and campaign strip too), whatever the sidebar, name and clock measure */
-@media (min-width: 1101px) { .isl, .strip { left: calc(-1 * var(--cx, 0px)); } .orb-slot { position: absolute; left: calc(50% - var(--cx, 0px)); top: calc(50% + 2px); margin: -16px 0 0 -22px; } }
+@media (min-width: 1101px) { .isl, .strip { left: calc(-1 * var(--cx, 0px)); } .isl { max-width: min(720px, calc(100% - 2 * var(--cx, 0px))); } .orb-slot { position: absolute; left: calc(50% - var(--cx, 0px)); top: calc(50% + 2px); margin: -16px 0 0 -22px; } }
 .orb { position: absolute; left: 0; top: 0; z-index: 7; width: 96px; height: 96px; margin: -48px 0 0 -48px; padding: 0; border: 0; background: none; pointer-events: none; will-change: transform; transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1); }
 .orb.close { transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1); }
 .orb.snap { transition: none; }

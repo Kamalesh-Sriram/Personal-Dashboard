@@ -25,7 +25,6 @@ import { expireItems } from './shop.js';
 import * as Points from './snapshots.js';
 import * as Pomo from './pomo.js';
 import * as Island from './island.js';
-import * as Strip from './stripline.js';
 
 const $ = id => document.getElementById(id);
 const isDrawer = () => S().settings.sidebar === 'hidden' || matchMedia('(max-width: 760px)').matches;
@@ -88,7 +87,7 @@ function renderTop() {
     <h1 class="top-name">${esc(st.profile.name || 'Dashboard')}</h1>
     <span class="orb-slot"></span>
     <div class="top-meta"><div class="clk-t" id="clock">${clockText()}</div>
-      <div class="clk-d">${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
+      <div class="clk-d">${esc(fmtDate(today(), { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
     <div class="top-actions">
       ${sy.signedIn ? `<button class="icon-btn ${sy.state === 'error' ? 'tone-bad' : ''}" data-act="nav.go" data-tab="settings" data-sub="sync" title="${esc(syncTitle)}" aria-label="${esc(syncTitle)}">${icon(sy.state === 'error' || sy.state === 'offline' ? 'cloudOff' : 'cloud')}</button>`
         : sy.lost ? `<button class="icon-btn tone-bad sync-lost" data-act="nav.go" data-tab="settings" data-sub="sync" title="Signed out of sync: changes on this device are not reaching your account. Press to sign in." aria-label="Signed out of sync">${icon('cloudOff')}</button>` : ''}
@@ -96,9 +95,11 @@ function renderTop() {
     </div>`;
   Island.place();                       // the orb's slot may have moved
 }
+/** The war row tucks up into the bar past the same scroll point the island compacts at (40px). */
+function stripSync() { const w = $('strip'); if (w) w.classList.toggle('tucked', scrollY > 40); }
 function renderStrip() {
   const c = S().game.campaign;
-  if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; Strip.sync(); return; }      // not on Settings
+  if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; stripSync(); return; }      // not on Settings
   const day = Math.max(1, E.campaignDay()), left = Math.max(0, c.len - day), sb = E.scoreboard(), e7 = E.exec7();
   $('strip').innerHTML = `<div class="strip-clip"><div class="strip" style="--p:${Math.min(100, Math.round(day / c.len * 100))}%">
     <span class="st-n">${esc(c.name)}</span><span class="st-d">Day <b>${day}</b> of ${c.len}</span>
@@ -106,7 +107,7 @@ function renderStrip() {
     ${day > c.len ? `<button class="btn sm primary" data-act="campaign.conclude">Conclude campaign</button>` : ''}
     <span class="st-l"><b>${left}</b> ${left === 1 ? 'day' : 'days'} left</span><span class="st-bar"><i></i></span>
   </div></div>`;
-  Strip.sync();
+  stripSync();
 }
 
 /* ── view rendering ── */
@@ -421,7 +422,7 @@ async function boot() {
   matchMedia('(max-width: 760px)').addEventListener('change', () => renderSide());
   route();
   Island.mount();
-  Strip.mount();
+  addEventListener('scroll', stripSync, { passive: true });
 
   if (!S().profile.onboarded) startOnboarding(() => { dayStart(); renderAll(); });
   if (/[?&]state=/.test(location.search)) {

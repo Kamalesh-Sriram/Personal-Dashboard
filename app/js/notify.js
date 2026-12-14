@@ -26,7 +26,8 @@ import { toast, runAction, modalOpen } from './ui.js';
 import { today, debounce, ymd, parseYmd, dateOf, minOfDay, clockToDayMin } from './util.js';
 import * as Sync from './sync.js';
 import * as Pomo from './pomo.js';
-import { pomoAlerts } from './pomocalc.js';
+import { pomoAlerts, pomoReminder } from './pomocalc.js';
+import * as fx from './fx.js';
 
 const hasNotif = typeof Notification !== 'undefined';
 const hasSW = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
@@ -245,6 +246,19 @@ const atMin = mins => { const d = parseYmd(today()); d.setMinutes(Math.round(min
 export function pomoRows(pomo, from) {
   const mult = E.dayScore(today()).combo.mult, next = (Pomo.entries(pomo)[Pomo.nextOpen(pomo)] || {}).text || '';
   return pomoAlerts(pomo, from, { graceMin: S().settings.focus.grace, next, comboText: mult > 1 ? `×${mult.toFixed(1)}` : '' });
+}
+
+/** The moment a work block or a break runs out: a toast and the sound, and a system notification when the app is out of
+ *  sight and permission was given (notify never asks for it). Said once per moment; a session that was stopped is gone. */
+let reminded = '';
+export function pomoReminderTick(now = Date.now()) {
+  const p = S().game.pomo, on = S().settings.notify.pomo !== false;
+  const r = pomoReminder(p, now, { next: p ? (Pomo.entries(p)[Pomo.nextOpen(p)] || {}).text || '' : '' });
+  if (!r || r.key === reminded) return;
+  reminded = r.key;
+  fx.sound('done'); fx.buzz(200);
+  const opts = { ms: 20000, tag: 'hq-pomo', key: r.key, planned: on, buttons: [{ label: 'Open your session', run: () => runAction('focus.show') }] };
+  if (on) notify(r.title, r.body, opts); else toast(r.title, r.body, opts);
 }
 
 function buildPlan() {

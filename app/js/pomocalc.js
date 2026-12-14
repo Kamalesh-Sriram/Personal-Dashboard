@@ -90,6 +90,24 @@ export function pomoAlerts(p, now, { graceMin = 2, next = '', comboText = '' } =
   return out.filter(x => x.at > now);
 }
 
+const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
+/** The reminder due now for the open phase, or null: its countdown ran out within the last `staleMs` (a moment that is
+ *  long past, such as a tab that slept, is not announced). A work block says a break is due (not when the user chose to
+ *  keep going); a break says it is over. A stopped session is no longer in the state, so it never gets here.
+ *  `key` is the same for the whole moment, so the caller can say it once. */
+export function pomoReminder(p, now, { next = '', staleMs = 90000 } = {}) {
+  const i = p ? p.phases.findIndex(ph => ph.end == null) : -1;
+  if (i < 0) return null;
+  const ph = p.phases[i], late = now - (ph.start + ph.planMs);
+  if (!ph.planMs || late < 0 || late > staleMs) return null;
+  if (ph.k === 'f') {
+    if (ph.choice === 'keep') return null;
+    const m = Math.round(breakFor(p, i, ph.planMs).ms / MIN);
+    return { key: `pomo:${p.id}:${i}:break`, title: 'Time for a break.', body: `${WORDS[m] || m} minute${m === 1 ? '' : 's'}, then back to it.` };
+  }
+  return { key: `pomo:${p.id}:${i}:back`, title: "Break's over.", body: next ? `Back to ${next}.` : 'Back to it.' };
+}
+
 /** The session ring: the current phase alone, as one full arc (the cycle map shows the ladder).
     ci is the block colour 0..4 (a ladder block keeps its step colour; -1 for breaks). */
 export function ringSegments(p, now) {

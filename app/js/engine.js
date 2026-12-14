@@ -211,11 +211,11 @@ export function comboWalk(date) {
     chain++; prevEnd = it.s.end;
     longest = Math.max(longest, chain);
     it.chain = chain;
-    it.mult = chain > 1 ? Math.min(COMBO.cap, 1 + COMBO.step * (chain - 1)) : 1;
+    it.mult = chain > 1 ? round1(Math.min(COMBO.cap, 1 + COMBO.step * (chain - 1))) : 1;
   }
   const alive = date === today() && prevEnd !== null && Date.now() - prevEnd <= COMBO.gapMs;
   const cur = alive ? chain : 0;
-  return { list, longest, chain: cur, mult: cur > 1 ? Math.min(COMBO.cap, 1 + COMBO.step * (cur - 1)) : 1, dropsAt: alive ? prevEnd + COMBO.gapMs : null };
+  return { list, longest, chain: cur, mult: cur > 1 ? round1(Math.min(COMBO.cap, 1 + COMBO.step * (cur - 1))) : 1, dropsAt: alive ? prevEnd + COMBO.gapMs : null };
 }
 
 /* ══════════════════════ ACTIVITY TIMERS ══════════════════════ */
@@ -468,11 +468,14 @@ export function rateSession(actId, start, eff) {
   return true;
 }
 export const PACE_MAX = 1.5, PACE_MIN = 0.25;
+/** A multiplier at one decimal, rounded half up, once: what is shown is exactly what is paid. */
+export const round1 = m => Math.round(m * 10 + 1e-9) / 10;
+export const fmtMult = m => round1(m).toFixed(1) + '\u00d7';
 export function paceMult(c, ms = cardMs(c.id)) {
   const est = Number(c.est) || 0;
   if (!est || ms < 60000) return 1;
   const r = ms / (est * 60000);
-  return Math.round((r <= 1 ? Math.min(PACE_MAX, 2 - r) : Math.max(PACE_MIN, 1 - (r - 1) / 2)) * 100) / 100;
+  return round1(r <= 1 ? Math.min(PACE_MAX, 2 - r) : Math.max(PACE_MIN, 1 - (r - 1) / 2));
 }
 /** Tasks completed on a date in task XP units: each counts its pace, fixed when it was finished. */
 export const taskUnitsOn = date => (S().cards.done || []).reduce((n, c) => n + (c.doneAt === date ? (c.pace ?? 1) : 0), 0)

@@ -319,7 +319,7 @@ export function donut(parts, { on = [], act = '', draw = false, label = 'Spendin
     const c = /^var\(--[a-z0-9-]+\)$/.test(p.color) ? p.color : safeColor(p.color);
     return `<path class="seg ${on.includes(p.id) ? 'on' : ''} ${p.dim ? 'dim' : ''}" pathLength="1" d="${arcPath(cx, cy, r, a0, a1)}" stroke="${c}" style="--i:${i};--d:${times[i].d}ms;--t:${times[i].dur}ms;color:${c}" data-seg="${i}" ${act ? `data-act="${act}" data-cat="${esc(p.id)}" role="button" tabindex="0" aria-pressed="${on.includes(p.id)}" aria-label="${esc(p.label)}"` : ''}><title>${esc(p.label)}</title></path>`;
   }).join('');
-  return `<svg class="pie ${draw ? 'draw' : ''} ${on.length && act ? 'picking' : ''}" viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
+  return `<svg class="pie ${draw ? 'draw' : ''} ${on.length && act && !wide ? 'picking' : ''}" viewBox="0 0 240 240" role="img" aria-label="${esc(label)}">
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--card-3)" stroke-width="${SW}" opacity=".35"/>
     <circle cx="${cx}" cy="${cy}" r="${r - SW / 2 - 12}" fill="none" stroke="var(--line)" stroke-width="1"/>
     <circle cx="${cx}" cy="${cy}" r="${r + SW / 2 + 9}" fill="none" stroke="var(--line)" stroke-width="1" opacity=".6"/>

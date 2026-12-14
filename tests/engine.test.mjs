@@ -582,8 +582,14 @@ test('a task done inside its estimate pays more, and one that runs over pays les
   fresh(st => { st.activities.push(a); });
   assert.equal(E.paceMult({ id: 'x', est: 60 }, 30 * 60000), 1.5);       // half the estimate: +50%
   assert.equal(E.paceMult({ id: 'x', est: 60 }, 48 * 60000), 1.2);
-  assert.equal(E.paceMult({ id: 'x', est: 60 }, 90 * 60000), 0.75);      // half again over: -25%
-  assert.equal(E.paceMult({ id: 'x', est: 60 }, 300 * 60000), 0.25);     // never below a quarter
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 90 * 60000), 0.8);       // raw 0.75, one decimal, half up
+  assert.equal(E.paceMult({ id: 'x', est: 60 }, 300 * 60000), 0.3);      // raw floor of a quarter, shown and paid as 0.3
+  assert.equal(E.paceMult({ id: 'x', est: 100 }, 172 * 60000), 0.6);     // raw 0.64 pays exactly the 0.6 it shows
+  assert.equal(E.paceMult({ id: 'x', est: 100 }, 75 * 60000), 1.3);      // raw 1.25 rounds half up
+  assert.equal(E.paceMult({ id: 'x', est: 100 }, 100 * 60000), 1);
+  assert.equal(E.fmtMult(1), '1.0\u00d7');
+  assert.equal(E.fmtMult(0.6), '0.6\u00d7');
+  assert.equal(E.fmtMult(1.2000000000000002), '1.2\u00d7');
   assert.equal(E.paceMult({ id: 'x' }, 30 * 60000), 1);                  // no estimate, no change
   assert.equal(E.paceMult({ id: 'x', est: 60 }, 0), 1);                  // nothing timed, no change
   const quick = card('quick', 60, 30), slow = card('slow', 60, 120);

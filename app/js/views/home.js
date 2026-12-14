@@ -12,6 +12,7 @@ import { L, lockLabel, objectiveRows } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
 import * as fx from '../fx.js';
+import { swHtml, wireSegs, adoptSegs, settleSegs } from '../segslide.js';
 import { applyPreset, parseSteps, wholeIn } from '../pomocalc.js';
 
 
@@ -148,8 +149,8 @@ function lockHtml() {
   const fs = st.settings.focus;
   // the preset for the next session; one that is running keeps the plan it started with, so it hides meanwhile
   const preset = fs.mode === 'pomodoro' && !st.game.pomo
-    ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : ['classic', '50-10'].includes(fs.preset) ? fs.preset : 'custom').replace('role="group"', 'role="group" data-seg="preset" aria-label="Pomodoro preset"') : '';
-  const mode = `<div class="lock-mode">${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode).replace('class="seg" role="group">', 'class="seg" data-sw="mode" role="group"><span class="ind" aria-hidden="true"></span>')}${preset}</div>`;   // the mode switch stays first, so it never moves
+    ? swHtml(segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : ['classic', '50-10'].includes(fs.preset) ? fs.preset : 'custom'), 'preset', { label: 'Pomodoro preset', later: 'custom ladder' }) : '';
+  const mode = `<div class="lock-mode">${swHtml(segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode), 'mode')}${preset}</div>`;   // the mode switch stays first, so it never moves
   return `
     ${mode}${running
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
@@ -224,68 +225,18 @@ function deadlinesHtml() {
   return `<div class="card-h"><span class="eyebrow">Deadlines</span></div>
     <div class="list">${items.slice(0, 5).map(row).join('') || '<div class="empty">No deadlines coming up.</div>'}</div>`;
 }
-/* The preset row's raised pill is one element that slides. A redraw replaces the buttons, so where the pill was is kept
-   (per switch) and it is drawn there first, then moved to the chosen option on the shared spring. */
-const segPos = new Map();
-function slideSegs(root) {
-  const still = fx.motion() === 'off' || ui.entering, seen = new Set();   // (nothing here may measure the page before the old pill position is set)
-  root.querySelectorAll('[data-seg]').forEach(seg => {
-    const k = seg.dataset.seg, btns = [...seg.querySelectorAll('button')], i = btns.findIndex(b => b.classList.contains('on')), prev = segPos.get(k);
-    const set = (x, w) => { seg.style.setProperty('--x', x.toFixed(2) + 'px'); seg.style.setProperty('--w', w.toFixed(2) + 'px'); };
-    seen.add(k);
-    if (i < 0) return;
-    const slide = prev && prev.i !== i && prev.n === btns.length && !still;
-    if (slide) { btns[i].classList.remove('on'); btns[prev.i].classList.add('on'); set(prev.x, prev.w); }   // drawn where the pill was
-    const z = fx.zoom(), s = seg.getBoundingClientRect(), r = btns[i].getBoundingClientRect(), x = (r.left - s.left) / z - 1, w = r.width / z;
-    segPos.set(k, { i, n: btns.length, x, w });
-    // two frames later (so the old picture has been drawn) the pill moves and the labels cross-fade
-    if (slide) requestAnimationFrame(() => requestAnimationFrame(() => { btns[prev.i].classList.remove('on'); btns[i].classList.add('on'); set(x, w); }));
-    else { seg.classList.add('nt'); set(x, w); seg.offsetWidth; seg.classList.remove('nt'); }
-  });
-  [...segPos.keys()].forEach(k => { if (!seen.has(k)) segPos.delete(k); });
-}
-
-/* The Lock in / Pomodoro switch is mounted once. A redraw of Home swaps its fresh copy for this node and patches only the state
-   (which option is on, the preset row), so nothing else can set its slide off. The click itself starts the slide in the same
-   frame: the pill (.ind) goes by WAAPI from where it is now (mid-slide included) to the chosen option, on the island's spring. */
+/* The Lock in / Pomodoro switch and the preset row are mounted once (segslide.js). A redraw of Home swaps its fresh copy for
+   this node and patches only the state, so nothing else can set a slide off. */
 let modeEl = null, modeFocus = null;
-const pillAt = seg => { const b = seg.querySelector('button.on'); if (!b) return null;
-  const z = fx.zoom(), s = seg.getBoundingClientRect(), r = b.getBoundingClientRect(); return { x: (r.left - s.left) / z - 1, w: r.width / z }; };
-function placePill(seg, animate) {
-  const ind = seg.querySelector('.ind'), to = pillAt(seg);
-  if (!ind || !to) return;
-  const cs = getComputedStyle(ind), from = { transform: cs.transform === 'none' ? `translateX(${to.x}px)` : cs.transform, width: cs.width };   // the live value, so a second click retargets from where the pill is
-  const end = { transform: `translateX(${to.x.toFixed(2)}px)`, width: `${to.w.toFixed(2)}px` };
-  ind.getAnimations().forEach(a => a.cancel());
-  Object.assign(ind.style, end);
-  ind.dataset.at = [...seg.children].findIndex(b => b.classList.contains('on'));
-  if (animate && fx.motion() !== 'off') ind.animate([from, end], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring').trim() || 'ease-out' });
-}
-function wireMode(el) {
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-sw] button'), seg = b && b.parentElement;
-    if (!b || b.classList.contains('on')) return;
-    seg.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-    placePill(seg, true);
-  });
-}
 function adoptMode(root) {
   const fresh = root.querySelector('.lock-mode');
   if (!fresh) { modeEl = null; return; }
-  if (!modeEl || ui.entering) { const p0 = fresh.querySelector('[data-seg]'); if (p0) p0.dataset.sig = p0.outerHTML; modeEl = fresh; wireMode(fresh); placePill(fresh.querySelector('[data-sw]'), false); return; }
-  const kept = modeEl, ks = kept.querySelector('[data-sw]'), fs = fresh.querySelector('[data-sw]');
-  fs.querySelectorAll('button').forEach((fb, i) => { const kb = ks.querySelectorAll('button')[i]; kb.className = fb.className; kb.setAttribute('aria-pressed', fb.getAttribute('aria-pressed')); if (kb.textContent !== fb.textContent) kb.textContent = fb.textContent; });
-  const kp = kept.querySelector('[data-seg]'), fp = fresh.querySelector('[data-seg]'), sig = fp && fp.outerHTML;
-  if (fp) fp.dataset.sig = sig;
-  if (!fp) { if (kp) kp.remove(); } else if (!kp) kept.append(fp); else if (kp.dataset.sig !== sig) kp.replaceWith(fp);
-  fresh.replaceWith(kept);
-  const at = [...ks.children].findIndex(b => b.classList.contains('on'));
-  if (ks.querySelector('.ind').dataset.at !== String(at)) placePill(ks, true);   // the state changed some other way (Settings, sync): slide there
-  if (modeFocus && kept.contains(modeFocus)) modeFocus.focus({ preventScroll: true });
+  if (!modeEl || ui.entering) { modeEl = fresh; wireSegs(fresh); settleSegs(fresh, true); return; }
+  adoptSegs(modeEl, fresh);
+  fresh.replaceWith(modeEl);
+  settleSegs(modeEl);
+  if (modeFocus && modeEl.contains(modeFocus)) modeFocus.focus({ preventScroll: true });
 }
-addEventListener('resize', () => document.querySelectorAll('[data-seg]').forEach(seg => { const b = seg.querySelector('button.on'); if (!b) return; const s = seg.getBoundingClientRect(), r = b.getBoundingClientRect(), z = fx.zoom();
-  seg.style.setProperty('--x', ((r.left - s.left) / z - 1).toFixed(2) + 'px'); seg.style.setProperty('--w', (r.width / z).toFixed(2) + 'px'); }));
-addEventListener('resize', () => document.querySelectorAll('[data-sw]').forEach(seg => placePill(seg, false)));
 let lastToday = 0;   // when the Today figures were last refreshed
 export default {
   render() {
@@ -317,7 +268,6 @@ export default {
   mount(root) {
     const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats'), tb = root.querySelector('#home-today-b');
     adoptMode(root);
-    slideSegs(root);   // first, before anything measures the page
     lastToday = Date.now();
     if (duel) { signSlots(duel); if (!ui.entering) moveArcs(duel); else duel.querySelectorAll('[data-arc]').forEach(el => { el.dataset.moved = 1; }); }
     if (tb) signSlots(tb);

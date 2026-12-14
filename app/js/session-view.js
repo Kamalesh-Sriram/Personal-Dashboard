@@ -34,7 +34,7 @@ const stopBtn = (p, now, label) => (lockLeft(p, now) > 0
   : `<button type="button" class="btn ss-stop" data-act="pomo.stop">${label}</button>`);
 
 let asking = null;               // `${session}:${phase}` while Stop session asks for the block's rating
-let sig = '', lastSec = -1, lastLeft = { k: '', ms: 0 };
+let sig = '', lastSec = -1;
 
 /* ── pieces ── */
 function entryInfo(e) {
@@ -51,7 +51,7 @@ function comboHtml(focus) {
   const c = E.dayScore(today()).combo, n = Math.min(10, Math.max(5, c.chain + 1));
   // lit bars are the links so far; in a block, the next one is what finishing the task adds
   const bars = Array.from({ length: n }, (_, i) => `<i class="${i < c.chain ? 'on' : i === c.chain && focus ? 'next' : ''}"></i>`).join('');
-  return `<b>×${c.mult.toFixed(1)}</b><span class="ss-bars" aria-hidden="true">${bars}</span>`;
+  return `<b>×${E.round1(c.mult).toFixed(1)}</b><span class="ss-bars" aria-hidden="true">${bars}</span>`;
 }
 
 const rateRow = (p, i, rate, q, act = 'pomo.rate') => `<div class="ss-rate">
@@ -206,7 +206,7 @@ function openPicker() {
 
 /** The task XP multiplier if you finish now, as Lock in shows it: above 1 while you beat the estimate. */
 const multTone = m => 'focus-mult ' + (m > 1 ? 'tone-good' : m < 1 ? 'tone-bad' : 'tone-mute');
-const multHtml = card => { const m = E.paceMult(card); return `<span class="${multTone(m)}" id="ss-mult" title="Task XP multiplier if you finish now">${m.toFixed(2)}×</span>`; };
+const multHtml = card => { const m = E.paceMult(card); return `<span class="${multTone(m)}" id="ss-mult" title="Task XP multiplier if you finish now">${E.fmtMult(m)}</span>`; };
 function nowHtml(e, n) {
   if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
@@ -232,16 +232,45 @@ function mapHtml(p, now) {
   const parts = r.parts.map((x, i) => ({
     id: String(i), value: x.m, dim: x.state === 'ahead' || x.state === 'skip',
     color: x.k === 'f' ? `var(--blk-${x.ci + 1})` : 'var(--brk)',
-    label: `${x.k === 'f' ? `Block ${++b}` : x.long ? 'Long break' : 'Break'}, ${x.m} min${x.state === 'now' ? ', now' : x.state === 'done' ? ', done' : x.state === 'skip' ? ', skipped' : ''}`
+    label: `${x.k === 'f' ? `Block ${++b}, work` : x.long ? 'Long break, break' : 'Break, break'}, ${x.m} minute${x.m === 1 ? '' : 's'}${x.state === 'now' ? ', now' : x.state === 'done' ? ', done' : x.state === 'skip' ? ', skipped' : ''}`
   }));
   const on = r.parts.findIndex(x => x.state === 'now');
   return `<div class="ss-mapc"><div class="eyebrow ss-lab">This cycle</div>
-    <div class="pie-wrap ss-mapring">${donut(parts, { on: on >= 0 ? [String(on)] : [], wide: true, label: `This cycle: block ${r.at} of ${r.of}` })}
-      <div class="pie-mid"><div class="pie-txt"><b>${r.at} of ${r.of}</b><span>${r.long ? `Long break after ${r.of}` : 'Blocks this round'}</span></div></div></div></div>
+    <div class="pie-wrap ss-mapring">${donut(parts, { on: on >= 0 ? [String(on)] : [], wide: true, act: 'pomo.seg', label: `This cycle: block ${r.at} of ${r.of}` })}
+      <div class="pie-mid"><div class="pie-txt"><b>${r.at} of ${r.of}</b><span>${r.long ? `Long break after ${r.of}` : 'Blocks this round'}</span></div>
+        <div class="pie-pick" hidden><span class="pk-k"></span><b class="pk-d"></b></div></div></div></div>
     <dl class="ss-stats">
       <div><dt>Focus so far</dt><dd id="ss-fsofar">${fmtDur(focusSoFar(p, now))}</dd></div>
       <div><dt>Tasks done</dt><dd>${Pomo.entries(p).filter(e => e.done).length}</dd></div>
     </dl>`;
+}
+
+/* ── the cycle ring: each segment is a button; pressing it (or hovering, with a mouse) shows its kind and length in the
+      centre, and lights it. A press holds for 4 seconds, or until it is pressed again or you press elsewhere. ── */
+let pinned = null, hover = null, pinTimer = 0;   // segment indexes; the ring is redrawn with the screen, so these outlive it
+function paintRing(el) {
+  const p = cur(), i = hover ?? pinned, ring = el.querySelector('.ss-mapring');
+  if (!ring) return;
+  const part = p && i != null ? cycleMap(p, Date.now()).parts[i] : null, pk = ring.querySelector('.pie-pick');
+  ring.querySelectorAll('.seg').forEach(s => { const on = part && +s.dataset.cat === i; s.classList.toggle('pick', !!on); s.setAttribute('aria-pressed', String(!!on)); });
+  ring.querySelector('.pie-txt').hidden = !!part;
+  pk.hidden = !part;
+  if (part) { pk.querySelector('.pk-k').textContent = part.k === 'f' ? 'Work' : part.long ? 'Long break' : 'Break'; pk.querySelector('.pk-d').textContent = fmtMins(part.m); }
+}
+function setPin(i) {
+  clearTimeout(pinTimer);
+  pinned = i;
+  if (i != null) pinTimer = setTimeout(() => { pinned = null; paintRing(focusEl()); }, 4000);
+  paintRing(focusEl());
+}
+function wireRing(el) {
+  if (el._ssRing) return;
+  el._ssRing = true;
+  const seg = e => e.target.closest && e.target.closest('.ss-mapring .seg');
+  el.addEventListener('pointerover', e => { const s = seg(e); if (s && e.pointerType === 'mouse') { hover = +s.dataset.cat; paintRing(el); } });
+  el.addEventListener('pointerout', e => { if (seg(e) && hover != null) { hover = null; paintRing(el); } });
+  el.addEventListener('keydown', e => { const s = (e.key === 'Enter' || e.key === ' ') && seg(e); if (s) { e.preventDefault(); runAction('pomo.seg', { cat: s.dataset.cat }); } });
+  el.addEventListener('click', e => { if (pinned != null && !seg(e)) setPin(null); });
 }
 
 /* ── the two screens ── */
@@ -318,7 +347,7 @@ function signature(p, now) {
 export function renderSession(el) {
   const p = cur(), now = Date.now(), c = p && phaseClock(p, now), ph = c && p.phases[c.index];
   if (!ph) return;
-  wireSwipe(el); syncWake();
+  wireSwipe(el); wireRing(el); syncWake();
   const field = el.querySelector('.ss-add input'), typed = field ? field.value : '', had = field && document.activeElement === field, shutNow = shut;
   // the focused control is found again after the redraw by all its data-* attributes (a step, a task, a rating)
   const fa = document.activeElement, keep = fa && fa !== field && el.contains(fa) && fa.dataset.act ? { ...fa.dataset } : null;
@@ -326,7 +355,7 @@ export function renderSession(el) {
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
         <span class="eyebrow ss-eye">${s.eye}</span>
-        <span class="ss-combo" id="ss-combo" title="Your combo. Back-to-back work multiplies your XP, and each task you finish adds a link.">${comboHtml(ph.k === 'f')}</span>
+        ${s.now.includes('id="ss-mult"') ? '' : `<span class="ss-combo" id="ss-combo" title="Your combo. Back-to-back work multiplies your XP, and each task you finish adds a link.">${comboHtml(ph.k === 'f')}</span>`}
         <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your session keeps running." aria-label="Hide the session screen">${icon('down')}</button>
       </div>
       <div class="ss-top"><div class="ss-ring" style="color:${s.color}">
@@ -347,8 +376,9 @@ export function renderSession(el) {
     const sel = Object.entries(keep).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('');
     [...el.querySelectorAll(sel)].find(x => Object.keys(x.dataset).length === Object.keys(keep).length)?.focus();
   }
+  hover = null;
+  paintRing(el);
   sig = signature(p, now); lastSec = -1;
-  lastLeft = { k: '', ms: 0 };   // reopening after a block ran out while hidden plays nothing (tickSession sounds before it redraws)
   patch(el, p, now);
 }
 
@@ -356,10 +386,7 @@ export function renderSession(el) {
 export function tickSession(el) {
   const p = cur(), now = Date.now();
   if (!p) return;
-  const c = phaseClock(p, now), k = p.id + ':' + c.index;
-  // the moment a countdown runs out while you are watching: a sound, and a buzz where the phone allows
-  if (lastLeft.k === k && lastLeft.ms > 0 && c.leftMs === 0) { fx.sound('done'); fx.buzz(200); }
-  lastLeft = { k, ms: c.leftMs };
+  // the sound when a countdown runs out is pomoReminderTick's (notify.js), whether or not this screen is open
   if (signature(p, now) !== sig) renderSession(el);
   else patch(el, p, now);
 }
@@ -379,7 +406,7 @@ function patch(el, p, now) {
   if (spent) {
     const sel = Pomo.selected(p), e = sel >= 0 && Pomo.entries(p)[sel], x = e && entryInfo(e), mult = el.querySelector('#ss-mult');
     if (x) spent.textContent = fmtDur(x.ms);
-    if (mult && x && x.card) { const m = E.paceMult(x.card); mult.textContent = m.toFixed(2) + '×'; mult.className = multTone(m); }
+    if (mult && x && x.card) { const m = E.paceMult(x.card); mult.textContent = E.fmtMult(m); mult.className = multTone(m); }
   }
 }
 
@@ -442,7 +469,8 @@ registerActions({
     fx.sound('stop');
     runAction('focus.hide');
   },
-  'pomo.stay': () => { asking = null; redraw(); }
+  'pomo.stay': () => { asking = null; redraw(); },
+  'pomo.seg': d => { hover = null; setPin(pinned === +d.cat ? null : +d.cat); }
 });
 
 /* ── swipe a row left to take it off the session ── */

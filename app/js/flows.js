@@ -87,19 +87,20 @@ function renderFocus() {
   const title = card ? card.text : gt ? gt.t.name : '';
   const subs = card && card.subs && card.subs.length ? `<div class="focus-subs">${card.subs.map(s =>
     `<button class="focus-sub ${s.done ? 'done' : ''}" data-act="focus.sub" data-id="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : '';
+  // the one multiplier in this window: the task's pace beside its estimate, or the day's combo when the task has no estimate
   el.innerHTML = `<div class="focus-in">
-      <div class="eyebrow">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</div>
+      <div class="ss-head"><span class="eyebrow ss-eye">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</span>
+        <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your timer keeps running." aria-label="Hide the timer window">${icon('down')}</button></div>
       <div class="focus-task">${title ? esc(title) : 'No task picked. Just work.'}</div>
       ${gt ? `<div class="muted" style="margin-top:-10px">${esc(gt.g.name)}${gt.t === gt.m ? '' : ' · ' + esc(gt.m.name)}</div>` : ''}
       <div class="focus-timer" id="focus-timer">00:00</div>
-      <div class="focus-combo" id="focus-combo"></div>
+      ${card && card.est ? '' : '<div class="focus-combo" id="focus-combo"></div>'}
       ${card && card.est ? `<div class="focus-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(card.est)}</span><span class="focus-mult" id="focus-mult" title="Task XP multiplier if you finish now"></span></div>` : ''}
       <div class="muted" id="focus-hint"></div>
       ${subs}
       ${title ? `<button class="btn primary focus-done" data-act="focus.done">${icon('check')} Mark task as done</button>` : ''}
       <div class="row wrap" style="justify-content:center;gap:10px">
         <button class="btn" data-act="focus.stop" id="focus-stop" disabled>${icon('stop')} Stop</button>
-        <button class="btn ghost" data-act="focus.hide" id="focus-hide" disabled>Keep the timer running and hide this</button>
       </div>
     </div>`;
 }
@@ -113,13 +114,13 @@ function tickFocus() {
   if (!t) return;
   t.textContent = fmtTimer(Date.now() - a.lastStart);
   const cb = document.getElementById('focus-combo');
-  if (cb) { const c = E.comboWalk(today()); cb.innerHTML = `<b>${c.mult.toFixed(1)}\u00d7</b>${c.chain > 1 ? `<span>\u00b7 ${c.chain} in a row</span>` : ''}`; cb.classList.toggle('up', c.mult > 1); }
+  if (cb) { const c = E.comboWalk(today()); cb.innerHTML = `<b>${E.fmtMult(c.mult)}</b>${c.chain > 1 ? `<span>\u00b7 ${c.chain} in a row</span>` : ''}`; cb.classList.toggle('up', c.mult > 1); }
   const mult = document.getElementById('focus-mult'), f = mult && E.findCard(focusCardId);
-  if (f) { const p = E.paceMult(f.card); mult.textContent = p.toFixed(2) + '\u00d7'; mult.className = 'focus-mult ' + (p > 1 ? 'tone-good' : p < 1 ? 'tone-bad' : 'tone-mute'); }
-  const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop'), hide = document.getElementById('focus-hide');
+  if (f) { const p = E.paceMult(f.card); mult.textContent = E.fmtMult(p); mult.className = 'focus-mult ' + (p > 1 ? 'tone-good' : p < 1 ? 'tone-bad' : 'tone-mute'); }
+  const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop');
   const lock = E.lockMs(), left = Math.ceil((lock - el) / 1000);
   if (el < lock) hint.textContent = `You can stop in ${left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left + 's'}`;
-  else { if (stop.disabled) { stop.disabled = false; hide.disabled = false; } hint.textContent = ''; }
+  else { if (stop.disabled) stop.disabled = false; hint.textContent = ''; }
 }
 function openFocus() {
   focusStart = Date.now();

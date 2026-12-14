@@ -648,15 +648,22 @@ html:has(#focus.open) { overflow: hidden; }
   /* the bottom padding stands in for the status lines under the timer, so the two rings share a centre line */
   .ss-mapc { grid-row: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 102px; }
   .ss-map .ss-mapring { width: 100%; max-width: 240px; margin: auto; }
-  .ss-mapring .seg { cursor: default; }
+  .ss-mapring .seg { cursor: pointer; }
+  .ss-mapring .pie-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .ss-mapring .pie-pick[hidden] { display: none; }
+  .ss-mapring .pk-k { font: 400 13px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text-2); }
+  .ss-mapring .pie-mid b.pk-d { font: 600 22px/1.1 var(--font-mono); font-variant-numeric: tabular-nums; }
   .ss-mapring .pie-mid b { font-size: 24px; }
   .ss-stats { grid-row: 2 / 4; align-self: end; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .ss-stats div { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
   .ss-stats dt { color: var(--text-2); }
   .ss-stats dd { margin: 0; font: 600 13px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
 }
-/* the cycle ring is a map, not a control: its slices keep their width under the pointer */
+/* the cycle ring's slices keep their width under the pointer; the one picked (or hovered) is brighter, with a soft glow */
 .ss-mapring .seg:not(.on):hover { stroke-width: 20; filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 60%, transparent)); }
+.ss-mapring .seg.pick, .ss-mapring .seg.pick:hover { opacity: 1; filter: brightness(1.3) drop-shadow(0 0 9px currentColor); }
+.ss-mapring .seg:focus-visible { outline: none; stroke-width: 24; }
+:root[data-motion="off"] .ss-mapring .seg { transition: none; }
 .pk-grp:disabled { cursor: default; opacity: 1; }
 
 /* ══ the assistant orb and the island (every tab) ══ */

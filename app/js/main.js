@@ -15,7 +15,7 @@ import { esc, today, addDays, fmtTimer, fmtDate, pad, safeColor } from './util.j
 import { ui, setRefresh, go } from './bus.js';
 import { VIEWS, TAB_META } from './views/index.js';
 import { focusOpen, stopAndRate } from './flows.js';
-import { initNotify, nudgeTick, notify, deviceNotify, pushState, enableNotifications, testNotification, pomoRows } from './notify.js';
+import { initNotify, nudgeTick, pomoReminderTick, notify, deviceNotify, pushState, enableNotifications, testNotification, pomoRows } from './notify.js';
 import * as Sync from './sync.js';
 import { startOnboarding } from './views/onboarding.js';
 import * as fx from './fx.js';
@@ -213,7 +213,7 @@ function pomoMoments(now) {
   pomoFrom = document.hidden ? null : now;           // out of sight the phone alert speaks, and coming back does not replay it
   if (!p || from == null || S().settings.notify.pomo === false) return;
   for (const a of pomoRows(p, from)) {
-    if (a.at > now || pomoSaid.has(a.key)) continue;
+    if (a.at > now || pomoSaid.has(a.key) || /:(block|break)$/.test(a.key)) continue;   // those two are pomoReminderTick's
     pomoSaid.add(a.key);
     if (!focusOpen()) toast(a.title, a.body, { sound: 'done', ms: 20000, buttons: [{ label: 'Open your session', run: () => runAction('focus.show') }] });
   }
@@ -222,6 +222,7 @@ function pomoMoments(now) {
 function tick() {
   if (S().game.pomo) Pomo.reconcile();               // catches the overrun, and a timer stopped while the page slept
   pomoMoments(Date.now());
+  pomoReminderTick();
   const c = $('clock'); if (c) c.textContent = clockText();
   Island.tick();
   const v = VIEWS[ui.tab];

@@ -7,7 +7,7 @@ import * as E from '../app/js/engine.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, slug, dayStartTs, dayEndTs } from '../app/js/util.js';
 import * as P from '../app/js/pomo.js';
-import { pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable, browseAddable, cycleMap } from '../app/js/pomocalc.js';
+import { pomoReminder, pomoAlerts, planFrom, phaseClock, nextFocusMs, breakFor, overrunAt, focusDone, openPhase, ladderFinished, applyPreset, parseSteps, findAddable, browseAddable, cycleMap } from '../app/js/pomocalc.js';
 
 const MIN = 60000, t0 = 1_700_000_000_000;
 const F = () => defaultSettings().focus;
@@ -729,6 +729,39 @@ test('focus minutes and counts are whole numbers within their range', async () =
   assert.equal(wholeIn('200', 5, 120), 120);
   assert.equal(wholeIn('-3', 0, 12), 0);
   assert.ok(Number.isNaN(wholeIn('', 0, 12)));        // an empty field changes nothing
+});
+
+test('pomoReminder: a block that has run out says a break is due, once it is due and not before', () => {
+  const plan = planFrom({ ...F(), preset: 'classic' });
+  const p = { id: 'a', plan, phases: [{ ...fphase(t0, 25), end: null }] };
+  assert.equal(pomoReminder(p, t0 + 25 * MIN - 1), null);
+  const r = pomoReminder(p, t0 + 25 * MIN + 2000);
+  assert.equal(r.key, 'pomo:a:0:break');
+  assert.equal(r.title, 'Time for a break.');
+  assert.equal(r.body, 'Five minutes, then back to it.');
+  assert.equal(pomoReminder(p, t0 + 25 * MIN + 10 * MIN), null);          // a long-stale one (tab asleep, app reopened) is not announced
+  assert.equal(pomoReminder({ ...p, phases: [{ ...p.phases[0], choice: 'keep' }] }, t0 + 25 * MIN + 2000), null);   // kept going
+  assert.equal(pomoReminder({ ...p, phases: [fphase(t0, 25, { choice: 'break' })] }, t0 + 25 * MIN + 2000), null);   // already closed: no open phase
+});
+
+test('pomoReminder: a break that has run out says it is over, and names the task', () => {
+  const plan = planFrom({ ...F(), preset: 'classic' });
+  const brk = { k: 'b', start: t0 + 25 * MIN, planMs: 5 * MIN, end: null, step: null, long: false, choice: null, over: false, rate: null };
+  const p = { id: 'a', plan, phases: [fphase(t0, 25, { choice: 'break' }), brk] };
+  assert.equal(pomoReminder(p, t0 + 30 * MIN - 1, { next: 'Email supervisor' }), null);
+  const r = pomoReminder(p, t0 + 30 * MIN + 1000, { next: 'Email supervisor' });
+  assert.equal(r.key, 'pomo:a:1:back');
+  assert.equal(r.title, "Break's over.");
+  assert.equal(r.body, 'Back to Email supervisor.');
+  assert.equal(pomoReminder(p, t0 + 30 * MIN + 1000).body, 'Back to it.');
+  assert.equal(pomoReminder(null, t0), null);                              // a stopped session is gone from the state
+});
+
+test('pomoReminder: the break length is the real one, in words up to twenty', () => {
+  const plan = planFrom({ ...F(), preset: '50-10' });
+  const p = { id: 'a', plan, phases: [{ ...fphase(t0, 50), end: null }] };
+  assert.equal(pomoReminder(p, t0 + 50 * MIN + 1000).body, 'Ten minutes, then back to it.');
+  assert.equal(pomoReminder({ ...p, plan: { ...plan, brk: 1 } }, t0 + 50 * MIN + 1000).body, 'Two minutes, then back to it.');   // breaks are at least two minutes
 });
 
 test('pomoAlerts plans block end, break end and grace end', () => {

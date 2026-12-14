@@ -5,7 +5,7 @@ import { defaultState, _setStateForTests } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { today, addDays } from '../app/js/util.js';
 import { buildMessages, gather } from '../app/js/assistant.js';
-import { springAt, springEase, paletteFrom } from '../app/js/orb.js';
+import { springAt, springEase, paletteFrom, env } from '../app/js/orb.js';
 
 const T = '2026-12-14';
 const base = { today: T, task: null, late: [], habitsLeft: [], shadow: null, taskXp: 20 };
@@ -79,4 +79,10 @@ test('the orb palette follows the accent: five rings, all valid colours', () => 
   assert.equal(p.ring.length, 5);
   [...p.ring, p.core, p.mid, p.deep, p.halo].forEach(c => c.forEach(v => assert.ok(Number.isInteger(v) && v >= 0 && v <= 255)));
   assert.notDeepEqual(paletteFrom([242, 109, 99]).ring[0], p.ring[0]);
+});
+
+test('the speaking envelope stays within 0 to 1 and is not constant', () => {
+  const v = Array.from({ length: 400 }, (_, i) => env(i / 100));
+  assert.ok(v.every(x => x >= 0 && x <= 1));
+  assert.ok(Math.max(...v) - Math.min(...v) > .5);
 });

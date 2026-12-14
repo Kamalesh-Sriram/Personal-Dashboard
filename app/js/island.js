@@ -16,25 +16,24 @@ import { messages } from './assistant.js';
 const $ = id => document.getElementById(id);
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const SPR = Orb.springEase();
-const ORB_SCALE = 0.82;           // on the island, so its glow clears the rounded border
+const ORB_SCALE = 0.78;           // on the island, so its glow clears the rounded border
 const WORD_MS = 40, WORD_IN = 220;
 
-let msg = null, said = 0, msgId = 0, calm = 0, hideT = 0;
+let msg = null, said = 0, msgId = 0, hideT = 0;
 
 const running = () => E.runningActivity();
 const mode = () => (msg ? 'msg' : running() ? 'run' : '');
-const wave = state => `<span class="wave" data-s="${state}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>`;
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
 function box(m, a) {
   if (m === 'msg') {
-    return `<span class="sr">${esc(msg.text)}</span>${wave('talk')}<p class="isl-txt" aria-hidden="true">${words(msg.text)}</p>
+    return `<span class="sr">${esc(msg.text)}</span><p class="isl-txt" aria-hidden="true">${words(msg.text)}</p>
       ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
       <button class="isl-x" data-act="island.dismiss" aria-label="Dismiss the message">${icon('x')}</button>`;
   }
   const task = E.runningTaskName(a);
-  return `${wave('run')}<span class="isl-t"><b>${esc(a.name)}</b>${task ? ` · ${esc(task)}` : ''}</span>
+  return `<span class="isl-t"><b>${esc(a.name)}</b>${task ? ` · ${esc(task)}` : ''}</span>
     <b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>
     <button class="isl-x stop" data-act="island.stop" aria-label="Stop the timer">${icon('x')}</button>`;
 }
@@ -48,15 +47,15 @@ export function sync() {
   const key = m === 'msg' ? 'm' + msg.id : m === 'run' ? `r${a.id}|${a.runCardId || ''}|${a.runTaskId || ''}|${a.runBlk || ''}` : '';
   if (key !== w.dataset.key) {
     w.dataset.key = key;
-    clearTimeout(calm);
+    Orb.setMood('');
     isl.querySelector('.isl-in')?.remove();
     if (m) {
       const el = document.createElement('div');
       el.className = 'isl-in';
       el.innerHTML = box(m, a);
       isl.append(el);
-      // the waveform moves like speech while the words arrive, then settles to a slow breath
-      if (m === 'msg') calm = setTimeout(() => { const wv = el.querySelector('.wave'); if (wv) wv.dataset.s = 'idle'; }, msg.text.split(' ').length * WORD_MS + WORD_IN);
+      if (m === 'run') Orb.setMood('run');
+      if (m === 'msg') Orb.speak(msg.text.split(' ').length, WORD_MS, WORD_IN);   // the orb speaks while the words arrive
     }
   }
   w.dataset.mode = m;
@@ -153,7 +152,8 @@ export function mount() {
   Orb.start(animates());
   sync();
   place('snap');
-  new ResizeObserver(() => place('keep')).observe($('topstack'));
+  // the bar's height, for anything that sticks below it (shared by every view)
+  new ResizeObserver(() => { root.style.setProperty('--topstack-h', $('topstack').offsetHeight + 'px'); place('keep'); }).observe($('topstack'));
   addEventListener('resize', () => place('keep'));
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape

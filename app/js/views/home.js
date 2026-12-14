@@ -56,8 +56,7 @@ function duelHtml() {
       <div class="dc"><span class="k">${show ? 'XP today' : 'Today'}</span><b>${rollHtml('xp', sc.total)}</b>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</div></div>
     ${vs ? `<div class="vs ${gap > 0 ? 'ahead' : gap === 0 ? 'level' : 'behind'}" data-slot="vs">
       <span class="k">You</span><span class="k mid">${lead}</span><span class="k">${name}</span>
-      <b class="f you">${rollHtml('you', sc.total)}</b><b class="f mid">${rollHtml('gap', (gap > 0 ? '+' : gap < 0 ? '-' : '') + Math.abs(gap))}</b><b class="f sh">${rollHtml('pace', pace)}</b>
-      <div class="vs-bar${sc.total + pace > 0 ? '' : ' even'}" role="img" aria-label="Share of the XP so far: you ${sc.total}, ${name} ${pace}"><i style="flex:${sc.total + pace > 0 ? Math.max(0, sc.total) : 1}"></i><i style="flex:${sc.total + pace > 0 ? Math.max(0, pace) : 1}"></i></div></div>` : ''}`;
+      <b class="f you">${rollHtml('you', sc.total)}</b><b class="f mid">${rollHtml('gap', (gap > 0 ? '+' : gap < 0 ? '-' : '') + Math.abs(gap))}</b><b class="f sh">${rollHtml('pace', pace)}</b></div>` : ''}`;
 }
 /** Redraw only the slots whose markup changed; when the set of slots changed the whole host is rebuilt. */
 function patchSlots(host, html) {
@@ -125,6 +124,7 @@ function missionHtml() {
     <div class="sep"></div>`;
 }
 const TOP_TASKS = 3;
+const selLine = sel => sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(E.activityForCard(sel)))}` : esc(E.label(E.focusActivity()));
 function lockHtml() {
   const st = S(), cards = st.cards.today || [];
   const sel = cards.find(c => c.id === ui.selCard) || cards[0] || null;
@@ -148,20 +148,20 @@ function lockHtml() {
   const fs = st.settings.focus;
   // the preset for the next session; one that is running keeps the plan it started with, so it hides meanwhile
   const preset = fs.mode === 'pomodoro' && !st.game.pomo
-    ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : ['classic', '50-10'].includes(fs.preset) ? fs.preset : 'custom').replace('role="group"', 'role="group" aria-label="Pomodoro preset"') : '';
-  const mode = `<div class="lock-mode">${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode)}${preset}</div>`;   // the mode switch stays first, so it never moves
+    ? segHtml('foc.pick', [['classic', '25/5'], ['50-10', '50/10'], ['custom', 'Custom'], ['ladder', 'Ladder']], fs.ladder.on ? 'ladder' : ['classic', '50-10'].includes(fs.preset) ? fs.preset : 'custom').replace('role="group"', 'role="group" data-seg="preset" aria-label="Pomodoro preset"') : '';
+  const mode = `<div class="lock-mode">${segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode).replace('class="seg"', 'class="seg" data-seg="mode"')}${preset}</div>`;   // the mode switch stays first, so it never moves
   return `
     ${mode}${running
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
       : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${esc(lockLabel())}</span>
-           <span class="lockin-s">${sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(act))}` : esc(E.label(act))}</span></span>${combo}</button>`}
+           <span class="lockin-s"><span class="ls">${selLine(sel)}</span></span></span>${combo}</button>`}
     <div class="card-h tasks-h"><span class="eyebrow">Top 3 tasks</span>
       <button class="btn sm ghost" data-act="nav.go" data-tab="board">${cards.length > TOP_TASKS ? `${cards.length - TOP_TASKS} more in Tasks` : 'Open Tasks'}</button></div>
     <div class="tasks">${rows || `<div class="empty" style="padding:10px 0 6px">No tasks for today yet.</div>`}</div>
-    <form class="row" data-quickadd style="margin-top:10px">
-      <input class="input" name="text" placeholder="Add a task for today" maxlength="200" data-fk="home-add" aria-label="Add a task for today">
-      <button class="btn" type="submit" aria-label="Add task">${icon('plus')}</button>
+    <form class="add" data-quickadd>
+      <input name="text" placeholder="Add a task for today" maxlength="200" data-fk="home-add" aria-label="Add a task for today">
+      <button type="submit" aria-label="Add task">${icon('plus')}</button>
     </form>`;
 }
 
@@ -226,6 +226,28 @@ function deadlinesHtml() {
   return `<div class="card-h"><span class="eyebrow">Deadlines</span></div>
     <div class="list">${items.slice(0, 5).map(row).join('') || '<div class="empty">No deadlines coming up.</div>'}</div>`;
 }
+/* The switch's raised pill is one element that slides. A redraw replaces the buttons, so where the pill was is kept
+   (per switch) and it is drawn there first, then moved to the chosen option on the shared spring. */
+const segPos = new Map();
+function slideSegs(root) {
+  const still = fx.motion() === 'off' || ui.entering, seen = new Set();   // (nothing here may measure the page before the old pill position is set)
+  root.querySelectorAll('[data-seg]').forEach(seg => {
+    const k = seg.dataset.seg, btns = [...seg.querySelectorAll('button')], i = btns.findIndex(b => b.classList.contains('on')), prev = segPos.get(k);
+    const set = (x, w) => { seg.style.setProperty('--x', x.toFixed(2) + 'px'); seg.style.setProperty('--w', w.toFixed(2) + 'px'); };
+    seen.add(k);
+    if (i < 0) return;
+    const slide = prev && prev.i !== i && prev.n === btns.length && !still;
+    if (slide) { btns[i].classList.remove('on'); btns[prev.i].classList.add('on'); set(prev.x, prev.w); }   // drawn where the pill was
+    const z = fx.zoom(), s = seg.getBoundingClientRect(), r = btns[i].getBoundingClientRect(), x = (r.left - s.left) / z - 1, w = r.width / z;
+    segPos.set(k, { i, n: btns.length, x, w });
+    // two frames later (so the old picture has been drawn) the pill moves and the labels cross-fade
+    if (slide) requestAnimationFrame(() => requestAnimationFrame(() => { btns[prev.i].classList.remove('on'); btns[i].classList.add('on'); set(x, w); }));
+    else { seg.classList.add('nt'); set(x, w); seg.offsetWidth; seg.classList.remove('nt'); }
+  });
+  [...segPos.keys()].forEach(k => { if (!seen.has(k)) segPos.delete(k); });
+}
+addEventListener('resize', () => document.querySelectorAll('[data-seg]').forEach(seg => { const b = seg.querySelector('button.on'); if (!b) return; const s = seg.getBoundingClientRect(), r = b.getBoundingClientRect(), z = fx.zoom();
+  seg.style.setProperty('--x', ((r.left - s.left) / z - 1).toFixed(2) + 'px'); seg.style.setProperty('--w', (r.width / z).toFixed(2) + 'px'); }));
 let lastToday = 0;   // when the Today figures were last refreshed
 export default {
   render() {
@@ -254,12 +276,12 @@ export default {
   },
   mount(root) {
     const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats'), tb = root.querySelector('#home-today-b');
+    slideSegs(root);   // first, before anything measures the page
     lastToday = Date.now();
     if (duel) { signSlots(duel); if (!ui.entering) moveArcs(duel); else duel.querySelectorAll('[data-arc]').forEach(el => { el.dataset.moved = 1; }); }
     if (tb) signSlots(tb);
     if (stats) stats.dataset.html = monthBlockHtml();
     rollIn(root, { fromZero: !!ui.entering });
-    if (ui.selPulse) { const el = root.querySelector(`.task[data-id="${CSS.escape(ui.selPulse)}"]`); ui.selPulse = null; if (el && fx.motion() !== 'off') el.classList.add('fx-pick'); }
     if (ui.dgFocus != null) { const el = root.querySelector(`.dg[data-i="${ui.dgFocus}"]`); ui.dgFocus = null; if (el) el.focus(); }
     const tasks = root.querySelector('.tasks');
     if (tasks) makeSortable(tasks, {
@@ -350,7 +372,20 @@ registerActions({
       }
     });
   },
-  'home.select': (d, e) => { if (e && e.target.closest('button')) return; ui.selCard = d.id; ui.selPulse = d.id; fx.sound('lift'); refresh(); },
+  // Picking a task patches the rows and the Lock in line in place (no redraw), so the ring fades and the text swaps instead of restarting.
+  'home.select': (d, e) => {
+    if (e && e.target.closest('button')) return;
+    ui.selCard = d.id; fx.sound('lift');
+    const card = (S().cards.today || []).find(c => c.id === d.id), host = document.getElementById('home-lock'), line = host && host.querySelector('.lock-row:not(.running) .lockin-s');
+    if (!card || !host) { refresh(); return; }
+    host.querySelectorAll('.task').forEach(t => { const on = t.dataset.id === d.id; t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on); });
+    if (!line) return;   // a timer is running: the key says so, and the choice only waits
+    const old = line.querySelector('.ls:not(.out)'), html = selLine(card);
+    if (old && old.innerHTML === html) return;
+    line.querySelectorAll('.out').forEach(x => x.remove());
+    if (old && fx.motion() !== 'off') { old.classList.add('out'); setTimeout(() => old.remove(), 130); } else if (old) old.remove();
+    line.insertAdjacentHTML('beforeend', `<span class="ls">${html}</span>`);
+  },
   // Phone fold: flip the class and the stored flag in place, so nothing re-renders and the tick never touches it.
   'home.fold': (d, e, el) => {
     const sec = el.closest('section'), open = !sec.classList.contains('fold-open');

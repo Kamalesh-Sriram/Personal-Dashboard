@@ -490,8 +490,14 @@ function lvWeek(lv) {
         <text x="${c}" y="${(neg ? y(x.v) + 15 : Math.min(y0 - h, y(x.avg)) - 8).toFixed(1)}" text-anchor="middle" class="${x.today ? 't' : ''}">${xpSign(x.v)}</text>`; }
     s += `<text x="${c}" y="${dayY}" text-anchor="middle" class="d ${x.today ? 't' : ''}">${x.today ? 'Today' : fmtDate(x.d, { weekday: 'short' })}</text>`;
   });
-  const at = x => `${(cw * week.indexOf(x) + cw / 2).toFixed(1)},${y(x.avg).toFixed(1)}`;
-  if (have.length) s += `<g class="avg"><polyline points="${have.map(at).join(' ')}" fill="none" stroke="var(--dial-rival, #F2B24C)" stroke-width="1.5" stroke-dasharray="3 4"/>${have.map(x => `<circle cx="${at(x).split(',')[0]}" cy="${at(x).split(',')[1]}" r="2.6" fill="#000" stroke="var(--dial-rival, #F2B24C)" stroke-width="1.4"/>`).join('')}</g>`;
+  const pt = have.map(x => [cw * week.indexOf(x) + cw / 2, y(x.avg)]);
+  // a smooth line through the points (Catmull-Rom as cubic Beziers); a control point stays between its two ends in height, so it never overshoots
+  const curve = pt.map(([x, yy], i) => { if (!i) return `M${x.toFixed(1)} ${yy.toFixed(1)}`;
+    const p0 = pt[i - 2] || pt[i - 1], p1 = pt[i - 1], p3 = pt[i + 1] || pt[i], lo = Math.min(p1[1], yy), hi = Math.max(p1[1], yy), cl = v => Math.min(hi, Math.max(lo, v));
+    return `C${(p1[0] + (x - p0[0]) / 6).toFixed(1)} ${cl(p1[1] + (yy - p0[1]) / 6).toFixed(1)} ${(x - (p3[0] - p1[0]) / 6).toFixed(1)} ${cl(yy - (p3[1] - p1[1]) / 6).toFixed(1)} ${x.toFixed(1)} ${yy.toFixed(1)}`; }).join('');
+  if (have.length) s += `<defs><linearGradient id="lwa" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" style="stop-color:oklch(from var(--accent) l c calc(h + 70))"/></linearGradient>
+    <filter id="lwb" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${dayY + 40}"><feGaussianBlur stdDeviation="5"/></filter></defs>
+    <g class="avg">${have.length > 1 ? `<path d="${curve}" pathLength="1" fill="none" stroke="url(#lwa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#lwb)" opacity=".7"/><path d="${curve}" pathLength="1" fill="none" stroke="url(#lwa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}${pt.map(([x, yy]) => `<circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="2.6" fill="#000" stroke="var(--accent)" stroke-width="1.4"/>`).join('')}</g>`;
   return `<svg class="lw-wk" viewBox="0 0 ${W} ${dayY + 8}" role="img" aria-label="XP over the last seven days with the seven-day average">${s}</svg>`;
 }
 export function openLevel() {

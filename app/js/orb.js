@@ -71,7 +71,7 @@ const specks = Array.from({ length: 28 }, () => { const u = rnd() * 2 - 1, th = 
 const rot = (p, ax, ay) => { const [x, y, z] = p, cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const x1 = x * cy + z * sy, z1 = -x * sy + z * cy; return [x1, y * cx - z1 * sx, y * sx + z1 * cx]; };
 
-export function draw(cv, t) {
+export function draw(cv, t, k = 0, ph = t) {   // k: how hard it is speaking (0..1); ph: the ring phase, which runs faster while it speaks
   const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1), S = SIZE;
   if (cv.width !== S * dpr) cv.width = cv.height = S * dpr;
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
@@ -80,7 +80,7 @@ export function draw(cv, t) {
   g.globalCompositeOperation = 'lighter';
   // halo
   let gr = g.createRadialGradient(c, c + 3, 0, c, c + 3, R * 2.6);
-  gr.addColorStop(0, rgba(P.halo, .42)); gr.addColorStop(.45, rgba(P.halo2, .16)); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  gr.addColorStop(0, rgba(P.halo, .42 * (1 + .4 * k))); gr.addColorStop(.45, rgba(P.halo2, .16 * (1 + .4 * k))); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, S, S);
   // the orbit of points: a tilted ring turning around the orb
   const orbit = Array.from({ length: 44 }, (_, i) => { const a = i / 44 * 6.283 + t * .55; return proj(rot([Math.cos(a) * R * 1.5, 0, Math.sin(a) * R * 1.5], -.32 + Math.sin(t * .3) * .05, gy * .4)); });
@@ -89,7 +89,7 @@ export function draw(cv, t) {
   pts(false);
   // the core: lit from below, so it reads as a solid glowing body
   gr = g.createRadialGradient(c, c + R * .55, 1, c, c, R * 1.08);
-  gr.addColorStop(0, rgba(P.core, .7)); gr.addColorStop(.45, rgba(P.mid, .34)); gr.addColorStop(.85, rgba(P.deep, .18)); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  gr.addColorStop(0, rgba(P.core, Math.min(1, .7 * (1 + .4 * k)))); gr.addColorStop(.45, rgba(P.mid, .34 * (1 + .4 * k))); gr.addColorStop(.85, rgba(P.deep, .18)); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.beginPath(); g.arc(c, c, R * 1.08, 0, 6.283); g.fill();
   // flowing curves inside
   for (let k = 0; k < 2; k++) {
@@ -107,7 +107,7 @@ export function draw(cv, t) {
   rings.forEach(([ax, ay, sp, w, ci]) => {
     const col = P.ring[ci], N = 72, pp = [];
     for (let i = 0; i <= N; i++) { const th = i / N * 6.283, rr = R * (1 + .06 * Math.sin(w * th + t * 1.3 + ci));
-      pp.push(proj(rot(rot([Math.cos(th) * rr, Math.sin(th) * rr, 0], ax + .35 * Math.sin(t * sp * .8 + ci), ay + t * sp), gx, gy))); }
+      pp.push(proj(rot(rot([Math.cos(th) * rr, Math.sin(th) * rr, 0], ax + .35 * Math.sin(ph * sp * .8 + ci), ay + ph * sp), gx, gy))); }
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < N; i++) {
       const [x0, y0, q0] = pp[i], [x1, y1] = pp[i + 1], d = (q0 + 1) / 2, hot = pass ? .2 * d : 0;
       g.strokeStyle = rgba(mix(col, [255, 255, 255], hot), (pass ? .14 + .6 * d : .06 + .16 * d).toFixed(3)); g.lineWidth = pass ? .6 + .9 * d : 5;
@@ -120,9 +120,34 @@ export function draw(cv, t) {
 /* One loop for every canvas.orb-cv. It stops while the page is hidden, and draws a single still frame when motion is off. */
 let raf = 0, animated = true, started = false;
 const all = () => document.querySelectorAll('canvas.orb-cv');
-const stillFrame = () => all().forEach(cv => draw(cv, 2));
+const stillFrame = () => { lvl = breath = 0; sp = null; document.querySelectorAll('#orb .orb-fx').forEach(e => { e.style.transform = ''; }); all().forEach(cv => draw(cv, 2)); };
 const t0 = typeof performance === 'object' ? performance.now() : 0;
-function frame(now) { raf = requestAnimationFrame(frame); const t = (now - t0) / 1000 + 2; all().forEach(cv => draw(cv, t)); }
+/* ── speaking: the orb itself swells and bobs while a message's words arrive ── */
+let lvl = 0, breath = 0, mood = '', sp = null, lastP = 0, lastNow = 0, ph = 2;
+/** A smooth, irregular syllable rhythm, 0..1: two quick sines and a slow swell. */
+export const env = t => clamp(.45 + .22 * Math.sin(6.283 * 4 * t) + .18 * Math.sin(6.283 * 6.5 * t + 1) + .25 * Math.sin(6.283 * .8 * t), 0, 1);
+/** `words` arrive `wordMs` apart from now: the orb speaks (a pulse ring on each word, at most every 120ms). Nothing when motion is off. */
+export function speak(words, wordMs, tail = 220) {
+  if (!animated) return;
+  const now = performance.now();
+  sp = { start: now, end: now + words * wordMs + tail, words, wordMs, last: -1 };
+}
+/** `'run'` while a timer runs with nothing said: a slow breath. */
+export const setMood = m => { mood = m; };
+const pulse = () => { const fx = document.querySelector('#orb .orb-fx'); if (!fx) return;
+  const r = document.createElement('i'); r.className = 'orb-pulse'; fx.append(r); r.addEventListener('animationend', () => r.remove(), { once: true }); };
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  const t = (now - t0) / 1000 + 2, dt = Math.min(100, now - lastNow || 16); lastNow = now;
+  const talking = !!sp && now < sp.end, ease = (v, to, up, down) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), dt / (to > v ? up : down));
+  lvl = ease(lvl, talking ? 1 : 0, 150, 500); breath = ease(breath, mood === 'run' && !talking ? 1 : 0, 500, 500);
+  ph += dt / 1000 * (1 + 1.5 * lvl);
+  if (talking) { const i = Math.floor((now - sp.start) / sp.wordMs);
+    if (i !== sp.last && i < sp.words) { sp.last = i; if (now - lastP >= 120) { lastP = now; pulse(); } } }
+  const fx = document.querySelector('#orb .orb-fx');
+  if (fx) fx.style.transform = lvl || breath ? `translateY(${(1.5 * lvl * Math.sin(6.283 * 1.1 * t)).toFixed(2)}px) scale(${(1 + .07 * lvl * env(t) + .02 * breath * Math.sin(6.283 * t / 4)).toFixed(4)})` : '';
+  all().forEach(cv => draw(cv, t, lvl, ph));
+}
 function apply() {
   cancelAnimationFrame(raf); raf = 0;
   if (!started) return;

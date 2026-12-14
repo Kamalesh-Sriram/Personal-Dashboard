@@ -8,7 +8,6 @@ import { esc, today, addDays, fmtMins, fmtDate, fmtTimer, uid, safeColor, daysBe
 import { ui, refresh } from '../bus.js';
 import { duelDial, monthDots, radarChart, weekColumns } from '../charts.js';
 import { rollHtml, rollIn } from '../roll.js';
-import { channel, startTyping } from '../channel.js';
 import { L, lockLabel, objectiveRows } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { priHtml } from './board.js';
@@ -51,13 +50,13 @@ function duelHtml() {
   const sc = E.dayScore(t), him = E.shadowXP(t), pace = E.shadowPaceNow(), w = E.winMinutes(), now = E.nowMinutes();
   const dl = E.dayLeft(now, w), gap = sc.total - pace, vs = show && !rest;
   const sub = rest ? "It's a rest day" : show ? `${him} to beat` : '';
-  const lead = gap === 0 ? 'Level' : `${gap > 0 ? 'Ahead' : 'Behind'} <b>${rollHtml('gap', (gap > 0 ? '+' : '-') + Math.abs(gap))}</b>`;
-  return `<div class="daybar" data-slot="hours" title="${esc(dl.title)}"><span></span><b>${esc(dl.figure)}</b><span class="k">${esc(dl.label)}</span></div>
+  const lead = gap === 0 ? 'Level' : gap > 0 ? 'Ahead' : 'Behind';
+  return `<div class="daybar" data-slot="hours" title="${esc(dl.title)}">${dl.figure ? `<b>${esc(dl.figure)}</b>` : ''}<span class="k">${esc(dl.label)}</span></div>
     <div class="dial-box" data-slot="dial">${duelDial({ you: sc.total, shadow: him, pace, dayFrac: (now - w.start) / w.total, showShadow: vs, rest, id: 'home' })}
       <div class="dc"><span class="k">${show ? 'XP today' : 'Today'}</span><b>${rollHtml('xp', sc.total)}</b>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</div></div>
     ${vs ? `<div class="vs ${gap > 0 ? 'ahead' : gap === 0 ? 'level' : 'behind'}" data-slot="vs">
       <div class="vs-s you"><span class="k">You</span><b>${rollHtml('you', sc.total)}</b></div>
-      <div class="vs-m"><span class="k">${lead}</span></div>
+      <div class="vs-m"><span class="k">${lead}</span>${gap === 0 ? '<b>0</b>' : `<b>${rollHtml('gap', (gap > 0 ? '+' : '-') + Math.abs(gap))}</b>`}</div>
       <div class="vs-s sh"><span class="k">${name}</span><b>${rollHtml('pace', pace)}</b></div></div>` : ''}`;
 }
 /** Redraw only the slots whose markup changed; when the set of slots changed the whole host is rebuilt. */
@@ -70,14 +69,6 @@ function patchSlots(host, html) {
 }
 /** Remember what each slot was drawn from (before a rolling figure rewrites its inside). */
 const signSlots = host => host.querySelectorAll(':scope > [data-slot]').forEach(n => { n.dataset.sig = n.outerHTML; });
-/** The rival's line under the dial: one per situation a day, on the Ops channel. Kept out of the dial so the tick never cuts its typing. */
-function opsHtml() {
-  const st = S(), t = today();
-  if (!st.settings.modules.shadow) return '';
-  const sc = E.dayScore(t), gap = sc.total - E.shadowPaceNow();
-  const kind = E.isRest(t) ? 'rest' : sc.total === 0 ? 'idle' : gap >= 0 ? 'ahead' : 'behind';
-  return channel('home', kind, L().shadow);
-}
 /** The month: wins still needed, a calendar of dots and the count of days won, lost and rested. A button, so the tick rewrites it only when it changes. */
 function monthBlockHtml() {
   if (!S().settings.modules.shadow) return '';
@@ -144,7 +135,7 @@ function lockHtml() {
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
       : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${esc(lockLabel())}</span>
            <span class="lockin-s">${sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(act))}` : esc(E.label(act))}</span></span>${combo}</button>`}
-    <div class="card-h tasks-h"><span class="eyebrow">Top tasks</span>
+    <div class="card-h tasks-h"><span class="eyebrow">Top 3 tasks</span>
       <button class="btn sm ghost" data-act="nav.go" data-tab="board">${cards.length > TOP_TASKS ? `${cards.length - TOP_TASKS} more in Tasks` : 'Open Tasks'}</button></div>
     <div class="tasks">${rows || `<div class="empty" style="padding:10px 0 6px">No tasks for today yet.</div>`}</div>
     <form class="row" data-quickadd style="margin-top:10px">
@@ -181,9 +172,11 @@ function todayBodyHtml() {
   const ms = E.homeMeasures();
   return `<div class="rad-box" data-slot="radar">${radarChart(ms, { id: 'home' })}</div>
     <div class="mets" data-slot="mets">${ms.map(m => {
-      const tag = m.tab ? 'button' : 'div', label = `${esc(m.label)}: ${esc(m.shown)}`;
-      return `<${tag} class="met"${m.tab ? ` data-act="nav.go" data-tab="${m.tab}" aria-label="${label}. Open ${m.tab === 'board' ? 'Tasks' : m.tab === 'track' ? 'Track' : 'Habits'}"` : ''}>
-        <span class="ml">${esc(m.label)}</span><b>${rollHtml('m-' + m.key, m.shown)}</b>${deltaLine(m)}${m.tab ? icon('right') : ''}</${tag}>`;
+      const go = m.tab ? { act: 'nav.go', tab: m.tab, to: m.tab === 'board' ? 'Tasks' : m.tab === 'track' ? 'Track' : 'Habits' }
+        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : null;
+      const label = `${esc(m.label)}: ${esc(m.shown)}`;
+      return `<${go ? 'button' : 'div'} class="met"${go ? ` data-act="${go.act}"${go.tab ? ` data-tab="${go.tab}"` : ''} aria-label="${label}. Open ${go.to}"` : ''}>
+        <span class="ml">${esc(m.label)}</span><b>${rollHtml('m-' + m.key, m.shown)}</b>${deltaLine(m)}${go ? icon('right') : ''}</${go ? 'button' : 'div'}>`;
     }).join('')}</div>`;
 }
 function todayHtml() {
@@ -192,23 +185,11 @@ function todayHtml() {
 }
 
 /* ── lower row ── */
-/** The line under the week's figure; also refreshed by the tick, because the Shadow's pace moves. */
-function weekOpenHtml() {
-  const t = today();
-  if (!S().settings.modules.shadow || E.isRest(t)) return '';
-  const gap = E.dayScore(t).total - E.shadowPaceNow();
-  return `Today is still open: ${gap === 0 ? 'level' : `${Math.abs(gap)} XP ${gap > 0 ? 'ahead' : 'behind'}`}`;
-}
 function weekHtml() {
   const g = S().game, t = today(), shadow = S().settings.modules.shadow, rows = [];
   for (let i = 6; i >= 1; i--) { const d = addDays(t, -i), r = g.days[d] || {}; rows.push({ d, x: r.x || 0, s: r.s || 0, v: r.v || '' }); }
   rows.push({ d: t, x: E.dayXP(t), s: E.shadowXP(t), v: E.isRest(t) ? 'R' : 'T' });
-  const w = E.weekTally(t), diff = w.won - w.prevWon, open = weekOpenHtml();
-  const vs = !w.played && !w.prevPlayed ? '' : diff === 0 ? '<span class="md">Same as last week</span>'
-    : `<span class="md ${diff > 0 ? 'up' : 'dn'}">${diff > 0 ? '\u2191' : '\u2193'} ${Math.abs(diff)} <span>vs last week</span></span>`;
   return `<div class="card-h"><span class="eyebrow">Last 7 days</span>${shadow ? `<span class="meta"><i class="rv-key"></i>${esc(L().shadow)}</span>` : ''}</div>
-    <div class="kpi"><b>${rollHtml('wk', `${w.won}/${w.played}`)}</b><span class="u">days won</span>${vs}</div>
-    <p class="cmp" id="home-wkopen">${open}</p>
     ${weekColumns(rows, { showShadow: shadow })}`;
 }
 
@@ -237,7 +218,6 @@ export default {
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>
         <div id="home-duel">${duelHtml()}</div>
         ${st.settings.modules.shadow ? foldBtn('duel', 'Details', 'fold-duel') : ''}
-        <div id="home-ops">${opsHtml()}</div>
         <div id="home-stats">${monthBlockHtml()}</div>
       </section>
       <section class="card home-main" aria-label="Mission and tasks">${missionHtml()}<div id="home-lock">${lockHtml()}</div></section>
@@ -256,8 +236,6 @@ export default {
     if (tb) signSlots(tb);
     if (stats) stats.dataset.html = monthBlockHtml();
     rollIn(root, { fromZero: !!ui.entering });
-    const ops = root.querySelector('#home-ops');
-    if (ops) { ops.dataset.html = ops.innerHTML = opsHtml(); startTyping(ops); }
     if (ui.selPulse) { const el = root.querySelector(`.task[data-id="${CSS.escape(ui.selPulse)}"]`); ui.selPulse = null; if (el && fx.motion() !== 'off') el.classList.add('fx-pick'); }
     if (ui.dgFocus != null) { const el = root.querySelector(`.dg[data-i="${ui.dgFocus}"]`); ui.dgFocus = null; if (el) el.focus(); }
     const tasks = root.querySelector('.tasks');
@@ -282,16 +260,12 @@ export default {
       const tb = root.querySelector('#home-today-b');
       if (tb && Date.now() - lastToday >= 15000) { lastToday = Date.now(); patchSlots(tb, todayBodyHtml()); }   // rolling shows the change; an unchanged radar is not redrawn
       rollIn(root); }
-    const ops = root.querySelector('#home-ops'), oh = opsHtml();
-    if (ops && ops.dataset.html !== oh) { ops.dataset.html = oh; ops.innerHTML = oh; startTyping(ops); }   // redrawn only when the line or the view changes
     const stats = root.querySelector('#home-stats'), mh = monthBlockHtml();
     if (stats && stats.dataset.html !== mh && !root.classList.contains('entering')) { stats.dataset.html = stats.innerHTML = mh; }
     const combo = root.querySelector('#home-combo');
     if (combo) { combo.innerHTML = comboHtml(); combo.classList.toggle('up', E.dayScore(today()).combo.mult > 1); }
     const run = root.querySelector('#home-run'), a = E.runningActivity();
     if (run && a) run.textContent = fmtTimer(Date.now() - a.lastStart);
-    const wk = root.querySelector('#home-wkopen'), wo = weekOpenHtml();
-    if (wk && wk.textContent !== wo) wk.textContent = wo;
   }
 };
 

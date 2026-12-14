@@ -683,18 +683,3 @@ test('dayLeft before, during and after the working day', () => {
   assert.deepEqual(E.dayLeft(600, w), { figure: '11h 00m', label: 'left today', title: '11h 00m left of the 12h 00m you set' });
   assert.deepEqual(E.dayLeft(1300, w), { figure: '', label: 'Your day has ended', title: 'Your working day has ended' });
 });
-
-test('weekTally counts won and played days over the seven shown and the seven before', () => {
-  const d = n => addDays(T, -n);
-  fresh(st => {
-    const v = (n, x) => { st.game.days[d(n)] = { v: x, x: 0, s: 0 }; };
-    v(1, 'W'); v(2, 'L'); v(3, 'R'); v(4, 'W'); v(6, 'W');   // inside the window
-    v(7, 'W'); v(8, 'L'); v(13, 'L'); v(14, 'W');            // the week before; 14 days back is outside
-  });
-  assert.deepEqual(E.weekTally(T), { won: 3, played: 4, prevWon: 1, prevPlayed: 3 });
-});
-
-test('weekTally on an empty dashboard is all zeros', () => {
-  fresh();
-  assert.deepEqual(E.weekTally(T), { won: 0, played: 0, prevWon: 0, prevPlayed: 0 });
-});

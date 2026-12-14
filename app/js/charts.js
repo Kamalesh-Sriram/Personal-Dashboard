@@ -40,7 +40,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   }
   const behind = showShadow && you < pace;
   const xpStroke = rest ? 'var(--info)' : behind ? 'var(--bad)' : `url(#a${id})`;
-  const stop = (o, h) => `<stop offset="${o}" style="stop-color:var(--dial-xp, ${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'})"/>`;
+  const stop = (o, h) => `<stop offset="${o}" style="stop-color:${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'}"/>`;
   let rival = '';
   if (showShadow) {
     const [nx0, ny0] = polar(cx, cy, 94, ang(shadow)), [nx1, ny1] = polar(cx, cy, 122, ang(shadow));
@@ -102,25 +102,26 @@ export function monthDots(board, { xpOf, today }) {
   const prev = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
   const trail = (7 - (lead + n) % 7) % 7;
   const out = k => `<span class="cc out">${k}</span>`;
+  const best = Math.max(1, ...board.days.map(d => (d.v === 'W' || d.v === 'L' ? Math.max(0, Math.round(fin(xpOf(d.date)))) : 0)));   // the month's best day is the biggest dot
   const cells = board.days.map((day, i) => {
     const k = day.v === 'W' || day.v === 'L' || day.v === 'R' || day.v === 'T' ? day.v : 'F';
     const xp = Math.round(fin(xpOf(day.date)));
-    const sz = k === 'F' ? 4 : k === 'R' ? 10 : Math.round(7 + Math.min(Math.max(xp, 0), 135) / 135 * 13);
+    const sz = k === 'F' ? 4 : k === 'R' ? 10 : Math.round(7 + Math.max(xp, 0) / best * 13);
     const what = k === 'R' ? 'rest day' : k === 'T' || day.date === today ? 'today' : k === 'F' ? '' : `${k === 'W' ? 'won' : 'lost'}, ${xp} XP`;
     return `<span class="cc ${k}" style="--s:${sz}px;--i:${i}" title="${esc(`${i + 1} ${MON[m - 1]}${what ? ': ' + what : ''}`)}"><i></i></span>`;
   });
   return Array.from({ length: lead }, (_, i) => out(prev - lead + 1 + i)).concat(cells, Array.from({ length: trail }, (_, i) => out(i + 1))).join('');
 }
 
-/** The last seven days as columns (rows: [{ d, x, s, v }]); the `.wk` grid. */
+/** The last seven days as columns (rows: [{ d, x, s, v }]); the `.wkc` grid. A rest day is a word, not a bar. */
 export function weekColumns(rows, { showShadow = true } = {}) {
   const max = Math.max(1, ...rows.map(r => Math.max(fin(r.x), showShadow ? fin(r.s) : 0)));
-  const col = v => (v === 'W' ? 'var(--dial-day, var(--accent))' : v === 'L' ? 'var(--bad)' : v === 'T' ? 'var(--accent)' : 'var(--card-3)');
-  return `<div class="wk">${rows.map((r, i) => {
+  const k = v => (v === 'W' || v === 'L' || v === 'T' ? v : '');
+  return `<div class="wkc">${rows.map((r, i) => {
     const x = fin(r.x), s = showShadow ? fin(r.s) : 0, top = Math.max(x, s) / max * 100;
-    return `<div class="wd ${r.v === 'T' ? 'today' : ''}" style="--i:${i}"><div class="wb">
-      <i style="height:${Math.max(2, x / max * 100)}%;--c:${col(r.v)}"></i>${s ? `<u style="bottom:${s / max * 100}%"></u>` : ''}
-      <b style="bottom:calc(${top}% + 6px)">${x || '·'}</b></div><span>${esc(fmtDate(r.d, { weekday: 'short' }))}</span></div>`;
+    const bar = r.v === 'R' ? '<b class="rest">Rest</b>'
+      : `<i class="${k(r.v)}" style="height:${Math.max(2, x / max * 100)}%"></i>${s ? `<u style="bottom:${s / max * 100}%"></u>` : ''}<b class="${k(r.v)}" style="bottom:calc(${top}% + 6px)">${x || '·'}</b>`;
+    return `<div class="wd ${r.v === 'T' ? 'today' : ''}" style="--i:${i}"><div class="wb">${bar}</div><span>${esc(fmtDate(r.d, { weekday: 'short' }))}</span></div>`;
   }).join('')}</div>`;
 }
 

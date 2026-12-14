@@ -54,11 +54,18 @@ test('monthDots starts on the right weekday', () => {
   assert.ok(!monthDots(board('2026-02', 0, 28), { xpOf: () => 0, today: '2026-02-10' }).includes('cc out'));
 });
 test('monthDots sizes', () => {
-  const html = monthDots(board('2026-12', 2, 31, { 1: 'W', 2: '-', 3: 'R' }), { xpOf: d => (d === '2026-12-01' ? 135 : NaN), today: '2026-12-13' });
-  assert.match(html, /cc W" style="--s:20px;--i:0"[^>]*title="1 Dec: won, 135 XP"/);
-  assert.match(html, /cc F" style="--s:4px;--i:1"/);     // unscored past day counts as future
+  const xp = { '2026-12-01': 135, '2026-12-02': 67.5 };
+  const html = monthDots(board('2026-12', 2, 31, { 1: 'W', 2: 'L', 3: 'R', 4: '-' }), { xpOf: d => xp[d] ?? NaN, today: '2026-12-13' });
+  assert.match(html, /cc W" style="--s:20px;--i:0"[^>]*title="1 Dec: won, 135 XP"/);   // the best day of the month
+  assert.match(html, /cc L" style="--s:14px;--i:1"/);                                   // half of the best (13.5 rounds up)
+  assert.match(html, /cc F" style="--s:4px;--i:3"/);     // unscored past day counts as future
   assert.match(html, /cc R" style="--s:10px;--i:2"[^>]*title="3 Dec: rest day"/);
   assert.ok(!html.includes('NaN') && !html.includes('--s:-'));
+  const zero = monthDots(board('2026-12', 2, 31, { 1: 'W' }), { xpOf: () => 0, today: '2026-12-13' });
+  assert.match(zero, /cc W" style="--s:7px/);
+  assert.ok(!zero.includes('NaN'));
+  // the scale is the month's own: a month whose best day is 40 XP draws that day at 20px
+  assert.match(monthDots(board('2026-12', 2, 31, { 1: 'W' }), { xpOf: () => 40, today: '2026-12-13' }), /cc W" style="--s:20px/);
 });
 
 test('weekColumns never divides by zero', () => {

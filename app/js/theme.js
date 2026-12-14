@@ -18,7 +18,7 @@ const LOOK_KEY = 'hq.v5.look';
 const CLASSIC_FONTS = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap';
 let bgUrl = null;
 /** Ring colours used until the owner picks one (Settings > Home dial): the third and second swatches. */
-export const DIAL_DEFAULTS = { day: '#2BF0A0', xp: null, rival: '#8AB4F8' };
+export const DIAL_DEFAULTS = { day: '#2BF0A0', rival: '#8AB4F8' };
 /** The dark backdrop is #07090C with 3% of the accent mixed in (see tokens.css). */
 function tintedBg(accent) {
   const rgb = hexToRgb(accent), base = [7, 9, 12];
@@ -57,9 +57,9 @@ export function applyTheme() {
     root.style.setProperty('--on-accent', onColor(accent));
   }
 
-  // The Home dial's three rings can each have their own colour, and keep it in a campaign.
+  // The Home dial's two rings can each have their own colour, and keep it in a campaign.
   const dial = s.dial || {};
-  [['--dial-day', dial.day ?? DIAL_DEFAULTS.day], ['--dial-xp', dial.xp ?? DIAL_DEFAULTS.xp], ['--dial-rival', dial.rival ?? DIAL_DEFAULTS.rival]].forEach(([k, v]) => {
+  [['--dial-day', dial.day ?? DIAL_DEFAULTS.day], ['--dial-rival', dial.rival ?? DIAL_DEFAULTS.rival]].forEach(([k, v]) => {
     if (/^#[0-9a-fA-F]{6}$/.test(v || '')) root.style.setProperty(k, v); else root.style.removeProperty(k);
   });
 

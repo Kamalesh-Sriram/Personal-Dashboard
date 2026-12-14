@@ -1,7 +1,7 @@
 /* Home chart builders: pure strings, no DOM.  npm test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duelDial, radarChart, monthDots, weekColumns } from '../app/js/charts.js';
+import { roundTop, duelDial, radarChart, monthDots, weekColumns } from '../app/js/charts.js';
 
 const dial = (o = {}) => duelDial({ you: 80, shadow: 100, pace: 60, dayFrac: 0.5, ...o });
 const lit = s => (s.match(/class="gt"[^>]*>(.*?)<\/g>/)[1].match(/<line/g) || []).length;
@@ -26,12 +26,12 @@ test('duelDial keeps the theme gradient on the XP arc, behind or not; blue only 
   assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="url\(#aq\)"/);
 });
 
-test('duelDial: the XP gradient has exactly two stops, accent then hue +70', () => {
-  const g = dial({ id: 'g' }).match(/<linearGradient id="ag"[^>]*>(.*?)<\/linearGradient>/)[1];
-  assert.equal((g.match(/<stop/g) || []).length, 2);
-  assert.match(g, /offset="0" style="stop-color:var\(--accent\)"/);
-  assert.match(g, /offset="1"[^>]*calc\(h \+ 70\)/);
-  assert.ok(!g.includes('- 60'));
+test('duelDial: the XP gradient has two stops, the accent then a lifted colour 140 degrees on, across the arc', () => {
+  const m = dial({ id: 'g' }).match(/<linearGradient id="ag" x1="0" y1="0" x2="1" y2="0">(.*?)<\/linearGradient>/);
+  assert.ok(m);
+  assert.equal((m[1].match(/<stop/g) || []).length, 2);
+  assert.match(m[1], /offset="\.08" style="stop-color:var\(--accent\)"/);
+  assert.match(m[1], /offset="\.92" style="stop-color:oklch\(from var\(--accent\) max\(l, \.68\) max\(c, \.17\) calc\(h \+ 140\)\)"/);
 });
 test('duelDial draws each arc as the full sweep with its value in --v, so a change can transition', () => {
   const s = dial({ you: 59, shadow: 100, pace: 30 });   // scale = 118
@@ -63,7 +63,7 @@ test('radarChart returns nothing for fewer than three measures', () => {
 const board = (month, firstWd, n, over = {}) => ({ month, days: Array.from({ length: n }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, v: over[i + 1] ?? '' })) });
 test('monthDots starts on the right weekday', () => {
   const html = monthDots(board('2026-12', 2, 31), { xpOf: () => 0, today: '2026-12-13' });
-  const cells = html.match(/<span class="cc[^>]*>[^<]*(<i><\/i>)?<\/span>/g);
+  const cells = html.match(/<span class="cc[^>]*>[^<]*(<i>.*?<\/i>)?<\/span>/g);
   assert.match(cells[0], /cc out[^>]*>29</);
   assert.match(cells[1], /cc out[^>]*>30</);
   assert.equal(cells.length % 7, 0);
@@ -73,16 +73,27 @@ test('monthDots starts on the right weekday', () => {
 test('monthDots sizes', () => {
   const xp = { '2026-12-01': 135, '2026-12-02': 67.5 };
   const html = monthDots(board('2026-12', 2, 31, { 1: 'W', 2: 'L', 3: 'R', 4: '-' }), { xpOf: d => xp[d] ?? NaN, today: '2026-12-13' });
-  assert.match(html, /cc W" style="--s:20px;--i:0"[^>]*title="1 Dec: won, 135 XP"/);   // the best day of the month
-  assert.match(html, /cc L" style="--s:14px;--i:1"/);                                   // half of the best (13.5 rounds up)
-  assert.match(html, /cc F" style="--s:4px;--i:3"/);     // unscored past day counts as future
-  assert.match(html, /cc R" style="--s:10px;--i:2"[^>]*title="3 Dec: rest day"/);
+  assert.match(html, /cc W" style="--s:20px;--i:0;--w:2"[^>]*title="1 Dec: won, 135 XP"/);   // the best day of the month
+  assert.match(html, /cc L" style="--s:14px;--i:1;--w:3"/);                                   // half of the best (13.5 rounds up)
+  assert.match(html, /cc F" style="--s:4px;--i:3;--w:5"/);     // unscored past day counts as future
+  assert.match(html, /cc R" style="--s:10px;--i:2;--w:4"[^>]*title="3 Dec: rest day"/);
   assert.ok(!html.includes('NaN') && !html.includes('--s:-'));
   const zero = monthDots(board('2026-12', 2, 31, { 1: 'W' }), { xpOf: () => 0, today: '2026-12-13' });
   assert.match(zero, /cc W" style="--s:7px/);
   assert.ok(!zero.includes('NaN'));
   // the scale is the month's own: a month whose best day is 40 XP draws that day at 20px
   assert.match(monthDots(board('2026-12', 2, 31, { 1: 'W' }), { xpOf: () => 40, today: '2026-12-13' }), /cc W" style="--s:20px/);
+});
+
+test('monthDots: dots wave in by row plus column, and today draws its ring last', () => {
+  const html = monthDots(board('2026-12', 2, 31, { 12: 'W', 13: 'T' }), { xpOf: () => 0, today: '2026-12-13' });
+  assert.match(html, /title="1 Dec"><i><\/i>/);                                  // Tuesday of the first row: column 2, row 0
+  assert.match(html, /--i:30;--w:(\d+)"/);                                       // 31 Dec is a Thursday in the fifth row: 4 + 4
+  assert.match(html.match(/--i:30;--w:\d+/)[0], /--w:8/);
+  const ring = html.match(/<circle [^>]*pathLength="1" style="--d:(\d+)ms"/);
+  assert.ok(ring, 'today has a ring that can be drawn');
+  assert.equal(+ring[1], (4 + 6) * 22 + 260);                                    // after the last dot (row 4 + column 6) has finished
+  assert.ok(!monthDots(board('2026-12', 2, 31), { xpOf: () => 0, today: '2025-01-01' }).includes('<circle'));
 });
 
 test('weekColumns never divides by zero', () => {
@@ -97,4 +108,10 @@ test('duelDial draws no particles before any bar is lit, and spreads them once s
   for (const f of [-1, 0, NaN]) assert.equal(parts(dial({ dayFrac: f })), 0);
   const xs = new Set((dial({ dayFrac: 0.5 }).match(/class="parts"[^>]*>(.*?)<\/g>/)[1].match(/cx="[^"]+"/g)));
   assert.ok(parts(dial({ dayFrac: 0.5 })) === 70 && xs.size > 20);
+});
+
+test('roundTop rounds the free end only: top corners for a bar standing up, bottom for one hanging down', () => {
+  assert.equal(roundTop(0, 10, 28, 40, 4), 'M0 50V14Q0 10 4 10H24Q28 10 28 14V50Z');
+  assert.equal(roundTop(0, 10, 28, 40, 4, true), 'M0 10H28V46Q28 50 24 50H4Q0 50 0 46Z');
+  assert.match(roundTop(0, 0, 28, 2, 4), /V2Z$/);   // a stub shorter than the radius: the radius shrinks to fit
 });

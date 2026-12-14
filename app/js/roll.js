@@ -19,7 +19,7 @@ export function rollIn(root, { fromZero = false } = {}) {
       ? `<span class="dg" aria-hidden="true"><span class="col">${[...'0123456789'].map(n => `<span>${n}</span>`).join('')}</span></span>`
       : `<span aria-hidden="true">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
     const cols = [...el.querySelectorAll('.col')], digits = [...v].map((c, i) => [c, from[i]]).filter(([c]) => /\d/.test(c));
-    const at = d => `translateY(-${(/\d/.test(d) ? +d : 0) * 10}%)`;
+    const at = d => `translateY(calc(var(--lh) * -${/\d/.test(d) ? +d : 0}))`;   // whole-pixel steps, never a percentage
     cols.forEach((col, j) => { col.style.transition = 'none'; col.style.transform = at(digits[j][1]); col.style.transitionDelay = `${j * 70}ms`; });
     void el.offsetHeight;
     cols.forEach((col, j) => { col.style.transition = ''; col.style.transform = at(digits[j][0]); });

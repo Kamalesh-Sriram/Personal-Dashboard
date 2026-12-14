@@ -39,7 +39,8 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
   const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;   // the theme gradient, ahead or behind (the vs row says which)
-  const stop = (o, h) => `<stop offset="${o}" style="stop-color:${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'}"/>`;   // two stops: the accent and the hue 70 on
+  // two stops, clearly different hues: the accent, then a lifted colour 140 degrees on (cyan to pink at the default theme)
+  const stop = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
   let rival = '';
   if (showShadow) {
     // The arcs are the full sweep with a dash of --v (0..1) and the notch is turned to --v, so a changed value
@@ -52,7 +53,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${stop(0, '')}${stop(1, '+ 70')}</linearGradient>
+      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${stop('.08', 'var(--accent)')}${stop('.92', 'oklch(from var(--accent) max(l, .68) max(c, .17) calc(h + 140))')}</linearGradient>
     </defs>
     <g stroke="var(--card-3)" stroke-width="4.5" stroke-linecap="round">${off}</g>
     <g class="gt" stroke="var(--dial-day, var(--accent))" stroke-width="4.5" stroke-linecap="round" filter="url(#g${id})">${on}</g>
@@ -109,7 +110,9 @@ export function monthDots(board, { xpOf, today }) {
     const xp = Math.round(fin(xpOf(day.date)));
     const sz = k === 'F' ? 4 : k === 'R' ? 10 : Math.round(7 + Math.max(xp, 0) / best * 13);
     const what = k === 'R' ? 'rest day' : k === 'T' || day.date === today ? 'today' : k === 'F' ? '' : `${k === 'W' ? 'won' : 'lost'}, ${xp} XP`;
-    return `<span class="cc ${k}" style="--s:${sz}px;--i:${i}" title="${esc(`${i + 1} ${MON[m - 1]}${what ? ': ' + what : ''}`)}"><i></i></span>`;
+    const pos = lead + i, wave = (pos % 7) + Math.floor(pos / 7);   // a diagonal wave: row + column
+    const ring = k === 'T' ? `<svg width="${sz}" height="${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${sz / 2 - 1}" pathLength="1" style="--d:${(Math.floor((lead + n - 1) / 7) + 6) * 22 + 260}ms"/></svg>` : '';
+    return `<span class="cc ${k}" style="--s:${sz}px;--i:${i};--w:${wave}" title="${esc(`${i + 1} ${MON[m - 1]}${what ? ': ' + what : ''}`)}"><i>${ring}</i></span>`;
   });
   return Array.from({ length: lead }, (_, i) => out(prev - lead + 1 + i)).concat(cells, Array.from({ length: trail }, (_, i) => out(i + 1))).join('');
 }
@@ -126,6 +129,13 @@ export function weekColumns(rows, { showShadow = true } = {}) {
   }).join('')}</div>`;
 }
 
+/** A bar with its free end rounded (r px) and the end on the baseline square; `down` for a bar that hangs below the baseline. */
+export function roundTop(x, y, w, h, r, down = false) {
+  r = Math.min(r, w / 2, h);
+  const f = v => +v.toFixed(1);
+  return down ? `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h - r)}Q${f(x + w)} ${f(y + h)} ${f(x + w - r)} ${f(y + h)}H${f(x + r)}Q${f(x)} ${f(y + h)} ${f(x)} ${f(y + h - r)}Z`
+    : `M${f(x)} ${f(y + h)}V${f(y + r)}Q${f(x)} ${f(y)} ${f(x + r)} ${f(y)}H${f(x + w - r)}Q${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + r)}V${f(y + h)}Z`;
+}
 /** Degrees a round stroke cap reaches past the end of an arc. */
 const capDeg = (sw, r) => (sw / 2) / r * 180 / Math.PI;
 /** Trim an arc so its round caps land inside [a0, a1] with `gap` degrees

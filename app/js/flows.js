@@ -3,6 +3,7 @@
    Lock in, the morning brief, the night debrief, the break challenge,
    rest days and the daily logbook.
    ══════════════════════════════════════════════════════════════════════ */
+import { roundTop } from './charts.js';
 import { S, save, touch } from './store.js';
 import * as E from './engine.js';
 import { registerActions, runAction, openModal, closeModal, toast, confirmDialog } from './ui.js';
@@ -486,7 +487,8 @@ function lvWeek(lv) {
     if (i) s += `<line x1="${cw * i}" y1="${top - 10}" x2="${cw * i}" y2="${dayY - 10}" stroke="rgba(200,212,255,.06)"/>`;
     if (rest || x.v == null) s += `<text x="${c}" y="${y0 - 6}" text-anchor="middle" class="d">${rest ? 'Rest' : 'None'}</text>`;
     else { const neg = x.v < 0, h = Math.max(2, Math.abs(y(x.v) - y0));
-      s += `<rect x="${c - bw / 2}" y="${(neg ? y0 : y0 - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="2" fill="url(#${neg ? 'lwn' : x.today ? 'lwt' : 'lwg'})" style="--i:${i}"/>
+      const top = neg ? y0 : y0 - h, x0 = c - bw / 2;
+      s += `<path class="bar" d="${roundTop(x0, top, bw, h, 4, neg)}" fill="url(#${neg ? 'lwn' : x.today ? 'lwt' : 'lwg'})" style="--i:${i}"/>
         <text x="${c}" y="${(neg ? y(x.v) + 15 : Math.min(y0 - h, y(x.avg)) - 8).toFixed(1)}" text-anchor="middle" class="${x.today ? 't' : ''}">${xpSign(x.v)}</text>`; }
     s += `<text x="${c}" y="${dayY}" text-anchor="middle" class="d ${x.today ? 't' : ''}">${x.today ? 'Today' : fmtDate(x.d, { weekday: 'short' })}</text>`;
   });

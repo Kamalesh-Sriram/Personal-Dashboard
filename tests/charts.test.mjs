@@ -67,3 +67,10 @@ test('weekColumns never divides by zero', () => {
   assert.ok(!/NaN|Infinity/.test(html));
   assert.match(html, /height:2%/);
 });
+
+test('duelDial draws no particles before any bar is lit, and spreads them once some are', () => {
+  const parts = s => (s.match(/class="parts"[^>]*>(.*?)<\/g>/)[1].match(/<circle/g) || []).length;
+  for (const f of [-1, 0, NaN]) assert.equal(parts(dial({ dayFrac: f })), 0);
+  const xs = new Set((dial({ dayFrac: 0.5 }).match(/class="parts"[^>]*>(.*?)<\/g>/)[1].match(/cx="[^"]+"/g)));
+  assert.ok(parts(dial({ dayFrac: 0.5 })) === 70 && xs.size > 20);
+});

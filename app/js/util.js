@@ -91,7 +91,7 @@ export function fmtMinOfDay(mins, h24 = true) {
 export const hmToMin = hm => { const [h, m] = String(hm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 
 export function fmtDate(s, opts = { weekday: 'short', day: 'numeric', month: 'short' }) {
-  return parseYmd(s).toLocaleDateString(undefined, opts);
+  return parseYmd(s).toLocaleDateString('en-GB', opts);
 }
 
 /* ── colour ── */

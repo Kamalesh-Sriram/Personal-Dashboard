@@ -70,7 +70,6 @@ i.v.W { background: var(--good); } i.v.L { background: var(--bad); } i.v.R { bac
 .home-duel > .card-h .eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 @container (max-width: 380px) { .home-duel > .card-h .btn .lbl { display: none; } .home-duel > .card-h .btn { padding: 0 8px; } }
 .home-duel #home-duel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
-.home-duel .mini-stats { margin-top: 14px; }
 .dgs { display: flex; gap: 8px; flex: 1; min-width: 0; }
 .goals-row { display: flex; align-items: center; gap: 16px; }
 .goals-row .eyebrow { flex: none; }
@@ -92,13 +91,7 @@ details.lines summary::-webkit-details-marker { display: none; }
 details.lines summary .hint { display: block; }
 details.lines[open] summary { padding-bottom: 8px; }
 details.lines textarea { margin-bottom: 8px; font-size: 13px; }
-.dial-wrap { width: 100%; max-width: 360px; margin: 0 auto; }
 /* the outer ring's meaning, written above it in the ring's own colour */
-.dial-day { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: -2px 0 6px; }
-.dial-day b { font: 700 11px/1 var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--dial-day, var(--accent-text)); }
-:root[data-font="classic"] .dial-day b { font-family: var(--font-mono); font-weight: 500; }
-.dial-day span { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.pace { text-align: center; font-weight: 650; margin: 2px 0 4px; }
 .xp-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 12px; font-size: 12px; color: var(--text-3); }
 .xp-parts b { color: var(--text); font-weight: 650; }
 .mini-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
@@ -1181,3 +1174,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
   .ops-log { padding: 10px 12px; line-height: 1.5; }
   .home .lock-mode .seg button { height: auto; padding: 5px 11px; font: 500 12px var(--font-sans); }
 }
+
+/* Dial bars fade in one by one on first entry */
+:root[data-motion="full"] .entering .gt line { animation: fadein .35s calc(.15s + var(--i) * 14ms) both; }
+/* Between phone and wide desktop the radar stacks above the figures so they never collide */
+@media (max-width: 1100px) { .today-b { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; } .today-b .mets { width: 100%; } }

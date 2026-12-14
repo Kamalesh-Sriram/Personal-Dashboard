@@ -4,7 +4,7 @@ import { S, save, touch } from '../store.js';
 import * as E from '../engine.js';
 import { registerActions, runAction, toast, openModal, segHtml } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, fmtDur, fmtMins, fmtDate, fmtTimer, clamp, uid, safeColor, daysBetween } from '../util.js';
+import { esc, today, addDays, fmtMins, fmtDate, fmtTimer, uid, safeColor, daysBetween } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { duelDial, monthDots, radarChart, weekColumns } from '../charts.js';
 import { rollHtml, rollIn } from '../roll.js';
@@ -82,7 +82,7 @@ function opsHtml() {
 function monthBlockHtml() {
   if (!S().settings.modules.shadow) return '';
   const t = today(), month = t.slice(0, 7), b = E.monthBoard(month);
-  const name = new Date(+month.slice(0, 4), +month.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long' });
+  const name = new Date(+month.slice(0, 4), +month.slice(5) - 1, 1).toLocaleDateString('en-GB', { month: 'long' });
   const xpOf = d => (S().game.days[d] || {}).x || (d === t ? E.dayXP(d) : 0);
   const head = b.secured ? 'Won' : b.outOfReach ? 'Out of reach' : `<b>${b.need}</b>to win`;
   const tip = b.secured ? `You have won ${name}.` : b.outOfReach ? `${name} is out of reach. Best finish: ${b.w + b.open} wins.` : `Wins still needed to take ${name}, from ${b.open} day${b.open === 1 ? '' : 's'} left`;
@@ -211,7 +211,6 @@ function weekHtml() {
     <p class="cmp" id="home-wkopen">${open}</p>
     ${weekColumns(rows, { showShadow: shadow })}`;
 }
-const parseDay = d => fmtDate(d, { weekday: 'narrow' });
 
 function deadlinesHtml() {
   const st = S(), t = today(), items = [];
@@ -225,6 +224,7 @@ function deadlinesHtml() {
   return `<div class="card-h"><span class="eyebrow">Deadlines</span></div>
     <div class="list">${items.slice(0, 5).map(row).join('') || '<div class="empty">No deadlines coming up.</div>'}</div>`;
 }
+let lastToday = 0;   // when the Today figures were last refreshed
 export default {
   render() {
     const st = S(), t = today(), rest = E.isRest(t), b = E.restBudget(t);
@@ -236,7 +236,7 @@ export default {
           <button class="btn sm ${rest ? 'primary' : 'ghost'}" data-act="rest.toggle" aria-label="${rest ? 'Rest day on' : 'Rest day'}" title="A rest day is not scored. You have ${b.left} of ${b.allowed} left this week.">${icon('moon')}<span class="lbl">${rest ? 'Rest day on' : 'Rest day'}</span></button>
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>
         <div id="home-duel">${duelHtml()}</div>
-        ${foldBtn('duel', 'Details', 'fold-duel')}
+        ${st.settings.modules.shadow ? foldBtn('duel', 'Details', 'fold-duel') : ''}
         <div id="home-ops">${opsHtml()}</div>
         <div id="home-stats">${monthBlockHtml()}</div>
       </section>
@@ -251,6 +251,7 @@ export default {
   },
   mount(root) {
     const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats'), tb = root.querySelector('#home-today-b');
+    lastToday = Date.now();
     if (duel) signSlots(duel);
     if (tb) signSlots(tb);
     if (stats) stats.dataset.html = monthBlockHtml();
@@ -279,7 +280,7 @@ export default {
     const duel = root.querySelector('#home-duel');
     if (duel && !root.classList.contains('entering')) { patchSlots(duel, duelHtml());
       const tb = root.querySelector('#home-today-b');
-      if (tb && new Date().getSeconds() % 15 === 0) patchSlots(tb, todayBodyHtml());   // rolling shows the change; an unchanged radar is not redrawn
+      if (tb && Date.now() - lastToday >= 15000) { lastToday = Date.now(); patchSlots(tb, todayBodyHtml()); }   // rolling shows the change; an unchanged radar is not redrawn
       rollIn(root); }
     const ops = root.querySelector('#home-ops'), oh = opsHtml();
     if (ops && ops.dataset.html !== oh) { ops.dataset.html = oh; ops.innerHTML = oh; startTyping(ops); }   // redrawn only when the line or the view changes
@@ -406,4 +407,3 @@ registerActions({
     });
   },
 });
-void clamp;

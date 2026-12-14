@@ -34,7 +34,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   let seed = 7, parts = '';
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const litEnd = A0 + SW * Math.max(lit, 0) / N;
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; lit > 0 && i < 70; i++) {   // nothing lit yet: no spoke to spread along
     const a = A0 + (litEnd - A0) * rnd(), r = 126 + 34 * rnd(), [x, y] = polar(cx, cy, r, a);
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
@@ -115,7 +115,7 @@ export function monthDots(board, { xpOf, today }) {
 /** The last seven days as columns (rows: [{ d, x, s, v }]); the `.wk` grid. */
 export function weekColumns(rows, { showShadow = true } = {}) {
   const max = Math.max(1, ...rows.map(r => Math.max(fin(r.x), showShadow ? fin(r.s) : 0)));
-  const col = v => (v === 'W' ? 'var(--dial-day)' : v === 'L' ? 'var(--bad)' : v === 'T' ? 'var(--accent)' : 'var(--card-3)');
+  const col = v => (v === 'W' ? 'var(--dial-day, var(--accent))' : v === 'L' ? 'var(--bad)' : v === 'T' ? 'var(--accent)' : 'var(--card-3)');
   return `<div class="wk">${rows.map((r, i) => {
     const x = fin(r.x), s = showShadow ? fin(r.s) : 0, top = Math.max(x, s) / max * 100;
     return `<div class="wd ${r.v === 'T' ? 'today' : ''}" style="--i:${i}"><div class="wb">

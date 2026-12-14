@@ -369,7 +369,7 @@ function patch(el, p, now) {
   if (!ph || s === lastSec) return;
   lastSec = s;
   const svg = el.querySelector('#ss-svg'), t = el.querySelector('#ss-time'), combo = el.querySelector('#ss-combo'), spent = el.querySelector('#ss-spent');
-  if (svg) svg.innerHTML = ladderRing(ringSegments(p, now, { single: matchMedia('(min-width: 1080px)').matches }), { label: ringLabel(p, c, ph) });
+  if (svg) svg.innerHTML = ladderRing(ringSegments(p, now), { label: ringLabel(p, c, ph) });
   if (t) t.textContent = timeText(c);
   if (combo) combo.innerHTML = comboHtml(ph.k === 'f');
   const lock = el.querySelector('#ss-lock');

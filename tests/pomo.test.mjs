@@ -645,51 +645,15 @@ import { ladderRing } from '../app/js/charts.js';
 const ladderPlan = () => planFrom({ ...F(), ladder: { ...F().ladder, on: true } });
 const bphase = (start, mins, extra = {}) => ({ ...fphase(start, mins), k: 'b', ...extra });
 
-test('ringSegments lays out the ladder like the mockup', () => {
+test('a ladder session shows only the current block, in its step colour', () => {
   const p = sess(ladderPlan(), [
     fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
     { ...fphase(t0 + 60 * MIN, 40, { step: 1 }), end: null }
   ]);
   const s = ringSegments(p, t0 + 78.5 * MIN);
-  assert.equal(s.length, 9);
-  assert.deepEqual(s.map(x => x.state), ['done', 'done', 'cur', ...Array(6).fill('ahead')]);
-  assert.ok(Math.abs(s[2].left - 0.5375) < 1e-9);
-  assert.deepEqual(s.map(x => x.k), ['f', 'b', 'f', 'b', 'f', 'b', 'f', 'b', 'f']);
-  assert.deepEqual(s.filter(x => x.k === 'f').map(x => x.ci), [0, 1, 2, 3, 4]);
-  assert.equal(s[0].from, 0);
-  assert.ok(Math.abs(s[8].to - 1) < 1e-9);
-  assert.ok(Math.abs(s[0].to - 50 / 190) < 1e-9);
-});
-
-test('ringSegments with single shows only the current ladder block, in its step colour', () => {
-  const p = sess(ladderPlan(), [
-    fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
-    { ...fphase(t0 + 60 * MIN, 40, { step: 1 }), end: null }
-  ]);
-  const s = ringSegments(p, t0 + 78.5 * MIN, { single: true });
   assert.equal(s.length, 1);
   assert.deepEqual([s[0].k, s[0].ci, s[0].from, s[0].to, s[0].state], ['f', 1, 0, 1, 'cur']);
   assert.ok(Math.abs(s[0].left - 0.5375) < 1e-9);
-});
-
-test('ringSegments marks an overrun break', () => {
-  const p = sess(ladderPlan(), [
-    fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
-    fphase(t0 + 60 * MIN, 40, { step: 1 }), bphase(t0 + 100 * MIN, 10, { over: true, end: t0 + 125 * MIN })
-  ]);
-  const s = ringSegments(p, t0 + 125 * MIN);
-  assert.equal(s[3].state, 'over');
-  assert.equal(s[4].state, 'ahead');
-});
-
-test('ringSegments shows the cycle since the latest step 0 after a restart', () => {
-  const p = sess(ladderPlan(), [
-    fphase(t0, 50, { step: 0 }), fphase(t0, 10, { step: 4 }),
-    { ...fphase(t0 + 300 * MIN, 50, { step: 0 }), end: null }
-  ]);
-  const s = ringSegments(p, t0 + 310 * MIN);
-  assert.equal(s[0].state, 'cur');
-  assert.ok(s.slice(1).every(x => x.state === 'ahead'));
 });
 
 test('a preset session shows one arc', () => {
@@ -700,7 +664,7 @@ test('a preset session shows one arc', () => {
   assert.ok(Math.abs(s[0].left - 0.6) < 1e-9);
 });
 
-test('ladderRing draws one path per segment plus the current tip and labels itself', () => {
+test('ladderRing draws the current block with its tip and labels itself', () => {
   const p = sess(ladderPlan(), [
     fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
     { ...fphase(t0 + 60 * MIN, 40, { step: 1 }), end: null }
@@ -710,7 +674,7 @@ test('ladderRing draws one path per segment plus the current tip and labels itse
   assert.ok(svg.includes('role="img"'));
   assert.ok(svg.includes('var(--blk-2)'));
   assert.ok(svg.includes('class="tip"'));
-  assert.equal((svg.match(/<path/g) || []).length, 10);   // 9 segments + the bright time-left arc
+  assert.equal((svg.match(/<path/g) || []).length, 2);   // the current block's track + its bright time-left arc
   assert.ok(!ladderRing([], { label: 'x' }).includes('class="tip"'));
 });
 
@@ -722,7 +686,7 @@ test('an open overrun break is bright with a tip; a closed one is a done arc', (
   const brk = open.split('<path').find(x => x.includes('var(--over)'));
   assert.ok(brk.includes('class="cur"') && !brk.includes('stroke-opacity') && brk.includes('stroke-width="18"'));
   assert.ok(open.includes('class="tip"'));
-  const closed = ladderRing(ringSegments(mkp(t0 + 70 * MIN), t0 + 80 * MIN), { label: 'x' });
+  const closed = ladderRing([{ k: 'b', ci: -1, from: 0, to: 1, state: 'over', left: 0, open: false }], { label: 'x' });
   const cb = closed.split('<path').find(x => x.includes('var(--over)'));
   assert.ok(cb.includes('stroke-opacity="0.45"') && !cb.includes('class="cur"'));
   assert.ok(!closed.includes('class="tip"'));

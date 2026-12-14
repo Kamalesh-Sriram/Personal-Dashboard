@@ -90,29 +90,15 @@ export function pomoAlerts(p, now, { graceMin = 2, next = '', comboText = '' } =
   return out.filter(x => x.at > now);
 }
 
-/** The session ring as arcs: a ladder is one cycle of steps and breaks sized by the plan, a preset one arc for the open phase.
-    from/to are fractions of the ring clockwise from the top; ci is the block colour 0..4 (-1 for breaks).
-    single: a ladder too shows only the current phase (where the cycle map sits beside it). */
-export function ringSegments(p, now, { single: one = false } = {}) {
-  const { plan, phases } = p, clock = phaseClock(p, now);
-  const state = (ph, i) => !ph ? 'ahead' : ph.k === 'b' && ph.over ? 'over' : ph.end != null ? 'done' : i === clock.index ? 'cur' : 'ahead';
-  const leftOf = ph => ph && ph.end == null && !(ph.k === 'b' && ph.over) && ph.planMs ? clock.leftMs / ph.planMs : 0;
-  const single = () => {                         // the current phase alone, as one full arc
-    const i = clock.index, ph = phases[i];
-    if (!ph) return [];
-    return [{ k: ph.k, ci: ph.k !== 'f' ? -1 : plan.kind === 'ladder' ? (ph.step || 0) % 5 : (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5, from: 0, to: 1, state: state(ph, i), left: leftOf(ph), open: true }];
-  };
-  if (plan.kind !== 'ladder' || one) return single();
-  const parts = plan.steps.flatMap((m, s) => s ? [{ k: 'b', m: plan.ladderBrk }, { k: 'f', m, s }] : [{ k: 'f', m, s }]);
-  const total = parts.reduce((a, x) => a + x.m, 0);
-  const start = phases.findLastIndex(ph => ph.k === 'f' && ph.step === 0);
-  if (start >= 0 && clock.index >= start + parts.length) return single();   // the break after the last step
-  let at = 0;
-  return parts.map((x, n) => {
-    const i = start < 0 ? -1 : start + n, ph = phases[i], from = at / total;
-    at += x.m;
-    return { k: x.k, ci: x.k === 'f' ? x.s % 5 : -1, from, to: at / total, state: state(ph, i), left: leftOf(ph), open: !!ph && ph.end == null };
-  });
+/** The session ring: the current phase alone, as one full arc (the cycle map shows the ladder).
+    ci is the block colour 0..4 (a ladder block keeps its step colour; -1 for breaks). */
+export function ringSegments(p, now) {
+  const { plan, phases } = p, clock = phaseClock(p, now), i = clock.index, ph = phases[i];
+  if (!ph) return [];
+  const state = ph.k === 'b' && ph.over ? 'over' : ph.end != null ? 'done' : 'cur';
+  const left = ph.end == null && !(ph.k === 'b' && ph.over) && ph.planMs ? clock.leftMs / ph.planMs : 0;
+  const ci = ph.k !== 'f' ? -1 : plan.kind === 'ladder' ? (ph.step || 0) % 5 : (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5;
+  return [{ k: ph.k, ci, from: 0, to: 1, state, left, open: ph.end == null }];
 }
 
 /** The session map on desktop: this cycle's blocks and breaks, each 'done', 'now', 'ahead' or 'skip' (a break

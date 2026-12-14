@@ -35,18 +35,30 @@ a { color: var(--accent-text); }
 
 /* ── background image + scrim ── */
 #bg, #scrim { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
-#bg { background-size: cover; background-position: center; filter: blur(var(--bg-blur)); transform: scale(1.04); }
+#bg { background-size: cover; background-position: center; filter: blur(var(--bg-blur)); transform: scale(1.04); overflow: hidden; }
+#bg video { width: 100%; height: 100%; object-fit: cover; display: block; }
 #scrim { background: rgba(var(--bg-rgb), var(--bg-dim)); }
 :root[data-bg="on"] #bg, :root[data-bg="on"] #scrim { display: block; }
 /* With an image behind them, surfaces turn to frosted glass. The glass
    never goes below 55% opaque, which is what keeps text readable on any photo. */
-:root[data-bg="on"] .card,
-:root[data-bg="on"] .side,
-:root[data-bg="on"] .kcol {
+:root[data-bg="on"] .side {
   background: color-mix(in srgb, var(--card) var(--glass), transparent);
   -webkit-backdrop-filter: blur(22px) saturate(1.25);
   backdrop-filter: blur(22px) saturate(1.25);
 }
+/* Windows keep the Home neon look (black base, accent edge, top sheen, glow) over a wallpaper.
+   Only the black base turns translucent, so the panel opacity setting still works. */
+:root[data-bg="on"] .card,
+:root[data-bg="on"] .kcol,
+:root[data-bg="on"] .board.tinted .kcol {
+  background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent), color-mix(in srgb, #000 var(--glass), transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / .04));
+  border-top-color: color-mix(in srgb, var(--accent) 35%, rgb(255 255 255 / .32));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 25%, transparent), 0 0 14px -8px color-mix(in srgb, var(--accent) 40%, transparent), 0 24px 48px -24px rgb(0 0 0 / .9);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
+:root[data-bg="on"] .home .home-goals { background: linear-gradient(180deg, rgb(255 255 255 / .035), transparent 60%), color-mix(in srgb, #000 var(--glass), transparent); }
 :root[data-bg="on"] .top-name, :root[data-bg="on"] .meta-v { text-shadow: 0 1px 12px rgba(var(--bg-rgb), 0.9); }
 
 /* ── shell ── */
@@ -60,21 +72,27 @@ a { color: var(--accent-text); }
   padding: 14px 10px; background: var(--card); border-right: 1px solid var(--line);
   overflow: hidden auto;
 }
-.side-toggle { margin-bottom: 8px; }
+.side-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; min-width: 0; }
+.side-head .side-toggle { flex: 1; }
+.shell.side-open .side-head .side-toggle { flex: none; width: 40px; padding: 0; justify-content: center; }
+.side-name { flex: 1; min-width: 0; font: 600 15px/1.2 var(--font-sans); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell:not(.side-open) .side-name { display: none; }
+.side.name-in .side-name { animation: name-in .26s .1s both; }
+@keyframes name-in { from { opacity: 0; } }
 .brand-name { font: 600 14px/1.2 var(--font-display); color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 .nav { display: flex; flex-direction: column; gap: 20px; flex: 1; }
 .nav-grp { display: flex; flex-direction: column; gap: 2px; }
 .nav-grp-h { font-size: 11px; line-height: 1; color: var(--text-3); padding: 0 12px 6px; white-space: nowrap; }
 .nav-item {
   position: relative; display: flex; align-items: center; gap: 10px;
-  height: 36px; padding: 0 12px; border: 0; border-radius: 9px; font-size: 14px;
+  height: 40px; padding: 0 12px; border: 0; border-radius: 9px; font-size: 14px;
   background: transparent; color: var(--text-2); text-align: left; white-space: nowrap;
   transition: background-color .12s, color .12s;
 }
 .nav-item:hover { background: var(--card-2); color: var(--text); }
 .nav-item.on { background: var(--card-2); color: var(--text); }
-.nav-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; }
-.nav-item svg { width: 17px; height: 17px; }
+.nav-ico { flex: none; width: 22px; height: 22px; display: grid; place-items: center; }
+.nav-item svg { width: 20px; height: 20px; }
 .nav-item.on { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
 .nav-lbl { font-weight: 500; flex: 1; }
 .nav-key { font: 500 10px/1 var(--font-mono); color: var(--text-3); }
@@ -113,12 +131,12 @@ a { color: var(--accent-text); }
   position: sticky; top: 0; z-index: 25;
   display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
   padding: max(14px, calc(env(safe-area-inset-top) + 8px)) max(clamp(14px, 3vw, 32px), env(safe-area-inset-right)) 10px max(clamp(14px, 3vw, 32px), env(safe-area-inset-left));
-  border-bottom: 1px solid transparent; transition: background-color .15s, border-color .15s;
+  background: #040507; border-bottom: 1px solid transparent; transition: background-color .15s, border-color .15s;
 }
 .top { --hdr-pink: oklch(from var(--accent) l c calc(h + 70)); }
 .top::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent) 30%, color-mix(in srgb, var(--hdr-pink) 45%, transparent) 60%, transparent); }
 .top.stuck {
-  background: color-mix(in srgb, var(--bg) 78%, transparent); border-bottom-color: var(--line);
+  background: rgb(4 5 7 / .9); border-bottom-color: var(--line);
   -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25);
 }
 .top-name { font: 700 clamp(20px, 2.4vw, 28px)/1.1 var(--font-display); letter-spacing: var(--name-track, -0.025em); text-transform: var(--name-case, none); margin-right: auto; min-width: 0; overflow-wrap: anywhere; }

@@ -5,7 +5,7 @@ import { registerActions, runAction, openModal, confirmDialog, toast, switchHtml
 import { icon } from '../icons.js';
 import { esc, today, addDays, uid, safeColor, clamp, deepClone, dayOffsetMin, fmtMinOfDay } from '../util.js';
 import { ui, refresh } from '../bus.js';
-import { applyTheme, ACCENTS, setBgImage, clearBgImage, hasBgImage, DIAL_DEFAULTS } from '../theme.js';
+import { applyTheme, ACCENTS, setBgMedia, clearBgImage, hasBgImage, DIAL_DEFAULTS } from '../theme.js';
 import { TAB_META } from './tabs.js';
 import * as Sync from '../sync.js';
 import * as Points from '../snapshots.js';
@@ -63,15 +63,15 @@ function lookHtml() {
       ${s.sound.on ? row('Volume', '', range('settings.sound.volume', s.sound.volume, 5, 100, '%')) : ''}
       ${row('Vibration', 'A short buzz on a tick or a drag. Android only: iPhones do not allow it from a website.', toggle('settings.haptics', s.haptics))}
     </section>
-    <section class="card"><div class="card-h"><span class="eyebrow">Background image</span></div>
-      ${row('Image', 'Stays on this device only: it is never uploaded or synced. Location data in the photo is stripped.',
-        `<div class="row wrap"><label class="btn sm">${icon('image')} ${hasBgImage() ? 'Replace' : 'Choose image'}<input type="file" accept="image/jpeg,image/png,image/webp" data-change="set.bgFile" hidden></label>
+    <section class="card"><div class="card-h"><span class="eyebrow">Background</span></div>
+      ${row('Image or video', 'Stays on this device only: it is never uploaded or synced. Location data in a photo is stripped. A video plays muted on a loop and pauses when you leave the page.',
+        `<div class="row wrap"><label class="btn sm">${icon('image')} ${hasBgImage() ? 'Replace' : 'Choose file'}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" data-change="set.bgFile" hidden></label>
           ${hasBgImage() ? `<button class="btn sm danger" data-act="set.bgClear">Remove</button>` : ''}</div>`)}
       ${hasBgImage() ? `
         ${row('Show it', '', toggle('settings.bg.on', s.bg.on))}
-        ${row('Dim', 'How strongly the image is darkened or lightened toward your theme. Kept at 35% or more so text always stays readable.', range('settings.bg.dim', s.bg.dim, 35, 95, '%'))}
-        ${row('Blur', 'A little blur keeps a busy photo from fighting the content.', range('settings.bg.blur', s.bg.blur, 0, 30, 'px'))}
-        ${row('Panel opacity', 'How solid the cards are over the image. Never below 55%.', range('settings.bg.glass', s.bg.glass, 55, 100, '%'))}` : ''}
+        ${row('Dim', 'How strongly the background is darkened or lightened toward your theme. Kept at 35% or more so text always stays readable.', range('settings.bg.dim', s.bg.dim, 35, 95, '%'))}
+        ${row('Blur', 'A little blur keeps a busy picture from fighting the content.', range('settings.bg.blur', s.bg.blur, 0, 30, 'px'))}
+        ${row('Panel opacity', 'How solid the cards are over the background. Never below 55%.', range('settings.bg.glass', s.bg.glass, 55, 100, '%'))}` : ''}
     </section>`;
 }
 function layoutHtml() {
@@ -467,8 +467,8 @@ registerActions({
   'set.accentCustom': (d, e, el) => { set().accent = safeColor(el.value); save(); },
   'set.bgFile': async (d, e, el) => {
     const file = el.files && el.files[0]; if (!file) return;
-    try { await setBgImage(file); set().bg.on = true; save(); toast('Background set', 'Tune dim, blur and panel opacity below.', { kind: 'good', ms: 4000 }); }
-    catch (err) { toast('Could not use that image', err.message, { kind: 'bad' }); }
+    try { await setBgMedia(file); set().bg.on = true; save(); toast('Background set', 'Tune dim, blur and panel opacity below.', { kind: 'good', ms: 4000 }); }
+    catch (err) { toast('Could not use that file', err.message, { kind: 'bad' }); }
   },
   'set.bgClear': async () => { await clearBgImage(); set().bg.on = false; save(); },
   'set.tabMove': d => { const o = set().tabs.order, i = o.indexOf(d.tab), j = i + +d.d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; save(); },

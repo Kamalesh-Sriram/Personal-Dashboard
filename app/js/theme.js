@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 import { S } from './store.js';
 import { onColor, safeColor, clamp, hexToRgb } from './util.js';
+import { BG_KEYS, checkBgFile, videoShouldPlay } from './bgmedia.js';
 
 export const ACCENTS = [
   ['Cyan', '#2BD4F0'], ['Gold', '#E0B25A'], ['Ember', '#F2793A'], ['Vision blue', '#2F7BFF'],
@@ -16,7 +17,7 @@ export const ACCENTS = [
 
 const LOOK_KEY = 'hq.v5.look';
 const CLASSIC_FONTS = 'https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap';
-let bgUrl = null;
+let bgUrl = null, bgIsVideo = false;
 /** Ring colours used until the owner picks one (Settings > Home dial): the third and second swatches. */
 export const DIAL_DEFAULTS = { day: '#2BF0A0', rival: '#8AB4F8' };
 /** The dark backdrop is #07090C with 3% of the accent mixed in (see tokens.css). */
@@ -70,7 +71,21 @@ export function applyTheme() {
   root.style.setProperty('--bg-blur', clamp(s.bg.blur, 0, 30) + 'px');
   root.style.setProperty('--glass', clamp(s.bg.glass, 55, 100) + '%');
   const bg = document.getElementById('bg');
-  if (bg) bg.style.backgroundImage = on ? `url("${bgUrl}")` : '';
+  if (bg) {
+    bg.style.backgroundImage = on && !bgIsVideo ? `url("${bgUrl}")` : '';
+    let v = bg.querySelector('video');
+    if (on && bgIsVideo) {
+      if (!v) {
+        v = document.createElement('video');
+        v.muted = v.loop = v.playsInline = v.autoplay = true;
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+        v.addEventListener('loadeddata', syncBgVideo);
+        bg.appendChild(v);
+      }
+      if (v.getAttribute('src') !== bgUrl) v.src = bgUrl;
+    } else if (v) v.remove();
+    syncBgVideo();
+  }
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = campaign ? '#0A0707' : root.dataset.theme === 'light' ? '#EEEDE8' : tintedBg(accent);
@@ -83,6 +98,16 @@ export function applyTheme() {
     }));
   } catch { /* storage blocked: the only cost is a flash on next load */ }
 }
+
+/** Plays while the page is visible and motion is allowed; otherwise rests on the first frame. */
+export function syncBgVideo() {
+  const v = document.querySelector('#bg video'); if (!v) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (videoShouldPlay({ hidden: document.hidden, motionOff: reduced || document.documentElement.dataset.motion === 'off' })) v.play().catch(() => {});
+  else { v.pause(); if (document.hidden === false) v.currentTime = 0; }
+}
+document.addEventListener('visibilitychange', syncBgVideo);
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncBgVideo);
 
 /* ── IndexedDB: one tiny key/value store for device-local assets ── */
 function idb() {
@@ -105,10 +130,12 @@ async function kv(mode, fn) {
 
 export async function loadBgImage() {
   try {
-    const blob = await kv('readonly', s => s.get('bg'));
+    const video = await kv('readonly', s => s.get(BG_KEYS.video));
+    const blob = video || await kv('readonly', s => s.get(BG_KEYS.image));
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     bgUrl = blob ? URL.createObjectURL(blob) : null;
-  } catch { bgUrl = null; }
+    bgIsVideo = !!(video && blob);
+  } catch { bgUrl = null; bgIsVideo = false; }
   applyTheme();
   return !!bgUrl;
 }
@@ -121,9 +148,17 @@ function bgTargetPx() {
   const longest = Math.max(screen.width || 0, screen.height || 0) * (window.devicePixelRatio || 1);
   return Math.round(Math.min(3840, Math.max(2560, longest * 1.25)));
 }
+/** Image or video. A video is stored as it is (no re-encode); an image is downscaled below. */
+export async function setBgMedia(file) {
+  if (checkBgFile(file) === 'video') {
+    await kv('readwrite', s => s.put(file, BG_KEYS.video));
+    await kv('readwrite', s => s.delete(BG_KEYS.image));
+    return loadBgImage();
+  }
+  await setBgImage(file);
+}
 export async function setBgImage(file) {
-  if (!file || !/^image\/(jpeg|png|webp|avif|gif)$/.test(file.type)) throw new Error('Choose a JPG, PNG or WebP image.');
-  if (file.size > 150 * 1024 * 1024) throw new Error('That file is over 150 MB. Export a smaller copy and try again.');
+  if (checkBgFile(file) !== 'image') throw new Error('Choose a JPG, PNG or WebP image.');
   let bmp;
   try { bmp = await createImageBitmap(file); }
   catch { throw new Error('This device could not open that image. It may be too large for its memory. Try a smaller copy.'); }
@@ -137,7 +172,8 @@ export async function setBgImage(file) {
   if (bmp.close) bmp.close();
   const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
   if (!blob) throw new Error('This browser could not process that image.');
-  await kv('readwrite', s => s.put(blob, 'bg'));
+  await kv('readwrite', s => s.put(blob, BG_KEYS.image));
+  await kv('readwrite', s => s.delete(BG_KEYS.video));
   await loadBgImage();
 }
 /** A profile picture: centre-cropped to a square, 192 px, as a small JPEG data URL (it syncs with the profile). */
@@ -156,6 +192,6 @@ export async function avatarFromFile(file) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 export async function clearBgImage() {
-  try { await kv('readwrite', s => s.delete('bg')); } catch { /* nothing stored */ }
+  try { await kv('readwrite', s => { s.delete(BG_KEYS.video); return s.delete(BG_KEYS.image); }); } catch { /* nothing stored */ }
   await loadBgImage();
 }

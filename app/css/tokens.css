@@ -23,8 +23,8 @@
   --gap: 16px;
   --fs: 14px;
 
-  --side-w: 68px;
-  --side-w-open: 228px;
+  --side-w: 76px;
+  --side-w-open: 244px;
 
   /* background-image controls (percentages / px set by theme.js) */
   --bg-dim: 0.6;

@@ -56,8 +56,9 @@ function renderSide() {
   const inn = Sync.status().signedIn, who = inn ? (st.profile.username || 'Add your username') : 'Sign in';
   const pic = inn && typeof st.profile.avatar === 'string' && st.profile.avatar.startsWith('data:image/') ? `<img src="${esc(st.profile.avatar)}" alt="">` : icon('nLogo');
   $('side').innerHTML = `
-    <button class="nav-item side-toggle" data-act="nav.toggle" title="${open ? 'Collapse the sidebar' : 'Show all tab names'}" aria-label="${open ? 'Collapse the sidebar' : 'Expand the sidebar'}" aria-expanded="${open}">
+    <div class="side-head"><button class="nav-item side-toggle" data-act="nav.toggle" title="${open ? 'Collapse the sidebar' : 'Show all tab names'}" aria-label="${open ? 'Collapse the sidebar' : 'Expand the sidebar'}" aria-expanded="${open}">
       <span class="nav-ico">${icon(open ? 'collapse' : 'expand')}</span></button>
+      <span class="side-name">${esc(st.profile.name || 'Dashboard')}</span></div>
     <nav class="nav">${groups.map(([name, ids]) => `<div class="nav-grp"><div class="nav-grp-h">${esc(name)}</div>${ids.map(t => item(t, keyOf(t))).join('')}</div>`).join('')}</nav>
     <div class="side-foot">
       <button class="nav-item side-me" ${inn ? 'data-act="profile.open"' : 'data-act="nav.go" data-tab="settings" data-sub="sync"'} title="${esc(inn ? 'Your profile' : 'Sign in to sync')}"><span class="nav-ico"><span class="me-logo">${pic}</span></span><span class="nav-lbl">${esc(who)}</span></button>
@@ -350,6 +351,8 @@ registerActions({
     if (isDrawer()) ui.drawer = !ui.drawer;
     else { S().settings.sidebarOpen = !S().settings.sidebarOpen; saveQuiet(); }
     renderSide();
+    const side = $('side'); side.classList.add('name-in');       // the name fades in once, not on every redraw
+    side.addEventListener('animationend', () => side.classList.remove('name-in'), { once: true });
   },
   'nav.close': () => { ui.drawer = false; renderSide(); },
   'notify.bell': async () => {

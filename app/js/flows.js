@@ -88,6 +88,7 @@ function renderFocus() {
       <div class="focus-task">${title ? esc(title) : 'No task picked. Just work.'}</div>
       ${gt ? `<div class="muted" style="margin-top:-10px">${esc(gt.g.name)}${gt.t === gt.m ? '' : ' · ' + esc(gt.m.name)}</div>` : ''}
       <div class="focus-timer" id="focus-timer">00:00</div>
+      <div class="focus-combo" id="focus-combo"></div>
       ${card && card.est ? `<div class="focus-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(card.est)}</span><span class="focus-mult" id="focus-mult" title="Task XP multiplier if you finish now"></span></div>` : ''}
       <div class="muted" id="focus-hint"></div>
       ${subs}
@@ -107,6 +108,8 @@ function tickFocus() {
   const t = document.getElementById('focus-timer');
   if (!t) return;
   t.textContent = fmtTimer(Date.now() - a.lastStart);
+  const cb = document.getElementById('focus-combo');
+  if (cb) { const c = E.dayScore(today()).combo; cb.innerHTML = `<b>${c.mult.toFixed(1)}\u00d7</b>${c.chain > 1 ? `<span>${c.chain} in a row</span>` : ''}`; cb.classList.toggle('up', c.mult > 1); }
   const mult = document.getElementById('focus-mult'), f = mult && E.findCard(focusCardId);
   if (f) { const p = E.paceMult(f.card); mult.textContent = p.toFixed(2) + '\u00d7'; mult.className = 'focus-mult ' + (p > 1 ? 'tone-good' : p < 1 ? 'tone-bad' : 'tone-mute'); }
   const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop'), hide = document.getElementById('focus-hide');

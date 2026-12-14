@@ -20,9 +20,9 @@ test('duelDial without the Shadow has no rival arc', () => {
   assert.ok(dial().includes('--dial-rival'));
   assert.ok(!dial({ showShadow: false }).includes('--dial-rival'));
 });
-test('duelDial colours the XP arc for rest and behind', () => {
+test('duelDial keeps the theme gradient on the XP arc, behind or not; blue only on a rest day', () => {
   assert.match(dial({ rest: true }), /class="xparc"[^>]*stroke="var\(--info\)"/);
-  assert.match(dial({ you: 40, pace: 60 }), /class="xparc"[^>]*stroke="var\(--bad\)"/);
+  assert.match(dial({ you: 40, pace: 60, id: 'b' }), /class="xparc"[^>]*stroke="url\(#ab\)"/);
   assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="url\(#aq\)"/);
 });
 

@@ -14,7 +14,7 @@ const fin = v => (Number.isFinite(v) ? v : 0);
 /**
  * The Day Dial: a stroked gauge, 270°, with no text inside (the centre is HTML).
  *   outer bars    the productive window; lit bars are time already spent
- *   thick arc     your XP today (gradient; solid blue on a rest day, red when behind)
+ *   thick arc     your XP today (the theme gradient; solid blue on a rest day)
  *   thin arc      where the rival's pace is right now
  *   notch         the rival's bar for the whole day
  * A pure function of its inputs: particles are seeded, so a redraw does not jump.
@@ -38,8 +38,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
     const a = A0 + (litEnd - A0) * rnd(), r = 126 + 34 * rnd(), [x, y] = polar(cx, cy, r, a);
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
-  const behind = showShadow && you < pace;
-  const xpStroke = rest ? 'var(--info)' : behind ? 'var(--bad)' : `url(#a${id})`;
+  const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;   // the theme gradient, ahead or behind (the vs row says which)
   const stop = (o, h) => `<stop offset="${o}" style="stop-color:${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'}"/>`;
   let rival = '';
   if (showShadow) {

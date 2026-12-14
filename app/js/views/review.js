@@ -156,7 +156,7 @@ function reportText() {
     `Average start delay: ${fmtMins(w.ttfb)}`,
     `Average sleep: ${w.sleep === null ? 'not logged' : w.sleep + 'h'}`,
     `Average session efficiency: ${w.eff === null ? 'not rated' : w.eff + '%'}`,
-    `Level ${lv.level}, ${lv.rank.cur.name} (${lv.xp} XP in total)`, '',
+    `Level ${lv.level}, ${lv.rank.cur.name} (${lv.xp} level XP in total)`, '',
     'Self-ratings (1-5): ' + (st.settings.ratings.map(c => `${c} ${r[c] || '-'}`).join(', ')), ''
   ];
   w.days.forEach(d => { const j = st.journal[d]; if (j && (j.w || j.l || j.f)) lines.push(`${fmtDate(d)}: right: ${j.w || '-'} | wrong: ${j.l || '-'} | fix: ${j.f || '-'}`); });

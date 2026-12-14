@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gaugeModel, partRows, roadModel, weekModel, mixHex } from '../app/js/levelcalc.js';
+import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad } from '../app/js/levelcalc.js';
 
 const ranks = [{ name: 'A', lv: 1, color: '#9aa7b4' }, { name: 'B', lv: 6, color: '#4ade80' }, { name: 'C', lv: 16, color: '#38bdf8' }];
 
@@ -38,4 +38,16 @@ test('week: seven days, trailing average over days that have a figure', () => {
   assert.equal(w.week.length, 7); assert.ok(w.week[6].today);
   assert.equal(w.week[0].v, null); assert.equal(w.week[5].avg, 20); assert.equal(w.week[6].avg, 35 / 3);
   assert.equal(w.lo, -5); assert.ok(w.hi > 30);
+});
+
+test('rankGrad: every default rank has its pair, case does not matter', () => {
+  const want = { '#9AA7B4': ['#B7C4D8', '#5A67A8'], '#4ADE80': ['#4ADE80', '#0E9F8E'], '#38BDF8': ['#38BDF8', '#5B4BF5'],
+    '#A78BFA': ['#A78BFA', '#C935B4'], '#FF5D73': ['#FF6A5C', '#C41E3A'], '#F2C14C': ['#F7D774', '#C08A1E'] };
+  for (const [k, [c1, c2]] of Object.entries(want)) { assert.deepEqual(rankGrad(k), { c1, c2 }); assert.deepEqual(rankGrad(k.toLowerCase()), { c1, c2 }); }
+});
+test('rankGrad: a colour of your own keeps its first stop and gets a derived second; a bad value falls back', () => {
+  const g = rankGrad('#E11D48');
+  assert.equal(g.c1, '#e11d48'); assert.match(g.c2, /^#[0-9A-F]{6}$/);
+  assert.match(rankGrad('#808080').c2, /^#[0-9A-F]{6}$/);
+  for (const bad of ['red', '#12', '', null, undefined, 5]) assert.deepEqual(rankGrad(bad), { c1: '#38BDF8', c2: '#5B4BF5' });
 });

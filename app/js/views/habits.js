@@ -158,7 +158,7 @@ function openHabit(h) {
       <div id="hab-dyn" class="col" style="gap:14px">${body()}</div>
       <div class="form-row"><div class="field"><label>Counts from</label><input class="input" type="date" name="startDate" value="${esc(cur.startDate || today())}" max="${today()}"></div>
         <div class="field"><label>Level XP when done (at level 1)</label><input class="input" type="number" name="lvXp" min="0" max="500" step="5" value="${cur.lvXp || 0}">
-          <div class="hint">0 means it only counts with the others. Give a habit like the gym its own XP and it pays that toward your level every time, on top.</div></div></div>`,
+          <div class="hint">0 means it only counts with the others. Give a habit like the gym its own level XP and it pays that toward your level every time, on top.</div></div></div>`,
     onMount: el => {
       const dyn = el.querySelector('#hab-dyn');
       dyn.addEventListener('click', e => {

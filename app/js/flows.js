@@ -9,7 +9,7 @@ import * as E from './engine.js';
 import { registerActions, runAction, openModal, closeModal, toast, confirmDialog } from './ui.js';
 import { icon } from './icons.js';
 import { rollHtml, rollIn } from './roll.js';
-import { gaugeModel, partRows, roadModel, weekModel, mixHex } from './levelcalc.js';
+import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad } from './levelcalc.js';
 import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, hmToMin, clamp, safeColor } from './util.js';
 import { ui, refresh } from './bus.js';
 import { notify, pushEvent } from './notify.js';
@@ -94,7 +94,6 @@ function renderFocus() {
       <div class="focus-task">${title ? esc(title) : 'No task picked. Just work.'}</div>
       ${gt ? `<div class="muted" style="margin-top:-10px">${esc(gt.g.name)}${gt.t === gt.m ? '' : ' · ' + esc(gt.m.name)}</div>` : ''}
       <div class="focus-timer" id="focus-timer">00:00</div>
-      ${card && card.est ? '' : '<div class="focus-combo" id="focus-combo"></div>'}
       ${card && card.est ? `<div class="focus-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(card.est)}</span><span class="focus-mult" id="focus-mult" title="Task XP multiplier if you finish now"></span></div>` : ''}
       <div class="muted" id="focus-hint"></div>
       ${subs}
@@ -113,8 +112,6 @@ function tickFocus() {
   const t = document.getElementById('focus-timer');
   if (!t) return;
   t.textContent = fmtTimer(Date.now() - a.lastStart);
-  const cb = document.getElementById('focus-combo');
-  if (cb) { const c = E.comboWalk(today()); cb.innerHTML = `<b>${E.fmtMult(c.mult)}</b>${c.chain > 1 ? `<span>\u00b7 ${c.chain} in a row</span>` : ''}`; cb.classList.toggle('up', c.mult > 1); }
   const mult = document.getElementById('focus-mult'), f = mult && E.findCard(focusCardId);
   if (f) { const p = E.paceMult(f.card); mult.textContent = E.fmtMult(p); mult.className = 'focus-mult ' + (p > 1 ? 'tone-good' : p < 1 ? 'tone-bad' : 'tone-mute'); }
   const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop');
@@ -510,15 +507,21 @@ document.addEventListener('click', e => {
 const xpSign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-GB');
 const LV_PARTS = [['mission', 'Mission'], ['habits', 'Habits kept'], ['linked', 'Linked habits'], ['deep', 'Deep work'], ['milestones', 'Milestones'], ['tasks', 'Tasks'], ['result', 'Day result']];
 let lvOpens = 0;   // rolling digits remember what they last showed; a fresh key per open makes each open roll up from zero
-/** Today's XP against yesterday's: the number and which way it went. */
+/** Today's level XP against yesterday's: the number and which way it went. */
 function xpCompare(lv, k) {
   const t = lv.today.total, y = lv.days.length > 1 ? lv.days[lv.days.length - 2].total : 0, diff = t - y;
   const dir = diff > 0 ? 'up' : 'down';
-  return `<div class="lw-today"><div><span class="k">XP today</span><b class="lw-big ${t < 0 ? 'neg' : ''}">${rollHtml('lvx' + k, xpSign(t))}<small>XP</small></b></div>
-      ${diff ? `<span class="md ${dir === 'up' ? 'up' : 'dn'}">${icon(dir)}${xpSign(diff)} XP<span>vs yesterday</span></span>` : '<span class="md">Level with yesterday</span>'}</div>`;
+  return `<div class="lw-today"><div><span class="k">Level XP today</span><b class="lw-big ${t < 0 ? 'neg' : ''}">${rollHtml('lvx' + k, xpSign(t))}<small>level XP</small></b></div>
+      ${diff ? `<span class="md ${dir === 'up' ? 'up' : 'dn'}">${icon(dir)}${xpSign(diff)} level XP<span>vs yesterday</span></span>` : '<span class="md">Level with yesterday</span>'}</div>`;
 }
+/** The lit road line's gradient: each lit rank's pair, its first colour at its node and its second halfway to the next. */
+const roadLine = road => {
+  const lit = road.items.filter(x => x.state !== 'next'), pos = i => ((i + .5) / road.n * 100 - road.a) / Math.max(.01, road.b - road.a) * 100;
+  const st = lit.flatMap((x, i) => { const g = rankGrad(x.r.color), p = Math.max(0, pos(i)), q = i < lit.length - 1 ? (p + pos(i + 1)) / 2 : 100; return [`${g.c1} ${p.toFixed(1)}%`, `${g.c2} ${Math.min(100, q).toFixed(1)}%`]; });
+  return `linear-gradient(90deg,${st.length > 1 ? st.join(',') : '#38BDF8,#5B4BF5'})`;
+};
 const polar = (a, r) => [130 + Math.cos(a * Math.PI / 180) * r, 130 + Math.sin(a * Math.PI / 180) * r].map(v => v.toFixed(1));
-function lvGauge(lv, cur, next) {
+function lvGauge(lv, cur, next) {   // cur and next are the current rank's gradient pair, not two ranks
   const g = gaugeModel({ pct: lv.pct, from: lv.rank.from, to: lv.rank.to, level: lv.level }, cur, next);
   let bars = '', glow = '', pts = '', dots = '', sd = 5;
   for (const b of g.bars) {
@@ -534,7 +537,7 @@ function lvGauge(lv, cur, next) {
   const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // fixed seed: the specks sit the same every open
   if (g.lit) for (let i = 0; i < 18; i++) { const [x, y] = polar(120 + 300 * (g.lit / 60) * rnd(), 111 + (rnd() - .5) * 30);
     pts += `<circle class="pt" cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" fill="${mixHex(cur, '#ffffff', .4)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-delay:-${(rnd() * 4).toFixed(1)}s"/>`; }
-  return `<svg viewBox="0 0 260 260" role="img" aria-label="${lv.into} of ${lv.need} XP to level ${lv.level + 1}"><g class="glow">${glow}</g>${bars}${dots}${pts}</svg>`;
+  return `<svg viewBox="0 0 260 260" role="img" aria-label="${lv.into} of ${lv.need} level XP to level ${lv.level + 1}"><g class="glow">${glow}</g>${bars}${dots}${pts}</svg>`;
 }
 function lvWeek(lv) {
   const t = today(), { week, lo, hi } = weekModel(lv.days, t, addDays), W = 520, top = 24, bot = 140, cw = W / 7, bw = 28;
@@ -561,25 +564,25 @@ function lvWeek(lv) {
   if (have.length) s += `<defs><linearGradient id="lwa" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" style="stop-color:oklch(from var(--accent) l c calc(h + 70))"/></linearGradient>
     <filter id="lwb" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${dayY + 40}"><feGaussianBlur stdDeviation="5"/></filter></defs>
     <g class="avg">${have.length > 1 ? `<path d="${curve}" pathLength="1" fill="none" stroke="url(#lwa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#lwb)" opacity=".7"/><path d="${curve}" pathLength="1" fill="none" stroke="url(#lwa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}${pt.map(([x, yy]) => `<circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="2.6" fill="#000" stroke="var(--accent)" stroke-width="1.4"/>`).join('')}</g>`;
-  return `<svg class="lw-wk" viewBox="0 0 ${W} ${dayY + 8}" role="img" aria-label="XP over the last seven days with the seven-day average">${s}</svg>`;
+  return `<svg class="lw-wk" viewBox="0 0 ${W} ${dayY + 8}" role="img" aria-label="Level XP over the last seven days with the seven-day average">${s}</svg>`;
 }
 export function openLevel() {
-  const st = S(), lv = E.levelState(), k = ++lvOpens, rk = lv.rank, cur = safeColor(rk.cur.color, '#38BDF8'), next = rk.next ? safeColor(rk.next.color, cur) : null;
+  const st = S(), lv = E.levelState(), k = ++lvOpens, rk = lv.rank, gr = rankGrad(rk.cur.color), cur = gr.c1;
   const rows = partRows(lv.today.parts, LV_PARTS), road = roadModel(st.settings.ranks, lv.level, E.LEVEL_MAX), top = lv.level >= E.LEVEL_MAX;
   const m = openModal({
     title: `Level ${lv.level}`, cancel: '', footer: '', wide: true,
-    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns XP</button>`); rollIn(f, { fromZero: true }); },
-    body: `<div class="lw-g" style="--rk:${cur}">
-        <div><div class="lw-gauge">${lvGauge(lv, cur, next)}<div class="lw-c"><span class="k">Level</span><b>${rollHtml('lvn' + k, lv.level)}</b><span class="rk">${esc(rk.cur.name)}</span></div></div>
-          <div class="lw-two"><div><span class="k">${top ? 'The top level' : `To level ${lv.level + 1}`}</span>${top ? '' : `<b>${rollHtml('lvi' + k, lv.into.toLocaleString('en-GB'))}<small>of ${lv.need.toLocaleString('en-GB')} XP</small></b>`}</div>
-            <div><span class="k">In total</span><b>${rollHtml('lvt' + k, lv.xp.toLocaleString('en-GB'))}<small>XP</small></b></div></div></div>
+    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns level XP</button>`); rollIn(f, { fromZero: true }); },
+    body: `<div class="lw-g" style="--rk:${cur};--rk2:${gr.c2}">
+        <div><div class="lw-gauge">${lvGauge(lv, cur, gr.c2)}<div class="lw-c"><span class="k">Level</span><b>${rollHtml('lvn' + k, lv.level)}</b><span class="rk">${esc(rk.cur.name)}</span></div></div>
+          <div class="lw-two"><div><span class="k">${top ? 'The top level' : `To level ${lv.level + 1}`}</span>${top ? '' : `<b>${rollHtml('lvi' + k, lv.into.toLocaleString('en-GB'))}<small>of ${lv.need.toLocaleString('en-GB')} level XP</small></b>`}</div>
+            <div><span class="k">In total</span><b>${rollHtml('lvt' + k, lv.xp.toLocaleString('en-GB'))}<small>level XP</small></b></div></div></div>
         <div>${xpCompare(lv, k)}
-          <div class="lw-sec"><div class="lw-l">Where today's XP came from</div>
+          <div class="lw-sec"><div class="lw-l">Today's level XP</div>
             ${rows.map((r, i) => `<div class="lp ${r.neg ? 'neg' : ''}" style="--i:${i}"><span class="n">${r.name}</span><span class="tr"><i style="width:${(r.share * 100).toFixed(1)}%"></i></span><b>${xpSign(r.v)}</b></div>`).join('') || '<div class="lw-none">Nothing yet today.</div>'}</div>
           <div class="lw-sec"><div class="lw-l">Last week<span class="meta"><i></i>7-day average</span></div>${lvWeek(lv)}</div>
         </div>
       </div>
-      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${safeColor(r.color, 'var(--accent)')};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level ${lo}` : `levels ${lo} to ${hi}`}</span></div>`).join('')}</div></div></div>`
+      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n};--lg:${roadLine(road)}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${rankGrad(r.color).c1};--rk2:${rankGrad(r.color).c2};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level ${lo}` : `levels ${lo} to ${hi}`}</span></div>`).join('')}</div></div></div>`
   });
   return m;
 }

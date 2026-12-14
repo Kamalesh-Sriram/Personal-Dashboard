@@ -47,13 +47,6 @@ function entryInfo(e) {
 }
 const open = list => list.map((e, i) => ({ ...e, i })).filter(e => !e.done && !e.missing);
 
-function comboHtml(focus) {
-  const c = E.dayScore(today()).combo, n = Math.min(10, Math.max(5, c.chain + 1));
-  // lit bars are the links so far; in a block, the next one is what finishing the task adds
-  const bars = Array.from({ length: n }, (_, i) => `<i class="${i < c.chain ? 'on' : i === c.chain && focus ? 'next' : ''}"></i>`).join('');
-  return `<b>×${E.round1(c.mult).toFixed(1)}</b><span class="ss-bars" aria-hidden="true">${bars}</span>`;
-}
-
 const rateRow = (p, i, rate, q, act = 'pomo.rate') => `<div class="ss-rate">
     <span>${q}</span>
     <div class="ss-nums" role="group" aria-label="${esc(q)}">${[1, 2, 3, 4, 5].map(n =>
@@ -308,9 +301,8 @@ function breakScreen(p, c, ph, now) {
   const k = isLadder(p) ? prev.step + 1 : p.phases.slice(0, c.index + 1).filter(x => x.k === 'b').length;
   // a ladder with no long break gives the normal one after its last step: not one of the breaks between steps
   const what = ph.long ? 'Long break' : isLadder(p) && k >= p.plan.steps.length ? 'Break' : `Break ${k}${isLadder(p) ? ` of ${p.plan.steps.length - 1}` : ''}`;
-  const mult = E.dayScore(today()).combo.mult;
   const back = ph.over ? 'Your break ran over, so your combo has reset.'
-    : `${c.leftMs ? '' : 'Your break is over. '}Back by <b>${fmtClock(overrunAt(p, S().settings.focus.grace), S().settings.clock24 !== false)}</b> to keep your ${mult > 1 ? `×${mult.toFixed(1)} ` : ''}combo.`;
+    : `${c.leftMs ? '' : 'Your break is over. '}Back by <b>${fmtClock(overrunAt(p, S().settings.focus.grace), S().settings.clock24 !== false)}</b> to keep your combo.`;
   // a block that ended early (Break now) was never offered the rating: offer it once here
   const rate = prev && prev.k === 'f' && prev.rate == null && prev.end < prev.start + prev.planMs
     ? rateRow(p, c.index - 1, null, `How focused were you in block ${blockNo(p, c.index - 1)}?`) : '';
@@ -355,7 +347,6 @@ export function renderSession(el) {
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
         <span class="eyebrow ss-eye">${s.eye}</span>
-        ${s.now.includes('id="ss-mult"') ? '' : `<span class="ss-combo" id="ss-combo" title="Your combo. Back-to-back work multiplies your XP, and each task you finish adds a link.">${comboHtml(ph.k === 'f')}</span>`}
         <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your session keeps running." aria-label="Hide the session screen">${icon('down')}</button>
       </div>
       <div class="ss-top"><div class="ss-ring" style="color:${s.color}">
@@ -395,10 +386,9 @@ function patch(el, p, now) {
   const c = phaseClock(p, now), ph = p.phases[c.index], s = Math.floor(now / 1000);
   if (!ph || s === lastSec) return;
   lastSec = s;
-  const svg = el.querySelector('#ss-svg'), t = el.querySelector('#ss-time'), combo = el.querySelector('#ss-combo'), spent = el.querySelector('#ss-spent');
+  const svg = el.querySelector('#ss-svg'), t = el.querySelector('#ss-time'), spent = el.querySelector('#ss-spent');
   if (svg) svg.innerHTML = ladderRing(ringSegments(p, now), { label: ringLabel(p, c, ph) });
   if (t) t.textContent = timeText(c);
-  if (combo) combo.innerHTML = comboHtml(ph.k === 'f');
   const lock = el.querySelector('#ss-lock');
   if (lock) lock.textContent = lockText(lockLeft(p, now));
   const fsofar = el.querySelector('#ss-fsofar');

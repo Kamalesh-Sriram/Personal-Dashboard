@@ -9,6 +9,7 @@
    fetched from a third party, and the app renders instantly offline.
    ══════════════════════════════════════════════════════════════════════ */
 :root {
+  --yellow: #F2C14C;   /* the Fallback tier label (Home only), a true yellow where --warn is amber */
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", Consolas, monospace;

@@ -1186,8 +1186,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .lw-gauge line.on { animation: lw-fade .3s calc(.12s + var(--i) * 12ms) both; }
 .lw-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .lw-c .k, .lw-two .k, .lw-today .k { font: 500 12px var(--font-sans); color: var(--text-3); }
-.lw-c b { font: 600 72px/1.05 var(--font-mono); color: var(--text); text-shadow: 0 0 30px color-mix(in srgb, var(--rk) 35%, transparent); }
-.lw-c .rk { font: 700 11px/1 var(--font-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--rk); }
+.lw-c b { font: 600 72px/1.05 var(--font-mono); color: var(--text); }
+.lw-c .rk { padding-bottom: 5px; font: 700 11px/1 var(--font-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--rk); background: linear-gradient(90deg, var(--rk), var(--rk2)) left bottom / 100% 2px no-repeat; }   /* gradient text is not allowed: the name is the first colour, the underline carries the pair */
 .lw-two { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; border-top: 1px solid var(--line); }
 .lw-two > div { display: grid; gap: 2px; padding: 12px 0 0; align-content: start; }
 .lw-two > div + div { border-left: 1px solid var(--line); padding-left: 16px; }
@@ -1218,11 +1218,11 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .ranks { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
 .road { --n: 6; position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .road::before { content: ''; position: absolute; left: calc(50% / var(--n)); right: calc(50% / var(--n)); top: 10px; height: 2px; background: rgb(200 212 255 / .08); }
-.road::after { content: ''; position: absolute; left: var(--a); width: calc(var(--b) - var(--a)); top: 10px; height: 2px; background: linear-gradient(90deg, var(--accent), oklch(from var(--accent) l c calc(h + 70))); box-shadow: 0 0 10px var(--accent); transform-origin: left; animation: lw-growx .8s cubic-bezier(.2, .8, .2, 1) .25s both; }
-.rn { --rk: var(--accent); position: relative; z-index: 1; display: grid; justify-items: center; gap: 5px; text-align: center; animation: lw-rise .35s calc(.2s + var(--i) * 50ms) both; }
+.road::after { content: ''; position: absolute; left: var(--a); width: calc(var(--b) - var(--a)); top: 10px; height: 2px; background: var(--lg, linear-gradient(90deg, var(--accent), oklch(from var(--accent) l c calc(h + 70)))); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent); transform-origin: left; animation: lw-growx .8s cubic-bezier(.2, .8, .2, 1) .25s both; }
+.rn { --rk: var(--accent); --rk2: var(--rk); position: relative; z-index: 1; display: grid; justify-items: center; gap: 5px; text-align: center; animation: lw-rise .35s calc(.2s + var(--i) * 50ms) both; }
 .rn i { width: 12px; height: 12px; margin: 5px 0; border-radius: 50%; background: #000; border: 1.5px solid color-mix(in srgb, var(--rk) 45%, transparent); }
-.rn.past i { background: var(--rk); border-color: var(--rk); box-shadow: 0 0 10px var(--rk); }
-.rn.on i { width: 20px; height: 20px; margin: 1px 0; border-color: var(--rk); background: radial-gradient(circle, #fff 0 18%, var(--rk) 46%); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rk) 18%, transparent), 0 0 18px var(--rk); }
+.rn.past i { background: linear-gradient(135deg, var(--rk), var(--rk2)); border-color: transparent; box-shadow: 0 0 10px color-mix(in srgb, var(--rk) 70%, transparent); }
+.rn.on i { width: 20px; height: 20px; margin: 1px 0; border-color: transparent; background: radial-gradient(circle, #fff 0 18%, transparent 20%), linear-gradient(135deg, var(--rk), var(--rk2)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rk) 18%, transparent), 0 0 18px color-mix(in srgb, var(--rk) 70%, transparent); }
 .rn b { font: 600 13px var(--font-sans); color: var(--text-3); } .rn.past b { color: var(--text); } .rn.on b { color: var(--rk); }
 .rn span { font: 11px var(--font-mono); color: var(--text-3); }
 @media (max-width: 760px) {
@@ -1254,3 +1254,6 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .eff-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 13px; }
 :root[data-motion="off"] .eff-fill, :root[data-motion="off"] .eff-tip, :root[data-motion="off"] .eff-ghost { transition: none; }
 .modal.effm .modal-h h3 { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; }
+
+/* the Fallback tier label under Today's mission is yellow (Home only) */
+.home .obj-tier.tone-warn { color: var(--yellow); }

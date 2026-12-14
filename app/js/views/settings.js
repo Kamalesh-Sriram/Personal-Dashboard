@@ -166,7 +166,7 @@ function gameHtml() {
       ${lvRow('habits50', 'Half your habits done', 'At least 50% of the habits due that day.', 0, 500)}
       ${lvRow('habits80', 'Most of your habits done', 'At least 80%. This replaces the amount above, it is not added to it.', 0, 500)}
       ${lvRow('habits100', 'Every habit done', 'All of them. Replaces the two above.', 0, 500)}
-      ${row('A habit with its own XP', 'Open a habit and set "Level XP when done". It pays that every time, on top of the share above.', '<button class="btn sm" data-act="nav.go" data-tab="habits">Open habits</button>')}
+      ${row('A habit with its own level XP', 'Open a habit and set "Level XP when done". It pays that every time, on top of the share above.', '<button class="btn sm" data-act="nav.go" data-tab="habits">Open habits</button>')}
       ${lvRow('deepHour', 'Per hour of deep work', 'Deep activities only. Counted to the minute.', 0, 200)}
       ${lvRow('deepCap', 'Deep hours counted a day', 'Hours past this earn nothing more.', 1, 24)}
       ${lvRow('milestone', 'A milestone cleared', 'On the Goals tab. It pays on the day you clear it.', 0, 2000)}
@@ -174,8 +174,8 @@ function gameHtml() {
       ${lvRow('win', 'Winning the day', `Beating ${esc(s.labels.shadow)}.`, 0, 1000)}
       ${lvRow('loss', 'Losing the day', 'Taken away. Rest days cost nothing.', 0, 1000)}
       ${lvRow('task', 'Per task completed', 'Off at 0.', 0, 200)}
-      ${row('Levels are never lost', 'With this on, a lost day costs XP but cannot drop you below the start of a level you have reached.', toggle('settings.level.keepLevel', s.level.keepLevel))}
-      ${row('Earnings grow as you level', `Levels cost more as you climb: 150 XP for the first, 3,580 for the last, ${E.levelStart(100).toLocaleString()} in all. So what you earn grows too. At 0% nothing grows and the top takes many years. At 100% every level takes equally long. At 50%, with the values above, an ordinary day gets you to level 100 in about two years.`, range('settings.level.growth', s.level.growth, 0, 100, '%'))}
+      ${row('Levels are never lost', 'With this on, a lost day costs level XP but cannot drop you below the start of a level you have reached.', toggle('settings.level.keepLevel', s.level.keepLevel))}
+      ${row('Earnings grow as you level', `Levels cost more as you climb: 150 level XP for the first, 3,580 for the last, ${E.levelStart(100).toLocaleString()} in all. So what you earn grows too. At 0% nothing grows and the top takes many years. At 100% every level takes equally long. At 50%, with the values above, an ordinary day gets you to level 100 in about two years.`, range('settings.level.growth', s.level.growth, 0, 100, '%'))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">${esc(s.labels.shadow)}</span><span class="tiny dim">today's bar: ${info.xp} XP</span></div>
       ${row('His edge', `How far ahead of your recent form he stays. He is rebuilt each morning from 60% of your 7-day average and 40% of your last day, plus this. He never asks for more than your best day of the last 30. <button class="btn sm ghost" data-act="home.shadowInfo" style="height:24px;padding:0 8px">See today's numbers</button>`, range('settings.shadow.edge', s.shadow.edge, 0, 25, '%'))}

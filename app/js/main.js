@@ -25,6 +25,7 @@ import { expireItems } from './shop.js';
 import * as Points from './snapshots.js';
 import * as Pomo from './pomo.js';
 import * as Island from './island.js';
+import * as Strip from './stripline.js';
 
 const $ = id => document.getElementById(id);
 const isDrawer = () => S().settings.sidebar === 'hidden' || matchMedia('(max-width: 760px)').matches;
@@ -82,7 +83,7 @@ function renderTop() {
   $('top').innerHTML = `
     <button class="icon-btn menu-btn" data-act="nav.toggle" aria-label="Open menu">${icon('menu')}</button>
     ${st.settings.modules.rank && st.profile.onboarded ? (() => { const lv = E.levelState();
-      return `<button class="lv-chip" data-act="level.open" style="--rk:${safeColor(lv.rank.cur.color, 'var(--accent)')}" title="Level ${lv.level}, ${esc(lv.rank.cur.name)}: ${lv.level >= E.LEVEL_MAX ? 'the top level' : `${lv.into} of ${lv.need} XP to the next`}. Press for your stats." aria-label="Level ${lv.level}, ${esc(lv.rank.cur.name)}">
+      return `<button class="lv-chip" data-act="level.open" style="--rk:${safeColor(lv.rank.cur.color, 'var(--accent)')}" title="Level ${lv.level}, ${esc(lv.rank.cur.name)}: ${lv.level >= E.LEVEL_MAX ? 'the top level' : `${lv.into} of ${lv.need} level XP to the next`}. Press for your stats." aria-label="Level ${lv.level}, ${esc(lv.rank.cur.name)}">
         <span class="lv-n"><i>LV</i><b id="lv-num">${lv.level}</b></span><span class="lv-r"><span class="lv-name ell">${esc(lv.rank.cur.name)}</span><span class="lv-bar"><i style="width:${lv.pct}%"></i></span></span></button>`; })() : ''}
     <h1 class="top-name">${esc(st.profile.name || 'Dashboard')}</h1>
     <span class="orb-slot"></span>
@@ -97,14 +98,15 @@ function renderTop() {
 }
 function renderStrip() {
   const c = S().game.campaign;
-  if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; return; }      // not on Settings
+  if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; Strip.sync(); return; }      // not on Settings
   const day = Math.max(1, E.campaignDay()), left = Math.max(0, c.len - day), sb = E.scoreboard(), e7 = E.exec7();
-  $('strip').innerHTML = `<div class="strip" style="--p:${Math.min(100, Math.round(day / c.len * 100))}%">
+  $('strip').innerHTML = `<div class="strip-clip"><div class="strip" style="--p:${Math.min(100, Math.round(day / c.len * 100))}%">
     <span class="st-n">${esc(c.name)}</span><span class="st-d">Day <b>${day}</b> of ${c.len}</span>
     <span class="st-m">Record <b>${sb.w}-${sb.l}</b></span>${e7 !== null ? `<span class="st-m">Exec 7d <b>${e7}%</b></span>` : ''}
     ${day > c.len ? `<button class="btn sm primary" data-act="campaign.conclude">Conclude campaign</button>` : ''}
     <span class="st-l"><b>${left}</b> ${left === 1 ? 'day' : 'days'} left</span><span class="st-bar"><i></i></span>
-  </div>`;
+  </div></div>`;
+  Strip.sync();
 }
 
 /* ── view rendering ── */
@@ -261,7 +263,7 @@ function checkLevel() {
   n.level = lv.level; saveQuiet();
   if (seen == null || lv.level < seen) return;                       // first run, or a setting changed the sums: nothing to celebrate
   const was = E.rankForLevel(seen).cur, ranked = was.name !== lv.rank.cur.name;
-  const left = lv.level >= E.LEVEL_MAX ? 'The top level' : `${lv.need - lv.into} XP to level ${lv.level + 1}`;
+  const left = lv.level >= E.LEVEL_MAX ? 'The top level' : `${lv.need - lv.into} level XP to level ${lv.level + 1}`;
   const shown = fx.levelUp({ from: seen, to: lv.level, rank: lv.rank.cur.name, color: safeColor(lv.rank.cur.color, ''), ranked, pct: lv.pct,
     next: ranked ? (lv.rank.next ? `Level ${lv.level}. ${lv.rank.next.name} begins at level ${lv.rank.next.lv}` : `Level ${lv.level}. The highest rank`) : left });
   if (!shown) {                                                      // motion is off, or the page is in the background: say it quietly
@@ -419,6 +421,7 @@ async function boot() {
   matchMedia('(max-width: 760px)').addEventListener('change', () => renderSide());
   route();
   Island.mount();
+  Strip.mount();
 
   if (!S().profile.onboarded) startOnboarding(() => { dayStart(); renderAll(); });
   if (/[?&]state=/.test(location.search)) {

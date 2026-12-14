@@ -78,7 +78,7 @@ export function radarChart(measures, { id = 'd' } = {}) {
   }
   const spokes = measures.map((m, i) => {
     const [x, y] = pt(i, R), [lx, ly] = pt(i, R * 1.2), c = Math.cos(ang(i));
-    return `<line x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}"/><text x="${f1(lx)}" y="${f1(ly + 4)}" text-anchor="${c > .3 ? 'start' : c < -.3 ? 'end' : 'middle'}">${esc(m.label)}</text>`;
+    return `<line x1="${cx}" y1="${cy}" x2="${f1(x)}" y2="${f1(y)}"/><text x="${f1(lx)}" y="${f1(ly + 4)}" text-anchor="${c > .3 ? 'start' : c < -.3 ? 'end' : 'middle'}">${esc(m.label.replace(/ today$/, ''))}</text>`;
   }).join('');
   const pct = m => Math.round(clamp(fin(m.share), 0, 1) * 100);
   const avg = Math.round(measures.reduce((a, m) => a + pct(m), 0) / n);

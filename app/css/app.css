@@ -312,7 +312,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 #focus { overscroll-behavior: contain; }   /* the page underneath stays put while you're locked in */
 .focus-timer { font: 600 clamp(64px, 14vw, 120px)/1 var(--font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 10px 0 6px; color: var(--accent-text); text-shadow: 0 0 40px var(--accent-glow); }
-.focus-combo { display: flex; justify-content: center; gap: 8px; margin-top: -10px; font: 600 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.focus-combo { display: flex; justify-content: center; gap: 8px; margin-top: 0; font: 600 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-3); }
 .focus-combo.up { color: var(--good); }
 :root[data-campaign="on"] .focus-timer { font-family: var(--font-mono); color: var(--accent); }
 .focus-pace { display: flex; justify-content: center; align-items: center; gap: 18px; font: 600 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
@@ -338,7 +338,7 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 .ss-ring { position: relative; width: min(300px, 76vw); aspect-ratio: 1; margin: 8px auto 4px; }
 .ss-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ss-ring .cur { filter: drop-shadow(0 0 7px color-mix(in srgb, currentColor 70%, transparent)); }
-.ss-time { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 600 clamp(40px, 12vw, 48px)/1 var(--font-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.ss-time { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 600 clamp(34px, 11vw, 42px)/1 var(--font-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
 .ss-time.brk { color: color-mix(in srgb, var(--brk) 35%, var(--text)); }
 .ss-time.bad { color: var(--over); }
 .ss-cap, .ss-back { text-align: center; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }

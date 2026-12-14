@@ -109,7 +109,7 @@ function tickFocus() {
   if (!t) return;
   t.textContent = fmtTimer(Date.now() - a.lastStart);
   const cb = document.getElementById('focus-combo');
-  if (cb) { const c = E.dayScore(today()).combo; cb.innerHTML = `<b>${c.mult.toFixed(1)}\u00d7</b>${c.chain > 1 ? `<span>${c.chain} in a row</span>` : ''}`; cb.classList.toggle('up', c.mult > 1); }
+  if (cb) { const c = E.comboWalk(today()); cb.innerHTML = `<b>${c.mult.toFixed(1)}\u00d7</b>${c.chain > 1 ? `<span>\u00b7 ${c.chain} in a row</span>` : ''}`; cb.classList.toggle('up', c.mult > 1); }
   const mult = document.getElementById('focus-mult'), f = mult && E.findCard(focusCardId);
   if (f) { const p = E.paceMult(f.card); mult.textContent = p.toFixed(2) + '\u00d7'; mult.className = 'focus-mult ' + (p > 1 ? 'tone-good' : p < 1 ? 'tone-bad' : 'tone-mute'); }
   const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop'), hide = document.getElementById('focus-hide');

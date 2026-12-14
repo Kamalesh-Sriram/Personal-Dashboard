@@ -109,7 +109,7 @@ function missionHtml() {
       <button class="icon-btn sm" data-act="brief.open" title="${has ? 'Edit the mission' : 'Set the mission'}" aria-label="${has ? 'Edit the mission' : 'Set the mission'}">${icon('edit')}</button></div>
     ${has ? `<div class="objs">${objectiveRows(m)}</div>`
       : `<div class="empty" style="padding:10px 0 4px">${E.isRest(t) ? "It's a rest day, so you don't need one." : "You haven't set a mission for today yet."}
-          <br><button class="btn sm primary" data-act="brief.open">${icon('flag')} Set today's mission</button></div>`}
+          <br><button class="btn sm primary" data-act="brief.open">Set today's mission</button></div>`}
     <div class="sep"></div>`;
 }
 const TOP_TASKS = 3;
@@ -144,7 +144,7 @@ function lockHtml() {
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
       : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${esc(lockLabel())}</span>
            <span class="lockin-s">${sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(act))}` : esc(E.label(act))}</span></span>${combo}</button>`}
-    <div class="card-h" style="margin:16px 0 8px"><span class="eyebrow">Top tasks</span>
+    <div class="card-h tasks-h"><span class="eyebrow">Top tasks</span>
       <button class="btn sm ghost" data-act="nav.go" data-tab="board">${cards.length > TOP_TASKS ? `${cards.length - TOP_TASKS} more in Tasks` : 'Open Tasks'}</button></div>
     <div class="tasks">${rows || `<div class="empty" style="padding:10px 0 6px">No tasks for today yet.</div>`}</div>
     <form class="row" data-quickadd style="margin-top:10px">
@@ -219,8 +219,9 @@ function deadlinesHtml() {
   st.columns.forEach(c => { if (c.id !== 'done') (st.cards[c.id] || []).forEach(k => { if (k.deadline) items.push({ name: k.text, d: k.deadline, color: null }); }); });
   items.sort((a, b) => (a.d < b.d ? -1 : 1));
   const row = it => { const n = daysBetween(t, it.d);
+    const when = n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : n === 0 ? 'Today' : `${n} day${n === 1 ? '' : 's'}`;
     return `<div class="li"><span class="dot" style="background:${safeColor(it.color, '#888888')}"></span><span class="grow ell">${esc(it.name)}</span>
-      <span class="pill ${n < 0 ? 'bad' : n <= 2 ? 'warn' : ''}">${n < 0 ? Math.abs(n) + 'd late' : n === 0 ? 'today' : n + 'd'}</span></div>`; };
+      <span class="dd ${n < 0 ? 'late' : n === 0 ? 'soon' : ''}">${when}</span></div>`; };
   return `<div class="card-h"><span class="eyebrow">Deadlines</span></div>
     <div class="list">${items.slice(0, 5).map(row).join('') || '<div class="empty">No deadlines coming up.</div>'}</div>`;
 }

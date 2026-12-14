@@ -9,6 +9,7 @@ test('gauge: lit count follows pct, tip is the last lit bar, colours run current
   assert.equal(g.bars.length, 60); assert.equal(g.lit, 30);
   assert.equal(g.bars.filter(b => b.on).length, 30); assert.ok(g.bars[29].tip && !g.bars[30].on);
   assert.equal(g.bars[0].color, 'rgb(0,0,0)'); assert.notEqual(g.bars[29].color, g.bars[0].color);
+  assert.equal(g.bars[29].color, 'rgb(255,255,255)');   // the colours run along the lit sweep, so the tip reaches the next rank's colour
   assert.deepEqual(g.dots.map(d => d.state), ['kept', 'kept', 'kept', 'now', 'next', 'next', 'next', 'next', 'next', 'next']);
 });
 test('gauge: the top rank keeps its own colour throughout', () => {

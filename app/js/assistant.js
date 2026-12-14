@@ -11,6 +11,10 @@ const clip = (s, n = 56) => { s = String(s).trim().replace(/\s+/g, ' '); return 
 const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const lowerThe = s => s.replace(/^The /, 'the ');
 
+/** How long a message stays after its last word has appeared: null (until acted on) when it has a Start it button, else 12 s. */
+export const AUTO_CLOSE_MS = 12000;
+export const msgLifeMs = m => (m && !m.card ? AUTO_CLOSE_MS : null);
+
 /** One due date, said the way a person would: today, tomorrow, or the day. */
 function dueWords(date, now) {
   if (date === now) return 'today';
@@ -35,8 +39,8 @@ export function buildMessages(f) {
       out.push({ text: c.deadline === now ? `${clip(c.text)} is due today. Want to start on it now?` : `${clip(c.text)} was due ${dueWords(c.deadline, now)} and is still open. Want to start on it now?`, card: c.id });
     } else {
       const parts = [];
-      if (dueNow.length) parts.push(`${dueNow.length} due today`);
-      if (over.length) parts.push(`${over.length} overdue`);
+      if (dueNow.length) parts.push(`${num(dueNow.length).toLowerCase()} due today`);
+      if (over.length) parts.push(`${num(over.length).toLowerCase()} overdue`);
       out.push({ text: `${num(late.length)} tasks need you: ${parts.join(' and ')}. The earliest is ${clip(late[0].text, 40)}.`, card: late[0].id });
     }
   }

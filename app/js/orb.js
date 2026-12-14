@@ -148,10 +148,11 @@ function frame(now) {
   if (fx) fx.style.transform = lvl || breath ? `translateY(${(1.5 * lvl * Math.sin(6.283 * 1.1 * t)).toFixed(2)}px) scale(${(1 + .07 * lvl * env(t) + .02 * breath * Math.sin(6.283 * t / 4)).toFixed(4)})` : '';
   all().forEach(cv => draw(cv, t, lvl, ph));
 }
-function apply() {
+/** Also stops while the full-screen timer window covers the orb; the island calls this when that window opens or closes. */
+export function apply() {
   cancelAnimationFrame(raf); raf = 0;
   if (!started) return;
-  if (animated && !document.hidden) raf = requestAnimationFrame(frame); else stillFrame();
+  if (animated && !document.hidden && !document.getElementById('focus')?.classList.contains('shown')) raf = requestAnimationFrame(frame); else stillFrame();
 }
 /** Start drawing. `on` false (motion off, or the device asks for less) draws one still frame instead. */
 export function start(on = true) {

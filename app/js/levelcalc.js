@@ -5,10 +5,10 @@ const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 /** Blend two #rrggbb colours; t 0 gives a, 1 gives b. */
 export const mixHex = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
 
-/** The gauge: 60 bars, the first `lit` coloured current rank to next rank (the top rank keeps its own colour), the last lit one the tip. */
+/** The gauge: 60 bars, the first `lit` coloured current rank to next rank along the lit sweep (the top rank keeps its own colour), the last lit one the tip. */
 export function gaugeModel({ pct, from, to, level }, curColor, nextColor) {
   const n = GAUGE_BARS, lit = Math.round(Math.max(0, Math.min(100, pct)) / 100 * n), end = nextColor || curColor;
-  const bars = Array.from({ length: n }, (_, i) => ({ i, on: i < lit, tip: i === lit - 1, color: i < lit ? mixHex(curColor, end, i / (n - 1)) : null, a: GAUGE_START + GAUGE_ARC * i / (n - 1), long: !(i % 5) }));
+  const bars = Array.from({ length: n }, (_, i) => ({ i, on: i < lit, tip: i === lit - 1, color: i < lit ? mixHex(curColor, end, i / Math.max(1, lit - 1)) : null, a: GAUGE_START + GAUGE_ARC * i / (n - 1), long: !(i % 5) }));
   // one point per level of the current rank: kept, now, still to come
   const cnt = Math.max(1, to - from + 1);
   const dots = Array.from({ length: cnt }, (_, k) => ({ level: from + k, a: GAUGE_START + GAUGE_ARC * (k + .5) / cnt, state: from + k < level ? 'kept' : from + k === level ? 'now' : 'next' }));

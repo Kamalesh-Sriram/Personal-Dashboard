@@ -11,7 +11,7 @@ import { icon } from './icons.js';
 import { registerActions, runAction, modalOpen } from './ui.js';
 import * as fx from './fx.js';
 import * as Orb from './orb.js';
-import { messages } from './assistant.js';
+import { messages, msgLifeMs } from './assistant.js';
 
 const $ = id => document.getElementById(id);
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';      // the island opening, and the timer window growing out of it
@@ -41,7 +41,8 @@ function box(m, a) {
 export function sync() {
   const w = $('islw'), isl = $('isl');
   if (!w || !isl) return;
-  if (Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'))) Orb.setAnimated(animates());
+  Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
+  Orb.setAnimated(animates());   // motion can change without the accent changing
   const m = mode(), a = running();
   const key = m === 'msg' ? 'm' + msg.id : m === 'run' ? `r${a.id}|${a.runCardId || ''}|${a.runTaskId || ''}|${a.runBlk || ''}` : '';
   if (key !== w.dataset.key) {
@@ -54,7 +55,7 @@ export function sync() {
       el.innerHTML = box(m, a);
       isl.append(el);
       if (m === 'run') Orb.setMood('run');
-      if (m === 'msg') Orb.speak(msg.text.split(' ').length, WORD_MS, WORD_IN);   // the orb speaks while the words arrive
+      if (m === 'msg') { const n = msg.text.split(' ').length; Orb.speak(n, WORD_MS, WORD_IN); arm((n - 1) * WORD_MS + WORD_IN); }   // the orb speaks while the words arrive
     }
   }
   w.dataset.mode = m;
@@ -131,7 +132,14 @@ function say() {
   msg = { ...m, id: ++msgId };
   sync();
 }
-const dismiss = () => { msg = null; sync(); };
+const dismiss = () => { clearTimeout(lifeT); msg = null; sync(); };
+/** A message with no Start it button fades after msgLifeMs once its last word is in; hovering or focusing it holds it. Holds no state reference: only the message id. */
+let lifeT = 0;
+function arm(lead = 0) {
+  clearTimeout(lifeT);
+  const life = msgLifeMs(msg), id = msg && msg.id;
+  if (life != null) lifeT = setTimeout(() => { if (msg && msg.id === id) dismiss(); }, lead + life);
+}
 
 /* ── the timer window: grows out of the island, springs back into it ── */
 const FULL = 'inset(0px 0px 0px 0px round 0px)';
@@ -147,20 +155,22 @@ export function openWindow(L) {
   const fresh = !L.classList.contains('open');
   L.classList.add('open');                                    // shown at its resting state, content still invisible
   L.style.opacity = '';
-  if (fx.motion() === 'off' || !islandOn()) { L.style.transition = 'none'; L.style.clipPath = FULL; L.classList.add('shown'); return; }
+  if (fx.motion() === 'off' || !islandOn()) { L.style.transition = 'none'; L.style.clipPath = FULL; L.classList.add('shown'); Orb.apply(); return; }
   if (fresh) { L.style.transition = 'none'; L.style.clipPath = islInset(L); void L.offsetHeight; }
   L.style.transition = `clip-path 380ms ${EASE}`;             // from wherever it is (a hide may be half way): transitions, so it can be interrupted
   L.style.clipPath = FULL;
   L.classList.add('shown');
+  Orb.apply();
 }
 export function hideWindow(L, fade = false) {
   const shown = L.classList.contains('shown');
   if (!shown && !(fade && L.classList.contains('open'))) return;
   L.classList.remove('shown');
+  Orb.apply();
   clearTimeout(hideT);
   const end = () => { L.classList.remove('open'); L.style.clipPath = ''; L.style.opacity = ''; L.style.transition = ''; };
   if (fx.motion() === 'off') { end(); return; }
-  if (fade || !islandOn()) { L.style.transition = 'opacity 160ms ease-out'; L.style.opacity = '0'; hideT = setTimeout(end, 170); return; }
+  if (fade || !islandOn()) { L.style.transition = 'opacity 160ms ease-out'; L.style.opacity = '0'; hideT = setTimeout(end, 170); $('view')?.focus({ preventScroll: true }); return; }
   L.style.transition = `clip-path ${HIDE.ms}ms ${HIDE.ease}`;
   L.style.clipPath = islInset(L);                             // measured now, wherever the page is scrolled
   hideT = setTimeout(end, HIDE.ms + 40);
@@ -194,6 +204,11 @@ export function mount() {
   new ResizeObserver(measure).observe($('topstack'));
   addEventListener('resize', () => { fit(true); place('keep'); });
   addEventListener('scroll', () => { const c = wantCompact(); if (faded ? !c : c !== compact) fit(false); }, { passive: true });
+  const isl = $('isl');
+  isl.addEventListener('pointerenter', () => clearTimeout(lifeT));
+  isl.addEventListener('focusin', () => clearTimeout(lifeT));
+  isl.addEventListener('pointerleave', () => { if (!isl.matches(':focus-within')) arm(); });
+  isl.addEventListener('focusout', () => { if (!isl.matches(':hover')) arm(); });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape
     if (e.key === 'Escape' && $('focus').classList.contains('shown') && !modalOpen()) { e.preventDefault(); runAction('focus.hide'); }

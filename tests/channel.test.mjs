@@ -89,3 +89,10 @@ test('channelHtml expanded shows all of today, oldest first, current one not dim
 test('channelHtml draws nothing when there is no line to show', () => {
   assert.equal(channelHtml({ lines: [], latestKind: 'idle', expanded: false, name: 'Shadow' }), '');
 });
+
+test('merge: a day whose saved efficacy was cleared (null) stays cleared, a deleted key would bring the old value back', () => {
+  const mk = (rev, day) => { const s = defaultState(); s._rev = rev; s.days[T] = day; return s; };
+  const remote = mk(1, { efficacy: 80 });
+  assert.equal(mergeStates(mk(2, { efficacy: null }), remote).days[T].efficacy, null);
+  assert.equal(mergeStates(mk(2, {}), remote).days[T].efficacy, 80);     // why the key must be set to null, not deleted
+});

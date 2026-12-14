@@ -87,7 +87,7 @@ function renderFocus() {
   const title = card ? card.text : gt ? gt.t.name : '';
   const subs = card && card.subs && card.subs.length ? `<div class="focus-subs">${card.subs.map(s =>
     `<button class="focus-sub ${s.done ? 'done' : ''}" data-act="focus.sub" data-id="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : '';
-  // the one multiplier in this window: the task's pace beside its estimate, or the day's combo when the task has no estimate
+  // the one multiplier in this window: the task's pace beside its estimate,
   el.innerHTML = `<div class="focus-in">
       <div class="ss-head"><span class="eyebrow ss-eye">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</span>
         <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your timer keeps running." aria-label="Hide the timer window">${icon('down')}</button></div>
@@ -423,7 +423,7 @@ registerActions({
   'lock.in': d => lockIn(d.card || null, d.task || null),
   'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(true); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); const nx = nextUp(id); if (nx) toast(nx.line, '', { kind: 'good', ms: 9000, buttons: nx.buttons }); else toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
   'focus.stop': () => { bailCheck(); closeFocus(true); stopAndRate(); },
-  // the island's stop button: a Pomodoro session has its own rating step on its screen, so it opens that instead
+  // a Pomodoro session has its own rating step on its screen, so it opens that instead
   'focus.hide': () => closeFocus(),
   'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
   'focus.sub': d => {
@@ -483,7 +483,7 @@ registerActions({
   'log.efficacy': d => openEfficacy(d.date || today()),
   'log.effAuto': d => {
     const dd = S().days[d.date || today()];
-    if (dd) { delete dd.efficacy; E.invalidate(); save(); }
+    if (dd) { dd.efficacy = null; E.invalidate(); save(); }   // null, not deleted: a missing key would let the synced copy bring the old value back
     closeModal();
   },
   'session.rate': d => {

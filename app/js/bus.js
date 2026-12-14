@@ -23,7 +23,7 @@ export const ui = {
   finMonth: null, finView: 'month', finQuery: '', finCats: [], finSel: new Set(), finDay: null, finDraw: true, finScroll: false,   // Finance
   entering: false,        // the view being drawn is a tab just opened
   ringSel: null,          // Track: the block picked on the 24-hour ring
-  gymExOpen: false, selPulse: null
+  gymExOpen: false
 };
 
 let _refresh = () => {};

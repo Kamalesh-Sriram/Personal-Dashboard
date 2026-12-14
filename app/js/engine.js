@@ -418,7 +418,7 @@ export function efficacyOn(date, st = S()) {
 /** What finishing a task pays against its estimate, as a multiple of the usual task XP.
  *  Done in the estimate or less pays more: +1% for each 1% of the estimate to spare, up to
  *  +50% at half the estimate or under. Over it pays less: -0.5% for each 1% over, down to
- *  25% at two and a half times the estimate. A task with no estimate, or with under a minute
+ *  a floor of 0.25 (paid as 0.3, the multiplier rounds to a tenth) at two and a half times the estimate. A task with no estimate, or with under a minute
  *  timed against it, pays the usual. */
 const PRI_RANK = { high: 3, med: 2, low: 1 };
 /** Where a task of this priority lands in a column: just under the last task ranked above it (ignoring itself). */

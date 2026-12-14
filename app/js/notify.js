@@ -250,12 +250,14 @@ export function pomoRows(pomo, from) {
 
 /** The moment a work block or a break runs out: a toast and the sound, and a system notification when the app is out of
  *  sight and permission was given (notify never asks for it). Said once per moment; a session that was stopped is gone. */
-let reminded = '';
+const SAID = 'hq-pomo-said';   // survives a reload, so a reload within 90 s does not say it again
+let reminded = (() => { try { return sessionStorage.getItem(SAID) || ''; } catch { return ''; } })();
 export function pomoReminderTick(now = Date.now()) {
   const p = S().game.pomo, on = S().settings.notify.pomo !== false;
-  const r = pomoReminder(p, now, { next: p ? (Pomo.entries(p)[Pomo.nextOpen(p)] || {}).text || '' : '' });
+  const r = pomoReminder(p, now, { next: p ? (Pomo.entries(p)[Pomo.nextOpen(p)] || {}).text || (E.focusActivity() || {}).name || '' : '' });
   if (!r || r.key === reminded) return;
   reminded = r.key;
+  try { sessionStorage.setItem(SAID, r.key); } catch {}
   fx.sound('done'); fx.buzz(200);
   const opts = { ms: 20000, tag: 'hq-pomo', key: r.key, planned: on, buttons: [{ label: 'Open your session', run: () => runAction('focus.show') }] };
   if (on) notify(r.title, r.body, opts); else toast(r.title, r.body, opts);

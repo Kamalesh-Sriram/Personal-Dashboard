@@ -29,7 +29,7 @@ test('a deadline today or overdue comes first', () => {
   const over = texts({ ...base, late: [{ id: 'b', text: 'Tax form', deadline: addDays(T, -1) }] });
   assert.match(over[0], /^Tax form was due /);
   const many = buildMessages({ ...base, late: [{ id: 'b', text: 'Tax form', deadline: addDays(T, -2) }, { id: 'a', text: 'Thesis', deadline: T }] });
-  assert.equal(many[0].text, 'Two tasks need you: 1 due today and 1 overdue. The earliest is Tax form.');
+  assert.equal(many[0].text, 'Two tasks need you: one due today and one overdue. The earliest is Tax form.');
   assert.equal(many[0].card, 'b');
 });
 
@@ -94,4 +94,11 @@ test('the island hide spring (stiffness 700, damping 60) is overdamped, settles 
   for (let i = 1; i < pts.length; i++) assert.ok(pts[i] >= pts[i - 1] && pts[i] <= 1, `step ${i}`);   // never overshoots
   assert.ok(springAt(190, 0.38, 700, 60) > 0.9, String(springAt(190, 0.38, 700, 60)));
   assert.ok(springAt(190, 0.38, 700, 60) > springAt(190));
+});
+
+test('msgLifeMs: a message with no Start it button closes itself after 12 s, one with a task stays', async () => {
+  const { msgLifeMs } = await import('../app/js/assistant.js');
+  assert.equal(msgLifeMs({ text: 'You are all caught up.', card: null }), 12000);
+  assert.equal(msgLifeMs({ text: 'Your next task is X.', card: 'c1' }), null);
+  assert.equal(msgLifeMs(null), null);
 });

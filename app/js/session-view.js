@@ -225,7 +225,7 @@ function mapHtml(p, now) {
   const parts = r.parts.map((x, i) => ({
     id: String(i), value: x.m, dim: x.state === 'ahead' || x.state === 'skip',
     color: x.k === 'f' ? `var(--blk-${x.ci + 1})` : 'var(--brk)',
-    label: `${x.k === 'f' ? `Block ${++b}, work` : x.long ? 'Long break, break' : 'Break, break'}, ${x.m} minute${x.m === 1 ? '' : 's'}${x.state === 'now' ? ', now' : x.state === 'done' ? ', done' : x.state === 'skip' ? ', skipped' : ''}`
+    label: `${x.k === 'f' ? `Block ${++b}, work` : x.long ? 'Long break' : 'Break'}, ${x.m} minute${x.m === 1 ? '' : 's'}${x.state === 'now' ? ', now' : x.state === 'done' ? ', done' : x.state === 'skip' ? ', skipped' : ''}`
   }));
   const on = r.parts.findIndex(x => x.state === 'now');
   return `<div class="ss-mapc"><div class="eyebrow ss-lab">This cycle</div>

@@ -55,9 +55,9 @@ function duelHtml() {
     <div class="dial-box" data-slot="dial">${duelDial({ you: sc.total, shadow: him, pace, dayFrac: (now - w.start) / w.total, showShadow: vs, rest, id: 'home' })}
       <div class="dc"><span class="k">${show ? 'XP today' : 'Today'}</span><b>${rollHtml('xp', sc.total)}</b>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</div></div>
     ${vs ? `<div class="vs ${gap > 0 ? 'ahead' : gap === 0 ? 'level' : 'behind'}" data-slot="vs">
-      <div class="vs-s you"><span class="k">You</span><b>${rollHtml('you', sc.total)}</b></div>
-      <div class="vs-m"><span class="k">${lead}</span>${gap === 0 ? '<b>0</b>' : `<b>${rollHtml('gap', (gap > 0 ? '+' : '-') + Math.abs(gap))}</b>`}</div>
-      <div class="vs-s sh"><span class="k">${name}</span><b>${rollHtml('pace', pace)}</b></div></div>` : ''}`;
+      <span class="k">You</span><span class="k mid">${lead}</span><span class="k">${name}</span>
+      <b class="f you">${rollHtml('you', sc.total)}</b><b class="f mid">${rollHtml('gap', (gap > 0 ? '+' : gap < 0 ? '-' : '') + Math.abs(gap))}</b><b class="f sh">${rollHtml('pace', pace)}</b>
+      <div class="vs-bar${sc.total + pace > 0 ? '' : ' even'}" role="img" aria-label="Share of the XP so far: you ${sc.total}, ${name} ${pace}"><i style="flex:${sc.total + pace > 0 ? Math.max(0, sc.total) : 1}"></i><i style="flex:${sc.total + pace > 0 ? Math.max(0, pace) : 1}"></i></div></div>` : ''}`;
 }
 /** Redraw only the slots whose markup changed; when the set of slots changed the whole host is rebuilt. */
 function patchSlots(host, html) {
@@ -66,6 +66,27 @@ function patchSlots(host, html) {
   const next = [...tmp.querySelectorAll(':scope > [data-slot]')], cur = [...host.querySelectorAll(':scope > [data-slot]')];
   if (next.map(n => n.dataset.slot).join() !== cur.map(n => n.dataset.slot).join()) { host.innerHTML = tmp.innerHTML; signSlots(host); return; }
   next.forEach((n, i) => { if (cur[i].dataset.sig !== n.outerHTML) { n.dataset.sig = n.outerHTML; cur[i].replaceWith(n); } });
+}
+/* The dial's arcs and notch hold their value in --v and move by a CSS transition. A redrawn node starts at the value the old one was
+   showing (read live, so a move that is cut short carries on from where it had got to) and is then sent to the new one. */
+const arcFrom = {};
+function liveV(el) {
+  const cs = getComputedStyle(el);
+  if (el.classList.contains('notch')) { const m = cs.transform.match(/matrix\(([^,]+),\s*([^,]+)/); return m ? ((Math.atan2(+m[2], +m[1]) * 180 / Math.PI + 360) % 360) / 270 : null; }
+  const v = parseFloat(cs.strokeDasharray);
+  return Number.isFinite(v) ? v : null;
+}
+const grabArcs = root => root.querySelectorAll('[data-arc]').forEach(el => { const v = liveV(el); if (v != null) arcFrom[el.dataset.arc] = v; });
+function moveArcs(root) {
+  root.querySelectorAll('[data-arc]:not([data-moved])').forEach(el => {
+    el.dataset.moved = 1;
+    const was = arcFrom[el.dataset.arc], now = parseFloat(el.style.getPropertyValue('--v'));
+    delete arcFrom[el.dataset.arc];
+    if (was == null || Math.abs(was - now) < 0.0005 || fx.motion() === 'off') return;
+    el.style.setProperty('--v', was);
+    void el.getBoundingClientRect();
+    el.style.setProperty('--v', now);
+  });
 }
 /** Remember what each slot was drawn from (before a rolling figure rewrites its inside). */
 const signSlots = host => host.querySelectorAll(':scope > [data-slot]').forEach(n => { n.dataset.sig = n.outerHTML; });
@@ -208,6 +229,8 @@ function deadlinesHtml() {
 let lastToday = 0;   // when the Today figures were last refreshed
 export default {
   render() {
+    const old = document.getElementById('home-duel');
+    if (old) grabArcs(old);   // about to be replaced: note where the arcs are
     const st = S(), t = today(), rest = E.isRest(t), b = E.restBudget(t);
     return `<div class="home">
       <section class="card home-goals${foldOpen('goals') ? ' fold-open' : ''}" aria-label="Main goals">${goalsHtml()}</section>
@@ -232,7 +255,7 @@ export default {
   mount(root) {
     const duel = root.querySelector('#home-duel'), stats = root.querySelector('#home-stats'), tb = root.querySelector('#home-today-b');
     lastToday = Date.now();
-    if (duel) signSlots(duel);
+    if (duel) { signSlots(duel); if (!ui.entering) moveArcs(duel); else duel.querySelectorAll('[data-arc]').forEach(el => { el.dataset.moved = 1; }); }
     if (tb) signSlots(tb);
     if (stats) stats.dataset.html = monthBlockHtml();
     rollIn(root, { fromZero: !!ui.entering });
@@ -256,7 +279,7 @@ export default {
   tick(root) {
     // while Home is still opening the window is left alone so its build-in can finish
     const duel = root.querySelector('#home-duel');
-    if (duel && !root.classList.contains('entering')) { patchSlots(duel, duelHtml());
+    if (duel && !root.classList.contains('entering')) { grabArcs(duel); patchSlots(duel, duelHtml()); moveArcs(duel);
       const tb = root.querySelector('#home-today-b');
       if (tb && Date.now() - lastToday >= 15000) { lastToday = Date.now(); patchSlots(tb, todayBodyHtml()); }   // rolling shows the change; an unchanged radar is not redrawn
       rollIn(root); }

@@ -23,7 +23,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   you = fin(you); shadow = fin(shadow); pace = fin(pace);
   const cx = 150, cy = 150, A0 = 135, SW = 270;
   const scale = Math.max(shadow * 1.18, you * 1.06, 1);
-  const ang = v => A0 + SW * clamp(v / scale, 0, 1);
+  const frac = v => clamp(v / scale, 0, 1);
   const N = 60, lit = Number.isFinite(dayFrac) && dayFrac >= 0 ? Math.round(N * clamp(dayFrac, 0, 1)) : -1;
   let on = '', off = '';
   for (let i = 0; i <= N; i++) {
@@ -39,24 +39,26 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
   const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;   // the theme gradient, ahead or behind (the vs row says which)
-  const stop = (o, h) => `<stop offset="${o}" style="stop-color:${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'}"/>`;
+  const stop = (o, h) => `<stop offset="${o}" style="stop-color:${h ? `oklch(from var(--accent) l c calc(h ${h}))` : 'var(--accent)'}"/>`;   // two stops: the accent and the hue 70 on
   let rival = '';
   if (showShadow) {
-    const [nx0, ny0] = polar(cx, cy, 94, ang(shadow)), [nx1, ny1] = polar(cx, cy, 122, ang(shadow));
+    // The arcs are the full sweep with a dash of --v (0..1) and the notch is turned to --v, so a changed value
+    // is a CSS transition from the old one (home.js sets the old value first), never a redraw from empty.
+    const [nx0, ny0] = polar(cx, cy, 94, A0), [nx1, ny1] = polar(cx, cy, 122, A0);
     rival = `<path d="${arcPath(cx, cy, 90, A0, A0 + SW)}" stroke="var(--card-2)" stroke-width="3" fill="none" stroke-linecap="round"/>
-      ${pace > 0 ? `<path class="rvarc" pathLength="1" d="${arcPath(cx, cy, 90, A0, ang(pace))}" stroke="var(--dial-rival, var(--text-2))" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#g${id})"/>` : ''}
-      <line x1="${nx0}" y1="${ny0}" x2="${nx1}" y2="${ny1}" stroke="var(--dial-rival, var(--text-2))" stroke-width="2.5" stroke-linecap="round"/>`;
+      <path class="rvarc${pace > 0 ? '' : ' z'}" data-arc="r" pathLength="1" d="${arcPath(cx, cy, 90, A0, A0 + SW)}" style="--v:${+frac(pace).toFixed(4)}" stroke="var(--dial-rival, var(--text-2))" stroke-width="3" fill="none" stroke-linecap="round" filter="url(#g${id})"/>
+      <line class="notch" data-arc="n" x1="${nx0}" y1="${ny0}" x2="${nx1}" y2="${ny1}" style="--v:${+frac(shadow).toFixed(4)}" stroke="var(--dial-rival, var(--text-2))" stroke-width="2.5" stroke-linecap="round"/>`;
   }
   return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${stop(0, '- 60')}${stop(0.5, '')}${stop(1, '+ 70')}</linearGradient>
+      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${stop(0, '')}${stop(1, '+ 70')}</linearGradient>
     </defs>
     <g stroke="var(--card-3)" stroke-width="4.5" stroke-linecap="round">${off}</g>
     <g class="gt" stroke="var(--dial-day, var(--accent))" stroke-width="4.5" stroke-linecap="round" filter="url(#g${id})">${on}</g>
     <g class="parts" fill="var(--dial-day, var(--accent))">${parts}</g>
     <path d="${arcPath(cx, cy, 108, A0, A0 + SW)}" stroke="var(--card-2)" stroke-width="12" fill="none" stroke-linecap="round"/>
-    ${you > 0 ? `<path class="xparc" pathLength="1" d="${arcPath(cx, cy, 108, A0, ang(you))}" stroke="${xpStroke}" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#g${id})"/>` : ''}
+    <path class="xparc${you > 0 ? '' : ' z'}" data-arc="x" pathLength="1" d="${arcPath(cx, cy, 108, A0, A0 + SW)}" style="--v:${+frac(you).toFixed(4)}" stroke="${xpStroke}" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#g${id})"/>
     ${rival}
   </svg>`;
 }

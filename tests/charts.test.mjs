@@ -26,6 +26,23 @@ test('duelDial keeps the theme gradient on the XP arc, behind or not; blue only 
   assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="url\(#aq\)"/);
 });
 
+test('duelDial: the XP gradient has exactly two stops, accent then hue +70', () => {
+  const g = dial({ id: 'g' }).match(/<linearGradient id="ag"[^>]*>(.*?)<\/linearGradient>/)[1];
+  assert.equal((g.match(/<stop/g) || []).length, 2);
+  assert.match(g, /offset="0" style="stop-color:var\(--accent\)"/);
+  assert.match(g, /offset="1"[^>]*calc\(h \+ 70\)/);
+  assert.ok(!g.includes('- 60'));
+});
+test('duelDial draws each arc as the full sweep with its value in --v, so a change can transition', () => {
+  const s = dial({ you: 59, shadow: 100, pace: 30 });   // scale = 118
+  const v = c => +s.match(new RegExp(`class="${c}[^"]*"[^>]*style="--v:([\\d.]+)"`))[1];
+  assert.equal(v('xparc'), 0.5);
+  assert.equal(v('rvarc'), 0.2542);
+  assert.equal(+s.match(/class="notch"[^>]*style="--v:([\d.]+)"/)[1], 0.8475);
+  assert.match(s, /class="xparc"[^>]*pathLength="1" d="M[^"]*A108 108 0 1 1/);   // the whole 270 degrees every time
+  assert.match(dial({ you: 0 }), /class="xparc z"/);   // nothing earned: kept in the DOM, hidden
+});
+
 const nums = d => d.match(/-?\d+(\.\d+)?/g).map(Number);
 const curve = s => { const d = s.match(/class="rad-you" d="([^"]+)"/)[1]; return nums(d); };
 test('radarChart keeps the curve off the hub', () => {

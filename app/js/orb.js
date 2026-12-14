@@ -11,10 +11,10 @@ const rawSpring = (t, k = 380, c = 60) => {
   return 1 - Math.exp(-z * w0 * t) * (Math.cosh(wd * t) + z * w0 / wd * Math.sinh(wd * t));
 };
 /** How far along the move is at `ms`, 0 to 1 over the whole `T` seconds. */
-export const springAt = (ms, T = 0.7) => rawSpring(Math.min(ms / 1000, T)) / rawSpring(T);
-/** `{ ease, ms, pts }`: `ease` is a CSS linear() easing that runs for `ms`. */
-export function springEase(T = 0.7, n = 48) {
-  const pts = Array.from({ length: n + 1 }, (_, i) => +(rawSpring(T * i / n) / rawSpring(T)).toFixed(4));
+export const springAt = (ms, T = 0.7, k = 380, c = 60) => rawSpring(Math.min(ms / 1000, T), k, c) / rawSpring(T, k, c);
+/** `{ ease, ms, pts }`: `ease` is a CSS linear() easing that runs for `ms`. A stiffer `k` over a shorter `T` is a faster spring (the island's hide: 700, .38). */
+export function springEase(T = 0.7, n = 48, k = 380, c = 60) {
+  const pts = Array.from({ length: n + 1 }, (_, i) => +(rawSpring(T * i / n, k, c) / rawSpring(T, k, c)).toFixed(4));
   return { ease: `linear(${pts.join(', ')})`, ms: Math.round(T * 1000), pts };
 }
 

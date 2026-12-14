@@ -69,22 +69,13 @@ function renderSide() {
 }
 const sideOpen = () => (isDrawer() ? ui.drawer : !!S().settings.sidebarOpen);
 
-function statusInfo() {
-  const t = today();
-  if (E.isRest(t)) return { cls: 'rest', text: 'Rest day' };
-  const w = E.winMinutes(), n = E.nowMinutes();
-  if (n < w.start) return { cls: '', text: 'Before hours' };
-  if (n > w.end) return { cls: '', text: 'Day closed' };
-  return { cls: 'live', text: 'Live' };
-}
 function clockText() {
   const d = new Date();
   if (S().settings.clock24) return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   return `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
 }
-let lastStatusCls = null;
 function renderTop() {
-  const st = S(), s = statusInfo(); lastStatusCls = s.cls;
+  const st = S();
   const sy = Sync.status(), ps = pushState();
   const bellOn = ps === 'subscribed' || ps === 'granted';
   const syncTitle = { idle: 'Synced', syncing: 'Syncing…', error: 'Sync problem: ' + sy.error, offline: 'Offline: changes are saved on this device', off: 'Sync is off' }[sy.state];
@@ -95,11 +86,8 @@ function renderTop() {
         <span class="lv-n"><i>LV</i><b id="lv-num">${lv.level}</b></span><span class="lv-r"><span class="lv-name ell">${esc(lv.rank.cur.name)}</span><span class="lv-bar"><i style="width:${lv.pct}%"></i></span></span></button>`; })() : ''}
     <h1 class="top-name">${esc(st.profile.name || 'Dashboard')}</h1>
     <span class="orb-slot"></span>
-    <div class="top-meta">
-      <div><div class="meta-l">Local time</div><div class="meta-v" id="clock">${clockText()}</div></div>
-      <div><div class="meta-l">Date</div><div class="meta-v">${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
-      <div><div class="meta-l">Status</div><div class="meta-v status ${s.cls}" id="status"><i class="status-dot"></i><span>${esc(s.text)}</span></div></div>
-    </div>
+    <div class="top-meta"><div class="clk-t" id="clock">${clockText()}</div>
+      <div class="clk-d">${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
     <div class="top-actions">
       ${sy.signedIn ? `<button class="icon-btn ${sy.state === 'error' ? 'tone-bad' : ''}" data-act="nav.go" data-tab="settings" data-sub="sync" title="${esc(syncTitle)}" aria-label="${esc(syncTitle)}">${icon(sy.state === 'error' || sy.state === 'offline' ? 'cloudOff' : 'cloud')}</button>`
         : sy.lost ? `<button class="icon-btn tone-bad sync-lost" data-act="nav.go" data-tab="settings" data-sub="sync" title="Signed out of sync: changes on this device are not reaching your account. Press to sign in." aria-label="Signed out of sync">${icon('cloudOff')}</button>` : ''}
@@ -109,12 +97,13 @@ function renderTop() {
 }
 function renderStrip() {
   const c = S().game.campaign;
-  if (!c.on) { $('strip').innerHTML = ''; return; }
+  if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; return; }      // not on Settings
   const day = Math.max(1, E.campaignDay()), left = Math.max(0, c.len - day), sb = E.scoreboard(), e7 = E.exec7();
-  $('strip').innerHTML = `<div class="strip">
-    <span>${esc(c.name)}</span><span><b>Day ${day}</b> of ${c.len}</span><span><b>${left}</b> left</span>
-    <span>Record <b>${sb.w}-${sb.l}</b></span>${e7 !== null ? `<span>Exec 7d <b>${e7}%</b></span>` : ''}
-    ${day > c.len ? `<button class="btn sm primary" data-act="campaign.conclude" style="margin-left:auto">Conclude campaign</button>` : ''}
+  $('strip').innerHTML = `<div class="strip" style="--p:${Math.min(100, Math.round(day / c.len * 100))}%">
+    <span class="st-n">${esc(c.name)}</span><span class="st-d">Day <b>${day}</b> of ${c.len}</span>
+    <span class="st-m">Record <b>${sb.w}-${sb.l}</b></span>${e7 !== null ? `<span class="st-m">Exec 7d <b>${e7}%</b></span>` : ''}
+    ${day > c.len ? `<button class="btn sm primary" data-act="campaign.conclude">Conclude campaign</button>` : ''}
+    <span class="st-l"><b>${left}</b> ${left === 1 ? 'day' : 'days'} left</span><span class="st-bar"><i></i></span>
   </div>`;
 }
 
@@ -234,8 +223,6 @@ function tick() {
   if (S().game.pomo) Pomo.reconcile();               // catches the overrun, and a timer stopped while the page slept
   pomoMoments(Date.now());
   const c = $('clock'); if (c) c.textContent = clockText();
-  const s = $('status');
-  if (s) { const i = statusInfo(); if (i.cls !== lastStatusCls) renderTop(); else s.lastElementChild.textContent = i.text; }
   Island.tick();
   const v = VIEWS[ui.tab];
   if (v && v.tick && !document.hidden) v.tick($('view'));
@@ -345,7 +332,7 @@ function openProfile() {
   root.querySelector('#prof-rm')?.addEventListener('click', () => { pic = ''; show(); });
 }
 function shortcutsModal() {
-  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task'], ['N', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
+  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
   openModal({ title: 'Keyboard shortcuts', cancel: 'Close', body: `<div class="list">${rows.map(([k, v]) => `<div class="li"><span class="kbd">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>` });
 }
 registerActions({
@@ -377,7 +364,8 @@ document.addEventListener('keydown', e => {
   if (TAB_KEYS.includes(k)) { const tab = visibleTabs()[TAB_KEYS.indexOf(k)]; if (tab) { e.preventDefault(); go(tab); } return; }
   const map = {
     '0': () => go('settings'),
-    l: () => document.querySelector('[data-act="lock.in"]') ? document.querySelector('[data-act="lock.in"]').click() : (go('home')),
+    o: () => runAction('orb.press'),
+    l: () => E.runningActivity() ? runAction('focus.show') : document.querySelector('[data-act="lock.in"]') ? document.querySelector('[data-act="lock.in"]').click() : (go('home')),
     n: () => VIEWS.board.newCard('today'),
     s: () => { if (E.runningActivity()) stopAndRate(); },
     '[': () => document.querySelector('.side-toggle').click(),

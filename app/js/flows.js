@@ -369,7 +369,6 @@ registerActions({
   'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(true); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); const nx = nextUp(id); if (nx) toast(nx.line, '', { kind: 'good', ms: 9000, buttons: nx.buttons }); else toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
   'focus.stop': () => { bailCheck(); closeFocus(true); stopAndRate(); },
   // the island's stop button: a Pomodoro session has its own rating step on its screen, so it opens that instead
-  'island.stop': () => { const a = E.runningActivity(); if (!a) return; if (S().game.pomo) { runAction('focus.show'); return; } bailCheck(a.lastStart); closeFocus(true); stopAndRate(); },
   'focus.hide': () => closeFocus(),
   'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
   'focus.sub': d => {

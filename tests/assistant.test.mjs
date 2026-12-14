@@ -86,3 +86,12 @@ test('the speaking envelope stays within 0 to 1 and is not constant', () => {
   assert.ok(v.every(x => x >= 0 && x <= 1));
   assert.ok(Math.max(...v) - Math.min(...v) > .5);
 });
+
+test('the island hide spring (stiffness 700, damping 60) is overdamped, settles in 380ms and is faster than the default', () => {
+  const { pts, ms } = springEase(0.38, 48, 700, 60);
+  assert.equal(ms, 380);
+  assert.equal(pts[0], 0); assert.equal(pts.at(-1), 1);
+  for (let i = 1; i < pts.length; i++) assert.ok(pts[i] >= pts[i - 1] && pts[i] <= 1, `step ${i}`);   // never overshoots
+  assert.ok(springAt(190, 0.38, 700, 60) > 0.9, String(springAt(190, 0.38, 700, 60)));
+  assert.ok(springAt(190, 0.38, 700, 60) > springAt(190));
+});

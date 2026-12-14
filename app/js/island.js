@@ -14,8 +14,10 @@ import * as Orb from './orb.js';
 import { messages } from './assistant.js';
 
 const $ = id => document.getElementById(id);
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const SPR = Orb.springEase();
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';      // the island opening, and the timer window growing out of it
+const SPR = Orb.springEase();                       // shared with the Home switch (--spring)
+const HIDE = Orb.springEase(0.38, 48, 700, 60);     // the timer window going back: stiffer, still overdamped, settles in 380ms
+const COMPACT_AT = 40, MIN_W = 280, MAX_W = 720;
 const ORB_SCALE = 0.78;           // on the island, so its glow clears the rounded border
 const WORD_MS = 40, WORD_IN = 220;
 
@@ -32,10 +34,7 @@ function box(m, a) {
       ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
       <button class="isl-x" data-act="island.dismiss" aria-label="Dismiss the message">${icon('x')}</button>`;
   }
-  const task = E.runningTaskName(a);
-  return `<span class="isl-t"><b>${esc(a.name)}</b>${task ? ` · ${esc(task)}` : ''}</span>
-    <b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>
-    <button class="isl-x stop" data-act="island.stop" aria-label="Stop the timer">${icon('x')}</button>`;
+  return `<b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>`;      // only the time: the name is in the aria-label, Stop is in the timer window
 }
 
 /** Bring the island in line with the state: call after anything that could change what is running or said. */
@@ -61,10 +60,36 @@ export function sync() {
   w.dataset.mode = m;
   const run = m === 'run', was = w.classList.contains('open');
   isl.classList.toggle('run', run);
-  if (run) { isl.dataset.act = 'focus.show'; isl.tabIndex = 0; isl.setAttribute('aria-label', `Timer running: ${a.name}. Open the timer window`); }
+  if (run) { const task = E.runningTaskName(a); isl.dataset.act = 'focus.show'; isl.tabIndex = 0; isl.setAttribute('aria-label', `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`); }
   else { delete isl.dataset.act; isl.tabIndex = -1; isl.setAttribute('aria-label', 'Assistant'); }
   w.classList.toggle('open', !!m);
-  if (was !== !!m) place(m ? 'open' : 'spring'); else place('keep');
+  fit(was !== !!m || !was);
+  if (was !== !!m) place(m ? 'open' : 'close'); else place('keep');
+}
+/* ── the island's width: it fits what it holds (280 to 720px) and grows or shrinks to it; a timer alone is compact once the page is scrolled ──
+   Measured with the width left to the content, then set as a number so CSS can transition it. */
+let compact = false;
+const wantCompact = () => !!$('isl')?.classList.contains('run') && scrollY > COMPACT_AT;
+function fit(instant) {
+  const isl = $('isl'); if (!isl) return;
+  const c = wantCompact();
+  const flip = c !== compact; compact = c;
+  isl.classList.toggle('compact', c);
+  const prev = isl.dataset.w, z = fx.zoom();
+  isl.style.transition = 'none'; isl.style.width = 'max-content';
+  const natural = isl.getBoundingClientRect().width / z;
+  const w = Math.round(Math.min(MAX_W, Math.max(c ? 0 : MIN_W, natural)));
+  isl.style.width = (instant || !prev || !animates() ? w : +prev) + 'px';   // start from where it is, unless it is just appearing
+  void isl.offsetWidth; isl.style.transition = '';
+  isl.style.width = w + 'px'; isl.dataset.w = w;
+  if (!instant && animates() && (flip || +prev !== w)) follow(300);
+}
+/** The orb rides the island's left end while the island changes width (it is drawn from the live slot, so no transition of its own). */
+let followT = 0;
+function follow(ms) {
+  followT = performance.now() + ms;
+  const step = () => { place('snap'); if (performance.now() < followT) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 /** Once a second: only the running time moves. */
 export function tick() {
@@ -84,7 +109,7 @@ export function place(how = 'keep') {
   const tf = `translate(${((r.left - m.left + r.width / 2) / z).toFixed(1)}px, ${((r.top - m.top + r.height / 2) / z).toFixed(1)}px) scale(${open ? ORB_SCALE : 1})`;
   if (how === 'keep' && tf === orb.dataset.tf) return;
   const snap = how === 'keep' || how === 'snap';
-  orb.classList.toggle('spring', how === 'spring');
+  orb.classList.toggle('close', how === 'close');
   orb.classList.toggle('snap', snap);
   orb.style.transform = tf; orb.dataset.tf = tf;
   if (snap) { void orb.offsetHeight; orb.classList.remove('snap'); }
@@ -115,7 +140,7 @@ export function openWindow(L) {
   L.style.opacity = '';
   if (fx.motion() === 'off' || !islandOn()) { L.style.transition = 'none'; L.style.clipPath = FULL; L.classList.add('shown'); return; }
   if (fresh) { L.style.transition = 'none'; L.style.clipPath = islInset(L); void L.offsetHeight; }
-  L.style.transition = `clip-path 280ms ${EASE}`;             // from wherever it is (a hide may be half way): transitions, so it can be interrupted
+  L.style.transition = `clip-path 380ms ${EASE}`;             // from wherever it is (a hide may be half way): transitions, so it can be interrupted
   L.style.clipPath = FULL;
   L.classList.add('shown');
 }
@@ -127,9 +152,9 @@ export function hideWindow(L, fade = false) {
   const end = () => { L.classList.remove('open'); L.style.clipPath = ''; L.style.opacity = ''; L.style.transition = ''; };
   if (fx.motion() === 'off') { end(); return; }
   if (fade || !islandOn()) { L.style.transition = 'opacity 160ms ease-out'; L.style.opacity = '0'; hideT = setTimeout(end, 170); return; }
-  L.style.transition = `clip-path ${SPR.ms}ms ${SPR.ease}`;
-  L.style.clipPath = islInset(L);
-  hideT = setTimeout(end, SPR.ms + 40);
+  L.style.transition = `clip-path ${HIDE.ms}ms ${HIDE.ease}`;
+  L.style.clipPath = islInset(L);                             // measured now, wherever the page is scrolled
+  hideT = setTimeout(end, HIDE.ms + 40);
   $('isl').focus({ preventScroll: true });
 }
 
@@ -153,8 +178,13 @@ export function mount() {
   sync();
   place('snap');
   // the bar's height, for anything that sticks below it (shared by every view)
-  new ResizeObserver(() => { root.style.setProperty('--topstack-h', $('topstack').offsetHeight + 'px'); place('keep'); }).observe($('topstack'));
-  addEventListener('resize', () => place('keep'));
+  // --cx: how far the bar's middle sits right of the window's middle (the sidebar), so the orb, island and campaign strip can sit on the window's own centre
+  const measure = () => { const r = $('topstack').getBoundingClientRect();
+    root.style.setProperty('--cx', (((r.left + r.width / 2) - innerWidth / 2) / fx.zoom()).toFixed(2) + 'px');
+    root.style.setProperty('--topstack-h', $('topstack').offsetHeight + 'px'); place('keep'); };
+  new ResizeObserver(measure).observe($('topstack'));
+  addEventListener('resize', () => { fit(true); place('keep'); });
+  addEventListener('scroll', () => { if (wantCompact() !== compact) fit(false); }, { passive: true });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape
     if (e.key === 'Escape' && $('focus').classList.contains('shown') && !modalOpen()) { e.preventDefault(); runAction('focus.hide'); }

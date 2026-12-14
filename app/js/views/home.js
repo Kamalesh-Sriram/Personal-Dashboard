@@ -174,7 +174,7 @@ function logbookHtml() {
     <div class="logbook">
       ${item(lb.sleep, 'Sleep', 'log.sleep', 'bed', "Log last night's sleep", lb.sleep && day.sleep && day.sleep.hrs ? day.sleep.hrs + 'h' : '')}
       ${item(lb.rated, lb.unrated ? `${lb.unrated} to rate` : 'Sessions rated', 'home.rate', 'gauge', 'Rate how focused each deep work session was')}
-      ${item(lb.efficacy, 'Efficacy', 'log.efficacy', 'goals', 'Rate how well the day went', lb.efficacy && day.efficacy != null ? day.efficacy + '%' : '')}
+      ${item(lb.efficacy, 'Efficacy', 'log.efficacy', 'goals', 'Set how much of today you got done', lb.efficacy && day.efficacy != null ? day.efficacy + '%' : '')}
       ${item(lb.journal, 'Debrief', 'debrief.open', 'note', 'Write up the day')}
     </div>`;
 }
@@ -193,7 +193,7 @@ function todayBodyHtml() {
   return `<div class="rad-box" data-slot="radar">${radarChart(ms, { id: 'home' })}</div>
     <div class="mets" data-slot="mets">${ms.map(m => {
       const go = m.tab ? { act: 'nav.go', tab: m.tab, to: m.tab === 'board' ? 'Tasks' : m.tab === 'track' ? 'Track' : 'Habits' }
-        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : null;
+        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : m.key === 'efficacy' ? { act: 'log.efficacy', to: 'efficacy' } : null;
       const label = `${esc(m.label)}: ${esc(m.shown)}`;
       return `<${go ? 'button' : 'div'} class="met"${go ? ` data-act="${go.act}"${go.tab ? ` data-tab="${go.tab}"` : ''} aria-label="${label}. Open ${go.to}"` : ''}>
         <span class="ml">${esc(m.label)}</span><b>${rollHtml('m-' + m.key, m.shown)}</b>${deltaLine(m)}${go ? icon('right') : ''}</${go ? 'button' : 'div'}>`;

@@ -397,6 +397,24 @@ export function moveCard(id, toCol, toIndex = null) {
  *  that were cleared out of it since (counted when they were cleared). */
 export const tasksDoneOn = date => (S().cards.done || []).filter(c => c.doneAt === date).length + ((S().days[date] || {}).tasksArchived || 0);
 
+/** Tasks done and tasks still open in Today, for the efficacy the app works out. Only today's list is known:
+ *  what was left over on a past day was never recorded, so a past day has no open count. */
+export function efficacyCounts(st, date) {
+  const done = (st.cards.done || []).filter(c => c.doneAt === date).length + ((st.days[date] || {}).tasksArchived || 0);
+  return { done, open: date === today() ? (st.cards.today || []).length : null };
+}
+/** Efficacy worked out from the tasks (derived, never stored): done / (done + still open), whole percent.
+ *  null when there is nothing to go on: no tasks at all, or a past day (see efficacyCounts). */
+export function autoEfficacy(st, date) {
+  const { done, open } = efficacyCounts(st, date);
+  return open == null || done + open === 0 ? null : Math.round(100 * done / (done + open));
+}
+/** The figure shown everywhere: what he saved, else the worked-out value. */
+export function efficacyOn(date, st = S()) {
+  const v = (st.days[date] || {}).efficacy;
+  return Number.isFinite(v) ? v : autoEfficacy(st, date);
+}
+
 /** What finishing a task pays against its estimate, as a multiple of the usual task XP.
  *  Done in the estimate or less pays more: +1% for each 1% of the estimate to spare, up to
  *  +50% at half the estimate or under. Over it pays less: -0.5% for each 1% over, down to
@@ -1292,7 +1310,7 @@ export function homeMeasures(date = today()) {
   ];
   if (mods.mission) { const t = execScoreFor(date), yv = execScoreFor(y); out.push(m('mission', 'Mission', null, t, yv, (t || 0) / 100, pct(t))); }
   if (mods.rank) { const t = lvOn(date), yv = lvOn(y); out.push(m('level', 'Level XP today', null, t, yv, t / best, t > 0 ? '+' + t : String(t))); }
-  const e = d => { const v = (st.days[d] || {}).efficacy; return Number.isFinite(v) ? v : null; };
+  const e = d => efficacyOn(d, st);
   out.push(m('efficacy', 'Efficacy', null, e(date), e(y), (e(date) || 0) / 100, pct(e(date))));
   return out;
 }

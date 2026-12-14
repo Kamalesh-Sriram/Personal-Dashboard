@@ -3,7 +3,7 @@
    Lock in, the morning brief, the night debrief, the break challenge,
    rest days and the daily logbook.
    ══════════════════════════════════════════════════════════════════════ */
-import { roundTop } from './charts.js';
+import { roundTop, effDial } from './charts.js';
 import { S, save, touch } from './store.js';
 import * as E from './engine.js';
 import { registerActions, runAction, openModal, closeModal, toast, confirmDialog } from './ui.js';
@@ -256,8 +256,7 @@ function openDebrief() {
       </div>
       <div class="field"><label>The fix for tomorrow</label><input class="input" name="f" value="${esc(j.f || '')}" maxlength="300"></div>
       <div class="form-row">
-        <div class="field"><label>How effective was today? (0-100)</label><input class="input" type="number" min="0" max="100" name="efficacy" value="${day.efficacy ?? ''}" placeholder="Your honest read">
-          <div class="hint">An honest number is worth more than a high one.</div></div>
+        <div class="field"><label>Efficacy</label><div id="debrief-eff" class="eff-line">${effLineHtml(t)}</div></div>
         <div class="field"><label>Energy (1-5)</label><input class="input" type="number" min="1" max="5" name="e" value="${j.e || ''}"></div>
         <div class="field"><label>Minutes lost to social media</label><input class="input" type="number" min="0" max="1440" name="sm" value="${j.sm || ''}">
           <div class="hint">First ${x.socialFreeMins} min free, then ${x.socialPerMin} XP per minute.</div></div>
@@ -274,8 +273,6 @@ function openDebrief() {
       const sm = clamp(parseInt(d.sm) || 0, 0, 1440), en = clamp(parseInt(d.e) || 0, 0, 5);
       if (sm) e.sm = sm; if (en) e.e = en;
       st.journal[t] = e;               // kept even when empty, so a merge cannot bring an old entry back
-      const dd = st.days[t] || (st.days[t] = {});
-      if (d.efficacy !== '') dd.efficacy = clamp(parseInt(d.efficacy) || 0, 0, 100);
       if (st.settings.modules.mission && (d.tc.trim() || d.tf.trim())) {
         const tom = addDays(t, 1), ex = E.missionFor(tom) || {};
         st.game.missions[tom] = { c: { t: d.tc.trim(), done: false }, p: ex.p || [], f: { t: d.tf.trim(), done: false }, src: 'night', at: Date.now() };
@@ -350,18 +347,78 @@ function openSleep(date = today()) {
     }
   });
 }
+/** "Efficacy: 67%, worked out from your tasks" for the day log form, with the button that opens the dial. */
+function effLineHtml(date) {
+  const saved = Number.isFinite((S().days[date] || {}).efficacy), v = E.efficacyOn(date);
+  return `<span>${v == null ? 'Efficacy: not set yet' : `Efficacy: ${v}%, ${saved ? 'set by you' : 'worked out from your tasks'}`}</span>
+    <button type="button" class="btn sm" data-act="log.efficacy" data-date="${date}">${saved ? 'Change' : 'Set'}</button>`;
+}
+/** The efficacy window: the worked-out figure on a half-ring dial, which he can turn. Saving stores what is on the dial. */
 function openEfficacy(date = today()) {
-  const day = S().days[date] || {};
-  openModal({
-    title: 'How well did today go?',
-    body: `<div class="field"><label>Efficacy: <span id="eff-out">${day.efficacy ?? 50}</span>%</label>
-        <input type="range" min="0" max="100" step="5" name="efficacy" value="${day.efficacy ?? 50}" data-input="log.effPreview"></div>
-      <div class="hint">Did your hours go to the right things? This is only a record. It doesn't change your XP beyond the logbook entry.</div>`,
+  const st = S(), day = st.days[date] || {}, auto = E.autoEfficacy(st, date), { done, open } = E.efficacyCounts(st, date);
+  const saved = Number.isFinite(day.efficacy), start = saved ? day.efficacy : auto ?? 50;
+  const line = open == null ? "That day's open tasks weren't kept, so set it yourself."
+    : auto == null ? 'Nothing was planned in Today, so set it yourself.'
+    : `Out of everything you planned for today, plus anything you added along the way. It's worked out from your tasks: ${done} of ${done + open} done. Turn the dial if it feels off.`;
+  const own = saved && auto != null && day.efficacy !== auto;
+  const modal = openModal({
+    title: 'How much of today did you get done?',
+    body: `<p class="eff-sub">${esc(line)}</p>
+      <div class="eff-box"><div class="eff" role="slider" tabindex="0" autofocus aria-label="Efficacy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${start}" aria-valuetext="${start} percent">
+        ${effDial(start, 'eff')}<div class="eff-n"><span id="eff-n">${start}</span><i>%</i></div></div>
+        <input type="hidden" name="eff" value="${start}"></div>
+      ${own ? `<div class="eff-own">You set this yourself <button type="button" class="btn sm ghost" data-act="log.effAuto" data-date="${date}">Use the worked-out value</button></div>` : ''}`,
+    onMount: form => { form.classList.add('lvm', 'effm'); wireEffDial(form); },
+    onClose: () => { const e = document.getElementById('debrief-eff'); if (e) e.innerHTML = effLineHtml(date); },
     onSubmit: d => {
-      const dd = S().days[date] || (S().days[date] = {});
-      dd.efficacy = clamp(parseInt(d.efficacy) || 0, 0, 100);
+      const dd = S().days[date] || (S().days[date] = {});      // looked up now: the state may have been replaced while this was open
+      dd.efficacy = clamp(parseInt(d.eff) || 0, 0, 100);
       E.invalidate(); save();
     }
+  });
+  return modal;
+}
+/** Pointer, touch and keyboard on the dial. Pointer maths uses fractions of the element's own box, so the page zoom cancels out. */
+function wireEffDial(form) {
+  const el = form.querySelector('.eff'), svg = el.querySelector('svg'), out = form.querySelector('#eff-n'), inp = form.querySelector('input[name=eff]');
+  let v = +inp.value, drag = false;
+  const show = (x, hover) => { el.style.setProperty(hover ? '--h' : '--v', x / 100); out.textContent = Math.round(x); };
+  const set = x => {
+    v = clamp(Math.round(x), 0, 100);
+    inp.value = v; show(v);
+    el.classList.toggle('z', v === 0);
+    el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', v + ' percent');
+  };
+  /** Pointer to percent along the arc, and whether it is on the ring band. Below the centre line it snaps to the nearer end. */
+  const at = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 220 - 110, y = 110 - (e.clientY - r.top) / r.height * 118;
+    const p = y < 0 ? (x < 0 ? 0 : 100) : (Math.PI - Math.atan2(y, x)) / Math.PI * 100, h = Math.hypot(x, y);
+    return { p: clamp(p, 0, 100), band: h > 68 && h < 118 && y > -14 };
+  };
+  set(v);
+  el.addEventListener('pointerdown', e => {
+    const a = at(e);
+    if (!a.band) return;
+    drag = true; el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true });
+    el.classList.remove('hov'); set(a.p);
+    el.classList.add('drag');                                // the first press eases in; once dragging the fill follows the pointer directly
+    requestAnimationFrame(() => { if (drag) el.classList.add('live'); });
+  });
+  el.addEventListener('pointermove', e => {
+    const a = at(e);
+    if (drag) { set(a.p); return; }
+    if (e.pointerType !== 'mouse') return;
+    const on = a.band;
+    el.classList.toggle('hov', on);
+    if (on) show(a.p, true); else show(v);
+  });
+  const end = () => { drag = false; el.classList.remove('drag', 'live'); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', () => { if (!drag) { el.classList.remove('hov'); show(v); } });
+  el.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (step) set(v + step); else if (e.key === 'Home') set(0); else if (e.key === 'End') set(100); else return;
+    e.preventDefault();
   });
 }
 
@@ -427,7 +484,11 @@ registerActions({
   'log.sleep': d => openSleep(d.date || today()),
   'log.sleepClear': d => { const dd = S().days[d.date]; if (dd) dd.sleep = null; E.invalidate(); save(); closeModal(); },
   'log.efficacy': d => openEfficacy(d.date || today()),
-  'log.effPreview': (d, e, el) => { const o = document.getElementById('eff-out'); if (o) o.textContent = el.value; },
+  'log.effAuto': d => {
+    const dd = S().days[d.date || today()];
+    if (dd) { delete dd.efficacy; E.invalidate(); save(); }
+    closeModal();
+  },
   'session.rate': d => {
     const a = S().activities.find(x => x.id === d.id);
     const s = a && (a.sessions || []).find(x => String(x.start) === d.start);

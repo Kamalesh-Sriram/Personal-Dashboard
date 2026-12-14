@@ -11,6 +11,27 @@ export function arcPath(cx, cy, r, a0, a1) {
 }
 
 const fin = v => (Number.isFinite(v) ? v : 0);
+const stop = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
+const DIAL_STOPS = stop('.08', 'var(--accent)') + stop('.92', 'oklch(from var(--accent) max(l, .68) max(c, .17) calc(h + 140))');
+/** The efficacy dial: a 180 degree half ring (viewBox 220 wide), the XP dial's gradient, a white tip, ticks every 10%.
+ *  --v (0..1) is the set value and --h the hover preview; openEfficacy in flows.js moves them. */
+export function effDial(value, id = 'e') {
+  const cx = 110, cy = 110, r = 96, d = arcPath(cx, cy, r, 180, 360), v = clamp(fin(value), 0, 100) / 100;
+  let ticks = '';
+  for (let i = 0; i <= 10; i++) { const [x0, y0] = polar(cx, cy, 79, 180 + 18 * i), [x1, y1] = polar(cx, cy, 86, 180 + 18 * i); ticks += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`; }
+  return `<svg class="eff-svg" viewBox="0 0 220 118" aria-hidden="true">
+    <defs>
+      <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="206" y2="0">${DIAL_STOPS}</linearGradient>
+    </defs>
+    <g stroke="var(--text-3)" stroke-width="1.5" stroke-linecap="round" opacity=".55">${ticks}</g>
+    <path d="${d}" stroke="var(--card-2)" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <path class="eff-ghost" pathLength="1" d="${d}" stroke="url(#a${id})" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <path class="eff-fill" pathLength="1" d="${d}" stroke="url(#a${id})" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#g${id})"/>
+    <g class="eff-tip"><circle cx="${cx - r}" cy="${cy}" r="4.5" fill="#fff" filter="url(#g${id})"/></g>
+  </svg>`;
+}
+
 /**
  * The Day Dial: a stroked gauge, 270°, with no text inside (the centre is HTML).
  *   outer bars    the productive window; lit bars are time already spent
@@ -40,7 +61,6 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   }
   const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;   // the theme gradient, ahead or behind (the vs row says which)
   // two stops, clearly different hues: the accent, then a lifted colour 140 degrees on (cyan to pink at the default theme)
-  const stop = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
   let rival = '';
   if (showShadow) {
     // The arcs are the full sweep with a dash of --v (0..1) and the notch is turned to --v, so a changed value
@@ -53,7 +73,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${stop('.08', 'var(--accent)')}${stop('.92', 'oklch(from var(--accent) max(l, .68) max(c, .17) calc(h + 140))')}</linearGradient>
+      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${DIAL_STOPS}</linearGradient>
     </defs>
     <g stroke="var(--card-3)" stroke-width="4.5" stroke-linecap="round">${off}</g>
     <g class="gt" stroke="var(--dial-day, var(--accent))" stroke-width="4.5" stroke-linecap="round" filter="url(#g${id})">${on}</g>

@@ -689,3 +689,30 @@ test('dayLeft before, during and after the working day', () => {
   assert.deepEqual(E.dayLeft(600, w), { figure: '11h 00m', label: 'left today', title: '11h 00m left of the 12h 00m you set' });
   assert.deepEqual(E.dayLeft(1300, w), { figure: '', label: 'Your day has ended', title: 'Your working day has ended' });
 });
+
+/* ── efficacy worked out from the day's tasks ── */
+const card = (id, extra = {}) => ({ id, t: id, ...extra });
+test('efficacy: 3 done of 5 is 60 percent', () => {
+  const st = fresh(s => { s.cards.done = [card('a', { doneAt: T }), card('b', { doneAt: T }), card('c', { doneAt: T })]; s.cards.today = [card('d'), card('e')]; });
+  assert.equal(E.autoEfficacy(st, T), 60);
+  assert.deepEqual(E.efficacyCounts(st, T), { done: 3, open: 2 });
+});
+test('efficacy: a task added today and done counts once, and cleared tasks still count', () => {
+  const st = fresh(s => { s.cards.done = [card('new', { doneAt: T })]; s.days[T] = { tasksArchived: 1 }; s.cards.today = [card('x')]; });
+  assert.equal(E.autoEfficacy(st, T), 67);       // 2 done, 1 open
+});
+test('efficacy: nothing planned is null, and a past day cannot be worked out', () => {
+  const st = fresh(s => { s.cards.done = [card('old', { doneAt: Y })]; });
+  assert.equal(E.autoEfficacy(st, T), null);
+  assert.equal(E.autoEfficacy(st, Y), null);
+  assert.equal(E.efficacyCounts(st, Y).done, 1);
+});
+test('efficacy: a saved value wins everywhere, and only a saved value pays the logbook', () => {
+  const st = fresh(s => { s.cards.done = [card('a', { doneAt: T })]; s.cards.today = [card('b')]; });
+  assert.equal(E.efficacyOn(T), 50);
+  assert.equal(E.logbook(T).efficacy, false);
+  st.days[T] = { efficacy: 80 }; E.invalidate();
+  assert.equal(E.efficacyOn(T), 80);
+  assert.equal(E.logbook(T).efficacy, true);
+  assert.equal(E.homeMeasures(T).find(m => m.key === 'efficacy').today, 80);
+});

@@ -1233,3 +1233,24 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
   .lw-big { font-size: 36px; }
   .road-s { overflow-x: auto; margin: 0 -18px; padding: 0 18px 6px; } .road { grid-template-columns: repeat(var(--n), 112px); width: max-content; }
 }
+
+/* Efficacy window: the half-ring dial */
+.modal.effm { width: min(400px, 100%); }
+.eff-sub { margin: 0 0 6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.eff-box { display: grid; place-items: center; padding: 8px 0 4px; }
+.eff { position: relative; width: 220px; height: 118px; touch-action: none; cursor: pointer; outline: none; border-radius: 12px; -webkit-user-select: none; user-select: none; }
+.eff:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.eff-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.eff { --v: 0; --h: 0; }
+.eff-fill { stroke-dasharray: var(--v) 1; transition: stroke-dasharray 180ms ease-out; }
+.eff-ghost { stroke-dasharray: var(--h) 1; opacity: 0; transition: opacity 120ms; }
+.eff.z .eff-fill { opacity: 0; }
+.eff.hov .eff-ghost { opacity: .35; }
+.eff-tip { transform-origin: 110px 110px; transform: rotate(calc(var(--v) * 180deg)); transition: transform 180ms ease-out; }
+.eff.live .eff-fill, .eff.live .eff-tip { transition: none; }
+.eff-n { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 600 40px/1 var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: none; }
+.eff-n i { font-style: normal; font-size: 40px; }
+.eff-own { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 13px; }
+.eff-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 13px; }
+:root[data-motion="off"] .eff-fill, :root[data-motion="off"] .eff-tip, :root[data-motion="off"] .eff-ghost { transition: none; }
+.modal.effm .modal-h h3 { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; }

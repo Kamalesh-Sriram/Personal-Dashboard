@@ -24,6 +24,7 @@ import { finishLink } from './fin.js';
 import { expireItems } from './shop.js';
 import * as Points from './snapshots.js';
 import * as Pomo from './pomo.js';
+import * as Island from './island.js';
 
 const $ = id => document.getElementById(id);
 const isDrawer = () => S().settings.sidebar === 'hidden' || matchMedia('(max-width: 760px)').matches;
@@ -69,8 +70,7 @@ function renderSide() {
 const sideOpen = () => (isDrawer() ? ui.drawer : !!S().settings.sidebarOpen);
 
 function statusInfo() {
-  const a = E.runningActivity(), t = today();
-  if (a) return { cls: 'run', color: safeColor(a.color, ''), text: `${E.label(a)} · ${fmtTimer(Date.now() - a.lastStart)}`, act: 'focus.show', title: 'Your timer is running. Open the focus view.' };
+  const t = today();
   if (E.isRest(t)) return { cls: 'rest', text: 'Rest day' };
   const w = E.winMinutes(), n = E.nowMinutes();
   if (n < w.start) return { cls: '', text: 'Before hours' };
@@ -94,16 +94,18 @@ function renderTop() {
       return `<button class="lv-chip" data-act="level.open" style="--rk:${safeColor(lv.rank.cur.color, 'var(--accent)')}" title="Level ${lv.level}, ${esc(lv.rank.cur.name)}: ${lv.level >= E.LEVEL_MAX ? 'the top level' : `${lv.into} of ${lv.need} XP to the next`}. Press for your stats." aria-label="Level ${lv.level}, ${esc(lv.rank.cur.name)}">
         <span class="lv-n"><i>LV</i><b id="lv-num">${lv.level}</b></span><span class="lv-r"><span class="lv-name ell">${esc(lv.rank.cur.name)}</span><span class="lv-bar"><i style="width:${lv.pct}%"></i></span></span></button>`; })() : ''}
     <h1 class="top-name">${esc(st.profile.name || 'Dashboard')}</h1>
+    <span class="orb-slot"></span>
     <div class="top-meta">
       <div><div class="meta-l">Local time</div><div class="meta-v" id="clock">${clockText()}</div></div>
       <div><div class="meta-l">Date</div><div class="meta-v">${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
-      <div><div class="meta-l">Status</div><div class="meta-v status ${s.cls}" id="status" style="${s.color ? `--run:${s.color};` : ''}${s.act ? 'cursor:pointer' : ''}" ${s.act ? `data-act="${s.act}" role="button" tabindex="0" title="${esc(s.title)}"` : ''}><i class="status-dot"></i><span>${esc(s.text)}</span></div></div>
+      <div><div class="meta-l">Status</div><div class="meta-v status ${s.cls}" id="status"><i class="status-dot"></i><span>${esc(s.text)}</span></div></div>
     </div>
     <div class="top-actions">
       ${sy.signedIn ? `<button class="icon-btn ${sy.state === 'error' ? 'tone-bad' : ''}" data-act="nav.go" data-tab="settings" data-sub="sync" title="${esc(syncTitle)}" aria-label="${esc(syncTitle)}">${icon(sy.state === 'error' || sy.state === 'offline' ? 'cloudOff' : 'cloud')}</button>`
         : sy.lost ? `<button class="icon-btn tone-bad sync-lost" data-act="nav.go" data-tab="settings" data-sub="sync" title="Signed out of sync: changes on this device are not reaching your account. Press to sign in." aria-label="Signed out of sync">${icon('cloudOff')}</button>` : ''}
       <button class="icon-btn ${bellOn ? 'on' : ''}" data-act="notify.bell" title="${bellOn ? 'Notifications on: tap to send a test' : 'Turn on notifications'}" aria-label="Notifications">${icon(bellOn ? 'bell' : 'bellOff')}</button>
     </div>`;
+  Island.place();                       // the orb's slot may have moved
 }
 function renderStrip() {
   const c = S().game.campaign;
@@ -155,7 +157,7 @@ function renderView(entering = false) {
   if (entering) fx.enter(root); else fx.glide(root, before, { hold: ui.flipHold || 0 });
   ui.flipHold = 0;
 }
-function renderAll(entering = false) { renderSide(); renderTop(); renderStrip(); renderView(entering); }
+function renderAll(entering = false) { renderSide(); renderTop(); renderStrip(); renderView(entering); Island.sync(); }
 
 let queued = false, deferred = false, pressing = false;
 function scheduleRender(kind) {
@@ -233,7 +235,8 @@ function tick() {
   pomoMoments(Date.now());
   const c = $('clock'); if (c) c.textContent = clockText();
   const s = $('status');
-  if (s) { const i = statusInfo(); if (i.cls !== lastStatusCls) renderTop(); else { s.lastElementChild.textContent = i.text; if (i.color) s.style.setProperty('--run', i.color); } }
+  if (s) { const i = statusInfo(); if (i.cls !== lastStatusCls) renderTop(); else s.lastElementChild.textContent = i.text; }
+  Island.tick();
   const v = VIEWS[ui.tab];
   if (v && v.tick && !document.hidden) v.tick($('view'));
 }
@@ -371,7 +374,6 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
   const k = e.key;
-  if (k === 'Enter' && t && t.id === 'status') { t.click(); return; }
   if (TAB_KEYS.includes(k)) { const tab = visibleTabs()[TAB_KEYS.indexOf(k)]; if (tab) { e.preventDefault(); go(tab); } return; }
   const map = {
     '0': () => go('settings'),
@@ -427,6 +429,7 @@ async function boot() {
   window.addEventListener('scroll', stick, { passive: true }); stick();
   matchMedia('(max-width: 760px)').addEventListener('change', () => renderSide());
   route();
+  Island.mount();
 
   if (!S().profile.onboarded) startOnboarding(() => { dayStart(); renderAll(); });
   if (/[?&]state=/.test(location.search)) {

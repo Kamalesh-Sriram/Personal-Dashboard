@@ -126,9 +126,10 @@ a { color: var(--accent-text); }
 :root[data-sidebar="hidden"] .icon-btn.menu-btn { display: inline-grid; }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
-/* The bar stays put while the page scrolls under it, on every screen size. */
+/* The top bar and the island under it stay put together while the page scrolls under them, on every screen size. */
+.topstack { position: sticky; top: 0; z-index: 25; }
 .top {
-  position: sticky; top: 0; z-index: 25;
+  position: relative;
   display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
   padding: max(14px, calc(env(safe-area-inset-top) + 8px)) max(clamp(14px, 3vw, 32px), env(safe-area-inset-right)) 10px max(clamp(14px, 3vw, 32px), env(safe-area-inset-left));
   background: #040507; border-bottom: 1px solid transparent; transition: background-color .15s, border-color .15s;
@@ -139,7 +140,7 @@ a { color: var(--accent-text); }
   background: rgb(4 5 7 / .9); border-bottom-color: var(--line);
   -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25);
 }
-.top-name { font: 700 clamp(20px, 2.4vw, 28px)/1.1 var(--font-display); letter-spacing: var(--name-track, -0.025em); text-transform: var(--name-case, none); margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.top-name { font: 700 clamp(20px, 2.4vw, 28px)/1.1 var(--font-display); letter-spacing: var(--name-track, -0.025em); text-transform: var(--name-case, none); min-width: 0; overflow-wrap: anywhere; }
 /* the level, always in view */
 .lv-chip { --rk: var(--accent); display: inline-flex; align-items: center; gap: 11px; padding: 2px 18px 2px 0; margin: 0; background: none; border: 0; border-right: 1px solid var(--line); border-radius: 0; color: var(--text); cursor: pointer; }
 .lv-n { display: inline-flex; align-items: baseline; gap: 5px; }
@@ -159,9 +160,6 @@ a { color: var(--accent-text); }
 .meta-v.status { display: flex; height: 1em; line-height: inherit; }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
 .status.live .status-dot { background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 22%, transparent); }
-/* a running timer: the dot takes the activity's own colour, in any theme */
-.status.run .status-dot { background: var(--run, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--run, var(--accent)) 22%, transparent); }
-.meta-v.status.run { height: auto; margin-bottom: -10px; padding: 6px 14px 9px; background: var(--bg); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-top: 0; border-radius: 0 0 16px 16px; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 45%, transparent); }
 .status.rest .status-dot { background: var(--info); }
 .top-actions { display: flex; gap: 6px; }
 
@@ -524,14 +522,12 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(36px); } }
 @keyframes toast-in { from { opacity: 0; transform: translateX(26px); } }
-@keyframes focus-in { from { opacity: 0; transform: scale(1.025); } }
 .modal-back { animation: fade .16s ease-out; }
 .modal { animation: pop-in .2s cubic-bezier(.2, .9, .3, 1.12); }
 .modal-back.out { opacity: 0; transition: opacity .13s ease-in; }
 .modal-back.out .modal { transform: scale(.97); transition: transform .13s ease-in; }
 .toast { animation: toast-in .22s cubic-bezier(.2, .8, .2, 1); }
 .toast.out { opacity: 0; transform: translateX(18px); transition: opacity .15s, transform .15s; }
-#focus.open { animation: focus-in .22s ease-out; }
 @media (max-width: 760px) { .modal { animation-name: sheet-in; } .side { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } }
 
 /* ticking a box: it swells, colour floods in from the centre, the tick draws itself */
@@ -666,3 +662,64 @@ html:has(#focus.open), body:has(#focus.open) { overflow: hidden; }
 /* the cycle ring is a map, not a control: its slices keep their width under the pointer */
 .ss-mapring .seg:not(.on):hover { stroke-width: 20; filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 60%, transparent)); }
 .pk-grp:disabled { cursor: default; opacity: 1; }
+
+/* ══ the assistant orb and the island (every tab) ══ */
+/* the top bar leaves this empty slot between the name and the clock; the one orb rests on it */
+.orb-slot { flex: none; width: 44px; height: 32px; margin: 0 auto; }
+@media (max-width: 760px) { .orb-slot { margin: 0 0 0 auto; } }
+.orb { position: absolute; left: 0; top: 0; z-index: 7; width: 96px; height: 96px; margin: -48px 0 0 -48px; padding: 0; border: 0; background: none; pointer-events: none; will-change: transform; transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.orb.spring { transition: transform var(--spring-ms) var(--spring); }
+.orb.snap { transition: none; }
+.orb canvas { display: block; width: 96px; height: 96px; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.orb-hit { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; pointer-events: auto; cursor: pointer; }
+.orb:focus-visible { outline: none; }
+.orb:focus-visible .orb-hit { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .orb:has(.orb-hit:hover) canvas { transform: scale(1.06); } }
+.orb:has(.orb-hit:active) canvas { transform: scale(.95); }
+
+/* the island: a thin bar under the top bar. Opening it pushes the page down. */
+.isl-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.isl-wrap.open { grid-template-rows: 1fr; }
+.isl-wrap:not(.open) { transition-duration: 220ms; }
+#top.stuck ~ .isl-wrap { background: linear-gradient(rgb(4 5 7 / .9) 55%, transparent); }
+.isl-clip { min-height: 0; overflow: hidden; padding: 0 max(clamp(14px, 3vw, 32px), env(safe-area-inset-right)) 0 max(clamp(14px, 3vw, 32px), env(safe-area-inset-left)); }
+.isl-pad { padding: 18px 0 8px; }
+.isl { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; max-width: 720px; margin: 0 auto; padding: 6px 8px 6px 14px; border-radius: 26px;
+  background: linear-gradient(180deg, rgb(255 255 255 / .05), transparent), #000; border: 1px solid color-mix(in srgb, var(--accent) 38%, rgb(255 255 255 / .05));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 22px -8px var(--accent-glow); opacity: 0; transition: opacity 180ms ease-out, border-color .15s; }
+.isl-wrap.open .isl { opacity: 1; }
+.isl:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.isl-orb { flex: none; width: 40px; height: 40px; }
+.isl-in { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; animation: isl-swap 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes isl-swap { from { opacity: 0; filter: blur(3px); transform: translateY(4px); } }
+/* his words, arriving one at a time: each fades and un-blurs in, 40ms after the last */
+.isl-txt { flex: 1; min-width: 0; margin: 0; font: 500 15px/1.35 var(--font-sans); letter-spacing: .005em; color: var(--text); }
+.isl-txt .w { display: inline-block; animation: word-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; animation-delay: calc(var(--i) * 40ms); }
+@keyframes word-in { from { opacity: 0; filter: blur(4px); } }
+.isl-go { flex: none; height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font: 500 13px var(--font-sans); cursor: pointer; transition: background-color .15s, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.isl-go:active { transform: scale(.97); }
+.isl-x { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 0; background: rgb(255 255 255 / .06); color: var(--text-2); cursor: pointer; transition: background-color .15s, color .15s, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.isl-x:active { transform: scale(.95); }
+.isl-x svg { width: 14px; height: 14px; }
+@media (hover: hover) { .isl-go:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); } .isl-x:hover { background: rgb(255 255 255 / .12); color: var(--text); } .isl-x.stop:hover { color: var(--bad); } .isl.run:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); } }
+.isl.run { cursor: pointer; }
+.isl-t { flex: 1; min-width: 0; font: 500 14px var(--font-sans); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.isl-t b { color: var(--text); font-weight: 500; }
+.isl-c { font: 600 20px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 16px var(--accent-glow); }
+
+/* a small voice: five bars that move like speech while a message arrives, breathe slowly after it, and keep a calm rhythm while a timer runs */
+.wave { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 16px; --wv: linear-gradient(180deg, var(--accent), oklch(from var(--accent) l c calc(h + 70))); }
+.wave i { width: 3px; height: 8px; border-radius: 2px; background: var(--wv); }
+.wave[data-s="talk"] i { animation: wv-talk var(--d) ease-in-out infinite; animation-delay: var(--o); }
+.wave[data-s="idle"] i { animation: wv-idle 3.2s ease-in-out infinite; animation-delay: var(--o); }
+.wave[data-s="run"] i { animation: wv-run 2.4s ease-in-out infinite; animation-delay: var(--o); }
+.wave i:nth-child(1) { --d: .62s; --o: -.1s; } .wave i:nth-child(2) { --d: .5s; --o: -.35s; } .wave i:nth-child(3) { --d: .7s; --o: -.2s; } .wave i:nth-child(4) { --d: .56s; --o: -.45s; } .wave i:nth-child(5) { --d: .66s; --o: -.05s; }
+.wave[data-s="idle"] i:nth-child(n), .wave[data-s="run"] i:nth-child(n) { --o: calc(var(--k, 0) * -.35s); }
+.wave i:nth-child(2) { --k: 1; } .wave i:nth-child(3) { --k: 2; } .wave i:nth-child(4) { --k: 3; } .wave i:nth-child(5) { --k: 4; }
+@keyframes wv-talk { 0%, 100% { height: 4px; } 22% { height: 15px; } 46% { height: 7px; } 70% { height: 16px; } }
+@keyframes wv-idle { 0%, 100% { height: 5px; } 50% { height: 9px; } }
+@keyframes wv-run { 0%, 100% { height: 6px; } 50% { height: 12px; } }
+
+/* the timer window grows out of the island and springs back into it: the layer is clipped to the island's rectangle (see island.js) */
+#focus > * { opacity: 0; transform: translateY(6px) scale(.98); transition: opacity 140ms ease-out, transform 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+#focus.shown > * { opacity: 1; transform: none; transition-delay: 90ms; }

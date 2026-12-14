@@ -5,13 +5,14 @@
    ══════════════════════════════════════════════════════════════════════ */
 import { S, save, touch } from './store.js';
 import * as E from './engine.js';
-import { registerActions, openModal, closeModal, toast, confirmDialog } from './ui.js';
+import { registerActions, runAction, openModal, closeModal, toast, confirmDialog } from './ui.js';
 import { icon } from './icons.js';
 import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, hmToMin, clamp, safeColor } from './util.js';
 import { ui, refresh } from './bus.js';
 import { notify, pushEvent } from './notify.js';
 import * as fx from './fx.js';
 import * as Pomo from './pomo.js';
+import * as Island from './island.js';
 import { renderSession, tickSession } from './session-view.js';
 import { channel, startTyping, toggle as toggleChannel } from './channel.js';
 
@@ -101,9 +102,9 @@ function renderFocus() {
 }
 function tickFocus() {
   // the session screen closes when its session ends, whatever is running then
-  if (focusPomo) { if (S().game.pomo) tickSession(document.getElementById('focus')); else closeFocus(); return; }
+  if (focusPomo) { if (S().game.pomo) tickSession(document.getElementById('focus')); else closeFocus(true); return; }
   const a = E.runningActivity();
-  if (!a) { closeFocus(); return; }
+  if (!a) { closeFocus(true); return; }
   const el = Date.now() - focusStart;
   const t = document.getElementById('focus-timer');
   if (!t) return;
@@ -123,16 +124,17 @@ function openFocus() {
   focusPomo = !!S().game.pomo;
   el.classList.toggle('pomo', focusPomo);
   if (focusPomo) renderSession(el); else renderFocus();
-  el.classList.add('open');
+  Island.openWindow(el);                       // the window grows out of the island
   clearInterval(focusInt);
   focusInt = setInterval(tickFocus, 250);
   tickFocus();
 }
-function closeFocus() {
+/** `stopped`: the timer is ending, so the window fades out; otherwise it springs back into the island. */
+function closeFocus(stopped = false) {
   clearInterval(focusInt); focusInt = null;
-  document.getElementById('focus').classList.remove('open');
+  Island.hideWindow(document.getElementById('focus'), stopped);
 }
-export const focusOpen = () => document.getElementById('focus').classList.contains('open');
+export const focusOpen = () => document.getElementById('focus').classList.contains('shown');
 
 function lockIn(cardId, taskId = null) {
   // started from a goal: no board card, the time goes to that goal task
@@ -361,8 +363,10 @@ function openEfficacy(date = today()) {
 
 registerActions({
   'lock.in': d => lockIn(d.card || null, d.task || null),
-  'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); const nx = nextUp(id); if (nx) toast(nx.line, '', { kind: 'good', ms: 9000, buttons: nx.buttons }); else toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
-  'focus.stop': () => { bailCheck(); closeFocus(); stopAndRate(); },
+  'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(true); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); const nx = nextUp(id); if (nx) toast(nx.line, '', { kind: 'good', ms: 9000, buttons: nx.buttons }); else toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
+  'focus.stop': () => { bailCheck(); closeFocus(true); stopAndRate(); },
+  // the island's stop button: a Pomodoro session has its own rating step on its screen, so it opens that instead
+  'island.stop': () => { const a = E.runningActivity(); if (!a) return; if (S().game.pomo) { runAction('focus.show'); return; } bailCheck(a.lastStart); closeFocus(true); stopAndRate(); },
   'focus.hide': () => closeFocus(),
   'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
   'focus.sub': d => {

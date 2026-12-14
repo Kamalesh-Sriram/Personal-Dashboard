@@ -7,6 +7,8 @@ import { S, save, touch } from './store.js';
 import * as E from './engine.js';
 import { registerActions, runAction, openModal, closeModal, toast, confirmDialog } from './ui.js';
 import { icon } from './icons.js';
+import { rollHtml, rollIn } from './roll.js';
+import { gaugeModel, partRows, roadModel, weekModel, mixHex } from './levelcalc.js';
 import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, hmToMin, clamp, safeColor } from './util.js';
 import { ui, refresh } from './bus.js';
 import { notify, pushEvent } from './notify.js';
@@ -439,108 +441,81 @@ registerActions({
 /* ══════════════════════ LEVEL: the window behind the top-bar badge ══════════════════════ */
 /* a picked column or point (the level week, the gym weeks, a lift chart) lets go when you click anywhere else */
 document.addEventListener('click', e => {
-  if (e.target.closest('.xw-col, .gym-week-bar, .lt-hit')) return;
-  document.querySelectorAll('.xw-col.sel, .gym-week-bar.sel, .lt-hit.sel').forEach(c => c.classList.remove('sel'));
-  document.querySelectorAll('.xw-plot.picking, .gym-weeks.picking, .lt-plot.picking').forEach(p => p.classList.remove('picking'));
+  if (e.target.closest('.gym-week-bar, .lt-hit')) return;
+  document.querySelectorAll('.gym-week-bar.sel, .lt-hit.sel').forEach(c => c.classList.remove('sel'));
+  document.querySelectorAll('.gym-weeks.picking, .lt-plot.picking').forEach(p => p.classList.remove('picking'));
 });
-/** Today's XP against yesterday's: the number and which way it went. */
-function xpCompare(lv) {
-  const t = lv.today.total, y = lv.days.length > 1 ? lv.days[lv.days.length - 2].total : 0, diff = t - y;
-  const dir = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
-  return `<div class="xp-cmp">
-      <div><span class="label">XP today</span><div class="xc-num ${t < 0 ? 'neg' : ''}">${xpSign(t)}<small>XP</small></div></div>
-      <div class="xc-trend ${dir}">${dir === 'flat' ? 'Level with yesterday' : `${icon(dir)}${xpSign(diff)} XP<small>vs yesterday</small>`}</div>
-    </div>`;
-}
-/* Each rank's colour as a two-stop gradient, the same in every theme. The second stop is an
- * analogous hue 30 to 60 degrees round the wheel and deeper than the first, so the blend
- * (done in OKLCH) stays clean instead of passing through grey. The line is a warm or cool
- * colour opposite the pair, so it reads over the columns. */
-const RANK_PAIRS = {
-  '#9aa7b4': ['#B7C4D8', '#5A67A8', '#F2B24C'],   // Novice: silver into slate indigo
-  '#4ade80': ['#4ADE80', '#0E9F8E', '#F2B24C'],   // Apprentice: green into teal
-  '#38bdf8': ['#38BDF8', '#5B4BF5', '#F2B24C'],   // Expert: sky into indigo
-  '#a78bfa': ['#A78BFA', '#C935B4', '#F2C14C'],   // Elite: violet into magenta
-  '#ff5d73': ['#FF6A5C', '#C41E3A', '#F2C14C'],   // Master: coral red into crimson
-  '#f2c14c': ['#F7D774', '#C08A1E', '#38BDF8'],   // Grand Master: gold, pale into deep
-  '#f5b544': ['#F7D774', '#C08A1E', '#38BDF8']    // the old amber reads as gold too
-};
-function rankGrad(color) {
-  const hex = String(color || '').trim().toLowerCase(), m = /^#([0-9a-f]{6})$/.exec(hex);
-  if (RANK_PAIRS[hex]) { const [c1, c2, ln] = RANK_PAIRS[hex]; return { c1, c2, ln }; }
-  if (!m) return { c1: '#38BDF8', c2: '#5B4BF5', ln: '#F2B24C' };
-  // a colour of your own: pair it the same way
-  const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255);
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn, sat = dd ? dd / (1 - Math.abs(2 * l - 1)) : 0;
-  const h = ((!dd ? 220 : mx === r ? 60 * (((g - b) / dd) % 6) : mx === g ? 60 * ((b - r) / dd + 2) : 60 * ((r - g) / dd + 4)) + 360) % 360;
-  const warm = h < 75 || h > 300;
-  return { c1: hex, c2: `hsl(${Math.round((h + (warm ? -40 : 50) + 360) % 360)} ${sat < .25 ? 40 : 78}% 50%)`, ln: warm ? '#38BDF8' : '#F2B24C' };
-}
-const xpSign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString();
-/** The last seven days as columns, with the seven-day average drawn over them as a line,
- *  and when level 100 falls at this week's pace. Tap a column for its XP. */
-function xpWeek(lv) {
-  const by = Object.fromEntries(lv.days.map(x => [x.d, x.total])), t = today();
-  const avgTo = d => { const v = []; for (let i = 0; i < 7; i++) { const k = addDays(d, -i); if (k in by) v.push(by[k]); } return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(t, i - 6); return { d, v: d in by ? by[d] : null, avg: d in by ? avgTo(d) : null }; });
-  const avg = avgTo(t) || 0, prev = avgTo(addDays(t, -7));
-  const vals = week.flatMap(x => x.v == null ? [] : [x.v, x.avg]);
-  const lo = Math.min(0, ...vals), hi = Math.max(1, ...vals) * 1.18, pos = v => (v - lo) / (hi - lo) * 100;
-  const pts = week.map((x, i) => x.avg == null ? null : [i * 100 + 50, 100 - pos(x.avg)]).filter(Boolean);
-  // a Catmull-Rom curve through the points, as cubic Béziers
-  const path = pts.map((p, i) => { if (!i) return `M${p[0]},${p[1].toFixed(2)}`;
-    const a = pts[i - 2] || pts[i - 1], b = pts[i - 1], c = p, d = pts[i + 1] || p;
-    return `C${b[0] + (c[0] - a[0]) / 6},${(b[1] + (c[1] - a[1]) / 6).toFixed(2)} ${c[0] - (d[0] - b[0]) / 6},${(c[1] - (d[1] - b[1]) / 6).toFixed(2)} ${c[0]},${c[1].toFixed(2)}`; }).join(' ');
-  const trend = prev == null || Math.round(avg) === Math.round(prev) ? '' : `<em class="${avg > prev ? 'up' : 'down'}">${icon(avg > prev ? 'up' : 'down')}${xpSign(avg - prev)}</em>`;
-  // level 100 at this week's pace
-  const left = Math.max(0, E.levelStart(E.LEVEL_MAX) - lv.xp);
-  let eta;
-  if (lv.level >= E.LEVEL_MAX) eta = 'You have reached level 100.';
-  else if (avg <= 0) eta = 'At this rate, you will not reach level 100.';
-  else { const n = Math.ceil(left / avg);
-    eta = `At this rate, you will reach level 100 in <b>${n > 365 ? `${(n / 365).toFixed(1)} years` : `${n} ${n === 1 ? 'day' : 'days'}`}</b>, around ${fmtDate(addDays(t, n), { month: 'long', year: 'numeric' })}.`; }
-  const g = rankGrad(lv.rank.cur.color);
-  return `<div class="xw" style="--c1:${g.c1};--c2:${g.c2};--ln:${g.ln}">
-      <div class="xw-head"><span class="label"><i class="xw-key"></i>Weekly average</span><div class="xw-num">${xpSign(avg)}<small>XP a day</small>${trend}</div></div>
-      <div class="xw-plot">
-        ${lo < 0 ? `<div class="xw-zero" style="bottom:${pos(0)}%"></div>` : ''}
-        ${week.map((x, i) => x.v == null ? `<div class="xw-col"></div>` : `<button type="button" class="xw-col${x.d === t ? ' now' : ''}" style="--d:${i}" data-act="xw.pick" aria-label="${esc(fmtDate(x.d))}: ${xpSign(x.v)} XP">
-            <i class="gbar${x.v < 0 ? ' neg' : ''}" style="bottom:${pos(Math.min(0, x.v))}%;height:${Math.max(1.5, Math.abs(pos(x.v) - pos(0)))}%"></i>
-            <b class="xw-val" style="bottom:${pos(Math.max(0, x.v))}%">${xpSign(x.v)} XP</b></button>`).join('')}
-        ${pts.length > 1 ? `<svg viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" vector-effect="non-scaling-stroke"/></svg>` : ''}
-        ${week.map((x, i) => x.avg == null ? '' : `<span class="xw-pt" style="--d:${i};left:${(i + .5) / 7 * 100}%;bottom:${pos(x.avg)}%"></span>`).join('')}
-      </div>
-      <div class="xw-days">${week.map(x => `<span class="${x.d === t ? 'now' : ''}">${x.d === t ? 'Today' : fmtDate(x.d, { weekday: 'short' })}</span>`).join('')}</div>
-      <div class="xw-eta">${eta}</div>
-    </div>`;
-}
+const xpSign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('en-GB');
 const LV_PARTS = [['mission', 'Mission'], ['habits', 'Habits kept'], ['linked', 'Linked habits'], ['deep', 'Deep work'], ['milestones', 'Milestones'], ['tasks', 'Tasks'], ['result', 'Day result']];
-export function openLevel() {
-  const st = S(), lv = E.levelState();
-  const ranks = [...st.settings.ranks].sort((a, b) => (a.lv || 1) - (b.lv || 1));
-  const parts = LV_PARTS.filter(([k]) => lv.today.parts[k] !== 0);
-  openModal({
-    title: `Level ${lv.level}`, cancel: 'Close', wide: true,
-    left: `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns XP</button>`,
-    body: `<div class="lv-hero" style="--rk:${safeColor(lv.rank.cur.color, 'var(--accent)')}">
-        <div class="lv-badge"><span>LV</span><b>${lv.level}</b></div>
-        <div class="grow"><div class="lv-rank">${esc(lv.rank.cur.name)}</div>
-          <div class="lv-bar" style="height:5px;margin:10px 0 7px"><i style="width:${lv.pct}%"></i></div>
-          <div class="row between small muted"><span>${lv.level >= E.LEVEL_MAX ? 'The top level' : `${lv.into} of ${lv.need} XP to level ${lv.level + 1}`}</span><span>${lv.xp.toLocaleString()} XP in total</span></div></div>
-      </div>
-      ${xpCompare(lv)}
-      <div><div class="label" style="margin-bottom:6px">Where today's XP came from</div>
-        <div class="row wrap">${parts.map(([k, n]) => `<span class="pill ${lv.today.parts[k] < 0 ? 'bad' : ''}">${n} ${lv.today.parts[k] > 0 ? '+' : ''}${lv.today.parts[k]}</span>`).join('') || '<span class="muted">Nothing yet today.</span>'}</div></div>
-      <div><div class="label" style="margin-bottom:6px">Last week</div>${xpWeek(lv)}</div>
-      <div><div class="label" style="margin-bottom:6px">Ranks</div>
-        <div class="lv-ranks">${ranks.map((r, i) => { const to = ranks[i + 1] ? ranks[i + 1].lv - 1 : E.LEVEL_MAX, on = r === lv.rank.cur, past = lv.level > to;
-          return `<div class="${on ? 'on' : past ? 'past' : ''}" style="--rk:${safeColor(r.color, 'var(--accent)')}"><b>${esc(r.name)}</b><span>${r.lv === to ? `level ${r.lv}` : `levels ${r.lv} to ${to}`}</span></div>`; }).join('')}</div></div>`
+let lvOpens = 0;   // rolling digits remember what they last showed; a fresh key per open makes each open roll up from zero
+/** Today's XP against yesterday's: the number and which way it went. */
+function xpCompare(lv, k) {
+  const t = lv.today.total, y = lv.days.length > 1 ? lv.days[lv.days.length - 2].total : 0, diff = t - y;
+  const dir = diff > 0 ? 'up' : 'down';
+  return `<div class="lw-today"><div><span class="k">XP today</span><b class="lw-big ${t < 0 ? 'neg' : ''}">${rollHtml('lvx' + k, xpSign(t))}<small>XP</small></b></div>
+      ${diff ? `<span class="md ${dir === 'up' ? 'up' : 'dn'}">${icon(dir)}${xpSign(diff)} XP<span>vs yesterday</span></span>` : '<span class="md">Level with yesterday</span>'}</div>`;
+}
+const polar = (a, r) => [130 + Math.cos(a * Math.PI / 180) * r, 130 + Math.sin(a * Math.PI / 180) * r].map(v => v.toFixed(1));
+function lvGauge(lv, cur, next) {
+  const g = gaugeModel({ pct: lv.pct, from: lv.rank.from, to: lv.rank.to, level: lv.level }, cur, next);
+  let bars = '', glow = '', pts = '', dots = '', sd = 5;
+  for (const b of g.bars) {
+    const [x0, y0] = polar(b.a, b.long ? 98 : 104), [x1, y1] = polar(b.a, 118), l = `x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"`;
+    const col = b.tip ? '#fff' : b.on ? b.color : 'rgba(200,212,255,.09)';
+    bars += `<line ${l} class="${b.on ? 'on' : ''}" style="--i:${b.i}" stroke="${col}" stroke-width="4.5"/>`;
+    if (b.on) glow += `<line ${l} stroke="${col}" stroke-width="6"/>`;
+  }
+  dots = g.dots.map(d => { const [x, y] = polar(d.a, 84);
+    return d.state === 'kept' ? `<circle cx="${x}" cy="${y}" r="3" fill="${cur}" style="filter:drop-shadow(0 0 4px ${cur})"><title>Level ${d.level}</title></circle>`
+      : d.state === 'now' ? `<circle class="pulse" cx="${x}" cy="${y}" r="4.5" fill="none" stroke="${cur}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="4.5" fill="#fff" style="filter:drop-shadow(0 0 6px ${cur})"><title>Level ${d.level}, now</title></circle>`
+      : `<circle cx="${x}" cy="${y}" r="2.5" fill="none" stroke="${cur}" stroke-opacity=".4" stroke-width="1.2"><title>Level ${d.level}</title></circle>`; }).join('');
+  const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // fixed seed: the specks sit the same every open
+  if (g.lit) for (let i = 0; i < 18; i++) { const [x, y] = polar(120 + 300 * (g.lit / 60) * rnd(), 111 + (rnd() - .5) * 30);
+    pts += `<circle class="pt" cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" fill="${mixHex(cur, '#ffffff', .4)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-delay:-${(rnd() * 4).toFixed(1)}s"/>`; }
+  return `<svg viewBox="0 0 260 260" role="img" aria-label="${lv.into} of ${lv.need} XP to level ${lv.level + 1}"><g class="glow">${glow}</g>${bars}${dots}${pts}</svg>`;
+}
+function lvWeek(lv) {
+  const t = today(), { week, lo, hi } = weekModel(lv.days, t, addDays), W = 520, top = 24, bot = 140, cw = W / 7, bw = 28;
+  const y = v => bot - (v - lo) / (hi - lo) * (bot - top), y0 = y(0), dayY = bot + (lo < 0 ? 34 : 20);
+  const have = week.filter(x => x.avg != null);
+  let s = `<defs><linearGradient id="lwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset=".55" stop-color="var(--accent)" stop-opacity=".3"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
+    <linearGradient id="lwt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:oklch(from var(--accent) l c calc(h + 70))"/><stop offset=".3" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
+    <linearGradient id="lwn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--bad)"/><stop offset="1" stop-color="var(--bad)" stop-opacity="0"/></linearGradient></defs>`;
+  week.forEach((x, i) => {
+    const c = cw * i + cw / 2, rest = E.isRest(x.d);
+    if (i) s += `<line x1="${cw * i}" y1="${top - 10}" x2="${cw * i}" y2="${dayY - 10}" stroke="rgba(200,212,255,.06)"/>`;
+    if (rest || x.v == null) s += `<text x="${c}" y="${y0 - 6}" text-anchor="middle" class="d">${rest ? 'Rest' : 'None'}</text>`;
+    else { const neg = x.v < 0, h = Math.max(2, Math.abs(y(x.v) - y0));
+      s += `<rect x="${c - bw / 2}" y="${(neg ? y0 : y0 - h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="2" fill="url(#${neg ? 'lwn' : x.today ? 'lwt' : 'lwg'})" style="--i:${i}"/>
+        <text x="${c}" y="${(neg ? y(x.v) + 15 : Math.min(y0 - h, y(x.avg)) - 8).toFixed(1)}" text-anchor="middle" class="${x.today ? 't' : ''}">${xpSign(x.v)}</text>`; }
+    s += `<text x="${c}" y="${dayY}" text-anchor="middle" class="d ${x.today ? 't' : ''}">${x.today ? 'Today' : fmtDate(x.d, { weekday: 'short' })}</text>`;
   });
+  const at = x => `${(cw * week.indexOf(x) + cw / 2).toFixed(1)},${y(x.avg).toFixed(1)}`;
+  if (have.length) s += `<g class="avg"><polyline points="${have.map(at).join(' ')}" fill="none" stroke="var(--dial-rival, #F2B24C)" stroke-width="1.5" stroke-dasharray="3 4"/>${have.map(x => `<circle cx="${at(x).split(',')[0]}" cy="${at(x).split(',')[1]}" r="2.6" fill="#000" stroke="var(--dial-rival, #F2B24C)" stroke-width="1.4"/>`).join('')}</g>`;
+  return `<svg class="lw-wk" viewBox="0 0 ${W} ${dayY + 8}" role="img" aria-label="XP over the last seven days with the seven-day average">${s}</svg>`;
+}
+export function openLevel() {
+  const st = S(), lv = E.levelState(), k = ++lvOpens, rk = lv.rank, cur = safeColor(rk.cur.color, '#38BDF8'), next = rk.next ? safeColor(rk.next.color, cur) : null;
+  const rows = partRows(lv.today.parts, LV_PARTS), road = roadModel(st.settings.ranks, lv.level, E.LEVEL_MAX), top = lv.level >= E.LEVEL_MAX;
+  const m = openModal({
+    title: `Level ${lv.level}`, cancel: '', footer: '', wide: true,
+    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns XP</button>`); rollIn(f, { fromZero: true }); },
+    body: `<div class="lw-g" style="--rk:${cur}">
+        <div><div class="lw-gauge">${lvGauge(lv, cur, next)}<div class="lw-c"><span class="k">Level</span><b>${rollHtml('lvn' + k, lv.level)}</b><span class="rk">${esc(rk.cur.name)}</span></div></div>
+          <div class="lw-two"><div><span class="k">${top ? 'The top level' : `To level ${lv.level + 1}`}</span>${top ? '' : `<b>${rollHtml('lvi' + k, lv.into.toLocaleString('en-GB'))}<small>of ${lv.need.toLocaleString('en-GB')} XP</small></b>`}</div>
+            <div><span class="k">In total</span><b>${rollHtml('lvt' + k, lv.xp.toLocaleString('en-GB'))}<small>XP</small></b></div></div></div>
+        <div>${xpCompare(lv, k)}
+          <div class="lw-sec"><div class="lw-l">Where today's XP came from</div>
+            ${rows.map((r, i) => `<div class="lp ${r.neg ? 'neg' : ''}" style="--i:${i}"><span class="n">${r.name}</span><span class="tr"><i style="width:${(r.share * 100).toFixed(1)}%"></i></span><b>${xpSign(r.v)}</b></div>`).join('') || '<div class="lw-none">Nothing yet today.</div>'}</div>
+          <div class="lw-sec"><div class="lw-l">Last week<span class="meta"><i></i>7-day average</span></div>${lvWeek(lv)}</div>
+        </div>
+      </div>
+      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${safeColor(r.color, 'var(--accent)')};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level ${lo}` : `levels ${lo} to ${hi}`}</span></div>`).join('')}</div></div></div>`
+  });
+  return m;
 }
 registerActions({
   'level.open': () => openLevel(),
-  // a column of the week tapped: show its XP above it (tap again to hide)
-  'xw.pick': (d, e, el) => { const on = !el.classList.contains('sel'); el.parentElement.querySelectorAll('.xw-col.sel').forEach(c => c.classList.remove('sel')); el.classList.toggle('sel', on); el.parentElement.classList.toggle('picking', on); },
   'level.settings': () => { closeModal(); ui.settingsTab = 'game'; location.hash = '#/settings'; refresh(); }
 });
 

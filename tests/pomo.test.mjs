@@ -661,6 +661,17 @@ test('ringSegments lays out the ladder like the mockup', () => {
   assert.ok(Math.abs(s[0].to - 50 / 190) < 1e-9);
 });
 
+test('ringSegments with single shows only the current ladder block, in its step colour', () => {
+  const p = sess(ladderPlan(), [
+    fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),
+    { ...fphase(t0 + 60 * MIN, 40, { step: 1 }), end: null }
+  ]);
+  const s = ringSegments(p, t0 + 78.5 * MIN, { single: true });
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].k, s[0].ci, s[0].from, s[0].to, s[0].state], ['f', 1, 0, 1, 'cur']);
+  assert.ok(Math.abs(s[0].left - 0.5375) < 1e-9);
+});
+
 test('ringSegments marks an overrun break', () => {
   const p = sess(ladderPlan(), [
     fphase(t0, 50, { step: 0 }), bphase(t0 + 50 * MIN, 10),

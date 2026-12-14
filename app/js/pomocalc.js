@@ -91,17 +91,18 @@ export function pomoAlerts(p, now, { graceMin = 2, next = '', comboText = '' } =
 }
 
 /** The session ring as arcs: a ladder is one cycle of steps and breaks sized by the plan, a preset one arc for the open phase.
-    from/to are fractions of the ring clockwise from the top; ci is the block colour 0..4 (-1 for breaks). */
-export function ringSegments(p, now) {
+    from/to are fractions of the ring clockwise from the top; ci is the block colour 0..4 (-1 for breaks).
+    single: a ladder too shows only the current phase (where the cycle map sits beside it). */
+export function ringSegments(p, now, { single: one = false } = {}) {
   const { plan, phases } = p, clock = phaseClock(p, now);
   const state = (ph, i) => !ph ? 'ahead' : ph.k === 'b' && ph.over ? 'over' : ph.end != null ? 'done' : i === clock.index ? 'cur' : 'ahead';
   const leftOf = ph => ph && ph.end == null && !(ph.k === 'b' && ph.over) && ph.planMs ? clock.leftMs / ph.planMs : 0;
   const single = () => {                         // the current phase alone, as one full arc
     const i = clock.index, ph = phases[i];
     if (!ph) return [];
-    return [{ k: ph.k, ci: ph.k === 'f' ? (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5 : -1, from: 0, to: 1, state: state(ph, i), left: leftOf(ph), open: true }];
+    return [{ k: ph.k, ci: ph.k !== 'f' ? -1 : plan.kind === 'ladder' ? (ph.step || 0) % 5 : (phases.slice(0, i + 1).filter(x => x.k === 'f').length - 1) % 5, from: 0, to: 1, state: state(ph, i), left: leftOf(ph), open: true }];
   };
-  if (plan.kind !== 'ladder') return single();
+  if (plan.kind !== 'ladder' || one) return single();
   const parts = plan.steps.flatMap((m, s) => s ? [{ k: 'b', m: plan.ladderBrk }, { k: 'f', m, s }] : [{ k: 'f', m, s }]);
   const total = parts.reduce((a, x) => a + x.m, 0);
   const start = phases.findLastIndex(ph => ph.k === 'f' && ph.step === 0);

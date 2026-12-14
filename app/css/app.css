@@ -131,7 +131,7 @@ a { color: var(--accent-text); }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 /* The top bar and the island under it stay put together while the page scrolls under them, on every screen size. */
-.topstack { position: sticky; top: 0; z-index: 25; }
+.topstack { position: sticky; top: 0; z-index: 25; pointer-events: none; }   /* only the bar, the strip tab and the island pill take clicks; the rest lets them through to the page */
 .top {
   position: relative;
   display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
@@ -167,7 +167,7 @@ a { color: var(--accent-text); }
 .strip-clip { min-height: 0; }
 /* the full-width boxes let clicks through to the page scrolled under them; only the pill and tab take them */
 #strip, .isl-wrap { pointer-events: none; }
-.strip, .isl { pointer-events: auto; }
+.top, .strip, .isl { pointer-events: auto; }
 .strip { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 18px; width: fit-content; max-width: min(560px, calc(100% - 28px)); margin: -1px auto 0; padding: 8px 18px 12px; overflow: hidden; background: #040507; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px;
   transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), opacity 280ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
 #strip.tucked .strip { transform: translateY(-100%); opacity: 0; visibility: hidden; transition-duration: 240ms, 240ms, 0s; transition-delay: 0s, 0s, 240ms; }

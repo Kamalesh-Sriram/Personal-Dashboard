@@ -34,7 +34,7 @@ function box(m, a) {
       ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
       <button class="isl-x" data-act="island.dismiss" aria-label="Dismiss the message">${icon('x')}</button>`;
   }
-  return `<b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>`;      // only the time: the name is in the aria-label, Stop is in the timer window
+  return `<span class="isl-n" aria-hidden="true">${esc(E.runningTaskName(a) || a.name)}</span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>`;      // the task (or activity) at the top of the page, then the time; Stop is in the timer window
 }
 
 /** Bring the island in line with the state: call after anything that could change what is running or said. */
@@ -70,11 +70,20 @@ export function sync() {
    Measured with the width left to the content, then set as a number so CSS can transition it. */
 let compact = false;
 const wantCompact = () => !!$('isl')?.classList.contains('run') && scrollY > COMPACT_AT;
+const NAME_MS = 120;              // the name fades out before the island narrows, and in after it has grown back
+let nameT = 0, faded = false;
 function fit(instant) {
   const isl = $('isl'); if (!isl) return;
-  const c = wantCompact();
+  const c = wantCompact(), anim = !instant && animates();
+  clearTimeout(nameT);
+  if (c && c !== compact && anim && !faded) {                         // compacting: the name goes first, then the width
+    faded = true; isl.classList.add('name-off'); nameT = setTimeout(() => fit(false), NAME_MS); return;
+  }
+  faded = false;
   const flip = c !== compact; compact = c;
   isl.classList.toggle('compact', c);
+  if (c || !flip || !anim) isl.classList.toggle('name-off', c);
+  else nameT = setTimeout(() => isl.classList.remove('name-off'), 260);   // growing: the name returns once the width is there
   const prev = isl.dataset.w, z = fx.zoom();
   isl.style.transition = 'none'; isl.style.width = 'max-content';
   const natural = isl.getBoundingClientRect().width / z;
@@ -184,7 +193,7 @@ export function mount() {
     root.style.setProperty('--topstack-h', $('topstack').offsetHeight + 'px'); place('keep'); };
   new ResizeObserver(measure).observe($('topstack'));
   addEventListener('resize', () => { fit(true); place('keep'); });
-  addEventListener('scroll', () => { if (wantCompact() !== compact) fit(false); }, { passive: true });
+  addEventListener('scroll', () => { const c = wantCompact(); if (faded ? !c : c !== compact) fit(false); }, { passive: true });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape
     if (e.key === 'Escape' && $('focus').classList.contains('shown') && !modalOpen()) { e.preventDefault(); runAction('focus.hide'); }

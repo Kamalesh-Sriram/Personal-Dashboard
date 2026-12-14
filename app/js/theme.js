@@ -8,7 +8,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 import { S } from './store.js';
 import { onColor, safeColor, clamp, hexToRgb } from './util.js';
-import { BG_KEYS, checkBgFile, videoShouldPlay } from './bgmedia.js';
+import { BG_KEYS, checkBgFile, videoShouldPlay, keepOriginal } from './bgmedia.js';
 
 export const ACCENTS = [
   ['Cyan', '#2BD4F0'], ['Gold', '#E0B25A'], ['Ember', '#F2793A'], ['Vision blue', '#2F7BFF'],
@@ -69,6 +69,7 @@ export function applyTheme() {
   root.dataset.bg = on ? 'on' : 'off';
   root.style.setProperty('--bg-dim', String(clamp(s.bg.dim, 35, 95) / 100));
   root.style.setProperty('--bg-blur', clamp(s.bg.blur, 0, 30) + 'px');
+  root.dataset.bgblur = clamp(s.bg.blur, 0, 30) > 0 ? 'on' : '0';
   root.style.setProperty('--glass', clamp(s.bg.glass, 55, 100) + '%');
   const bg = document.getElementById('bg');
   if (bg) {
@@ -79,7 +80,7 @@ export function applyTheme() {
         v = document.createElement('video');
         v.muted = v.loop = v.playsInline = v.autoplay = true;
         v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-        v.addEventListener('loadeddata', syncBgVideo);
+        ['loadeddata', 'pause', 'stalled', 'ended'].forEach(e => v.addEventListener(e, syncBgVideo));   // the browser can pause or stall it on its own (power saving, a hidden window): start it again while it should play
         bg.appendChild(v);
       }
       if (v.getAttribute('src') !== bgUrl) v.src = bgUrl;
@@ -103,10 +104,12 @@ export function applyTheme() {
 export function syncBgVideo() {
   const v = document.querySelector('#bg video'); if (!v) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (videoShouldPlay({ hidden: document.hidden, motionOff: reduced || document.documentElement.dataset.motion === 'off' })) v.play().catch(() => {});
+  if (videoShouldPlay({ hidden: document.hidden, motionOff: reduced || document.documentElement.dataset.motion === 'off' })) { if (v.paused || v.ended) v.play().catch(() => {}); }
   else { v.pause(); if (document.hidden === false) v.currentTime = 0; }
 }
 document.addEventListener('visibilitychange', syncBgVideo);
+addEventListener('pageshow', syncBgVideo);
+addEventListener('focus', syncBgVideo);
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncBgVideo);
 
 /* ── IndexedDB: one tiny key/value store for device-local assets ── */
@@ -162,6 +165,12 @@ export async function setBgImage(file) {
   let bmp;
   try { bmp = await createImageBitmap(file); }
   catch { throw new Error('This device could not open that image. It may be too large for its memory. Try a smaller copy.'); }
+  if (keepOriginal(file, bmp)) {                       // as sharp as it came: no resampling, no re-encode
+    if (bmp.close) bmp.close();
+    await kv('readwrite', s => s.put(file, BG_KEYS.image));
+    await kv('readwrite', s => s.delete(BG_KEYS.video));
+    return loadBgImage();
+  }
   const scale = Math.min(1, bgTargetPx() / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale);
@@ -170,7 +179,7 @@ export async function setBgImage(file) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   if (bmp.close) bmp.close();
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/webp', 0.95));
   if (!blob) throw new Error('This browser could not process that image.');
   await kv('readwrite', s => s.put(blob, BG_KEYS.image));
   await kv('readwrite', s => s.delete(BG_KEYS.video));

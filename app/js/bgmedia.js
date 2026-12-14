@@ -21,3 +21,6 @@ export function checkBgFile(file) {
 }
 /** A video plays only while the page is visible and motion is allowed; otherwise it rests on its first frame. */
 export const videoShouldPlay = ({ hidden, motionOff }) => !hidden && !motionOff;
+/** A JPEG, PNG, WebP or AVIF of at most 40 MB and 7680 px a side is stored untouched; anything else is re-encoded smaller. */
+export const keepOriginal = (file, { width, height }) =>
+  /^image\/(jpeg|png|webp|avif)$/.test(file.type) && file.size <= 40 * 1024 * 1024 && Math.max(width, height) <= 7680;

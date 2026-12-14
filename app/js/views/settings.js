@@ -65,7 +65,7 @@ function lookHtml() {
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Background</span></div>
       ${row('Image or video', 'Stays on this device only: it is never uploaded or synced. Location data in a photo is stripped. A video plays muted on a loop and pauses when you leave the page.',
-        `<div class="row wrap"><label class="btn sm">${icon('image')} ${hasBgImage() ? 'Replace' : 'Choose file'}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" data-change="set.bgFile" hidden></label>
+        `<div class="row wrap"><label class="btn sm">${icon('image')} ${hasBgImage() ? 'Replace' : 'Choose file'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" data-change="set.bgFile" hidden></label>
           ${hasBgImage() ? `<button class="btn sm danger" data-act="set.bgClear">Remove</button>` : ''}</div>`)}
       ${hasBgImage() ? `
         ${row('Show it', '', toggle('settings.bg.on', s.bg.on))}

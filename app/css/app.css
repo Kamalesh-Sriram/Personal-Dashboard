@@ -34,7 +34,9 @@ a { color: var(--accent-text); }
 
 /* ── background image + scrim ── */
 #bg, #scrim { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
-#bg { background-size: cover; background-position: center; filter: blur(var(--bg-blur)); transform: scale(1.04); overflow: hidden; }
+#bg { background-size: cover; background-position: center; overflow: hidden; }
+/* a blur needs the picture scaled up to hide its soft edge; at 0 blur nothing resamples it */
+:root:not([data-bgblur="0"]) #bg { filter: blur(var(--bg-blur)); transform: scale(1.04); }
 #bg video { width: 100%; height: 100%; object-fit: cover; display: block; }
 #scrim { background: rgba(var(--bg-rgb), var(--bg-dim)); }
 :root[data-bg="on"] #bg, :root[data-bg="on"] #scrim { display: block; }
@@ -721,6 +723,9 @@ html:has(#focus.open) { overflow: hidden; }
 .isl-x svg { width: 14px; height: 14px; }
 @media (hover: hover) { .isl-go:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); } .isl-x:hover { background: rgb(255 255 255 / .12); color: var(--text); } .isl.run:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); } }
 .isl.run { cursor: pointer; }
+.isl-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px var(--font-sans); color: var(--text); transition: opacity 120ms ease-out; }
+.isl.name-off .isl-n { opacity: 0; }
+.isl.compact .isl-n { display: none; }
 .isl-c { margin-left: auto; font: 600 20px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 16px var(--accent-glow); }
 
 /* a small voice: five bars that move like speech while a message arrives, breathe slowly after it, and keep a calm rhythm while a timer runs */

@@ -4,6 +4,7 @@
      node tools/demo-state.mjs > demo-backup.json
 
    then Settings > Data > Import backup. Everything in it is made up. */
+import { DEFAULT_COLUMNS } from '../app/js/store.js';
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const day = off => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + off); return d; };
@@ -93,6 +94,7 @@ const cards = {
   week: [card('card-7', 'Literature table update', 'Thesis', 60), card('card-8', 'Tax paperwork', 'Admin', 45, { deadline: ymd(day(6)) }), card('card-9', 'Clean up project repo', 'Client', 40)],
   someday: [card('card-10', 'Read the new review paper', 'Thesis', 60), card('card-11', 'Plan the spring trip', null, 30)],
   waiting: [card('card-12', 'Feedback from Anna on chapter 2', 'Thesis', null)],
+  reminder: [card('card-15', 'Call the dentist about the invoice', 'Health', 5), card('card-16', 'Renew the domain name', 'Admin', 10, { deadline: ymd(day(12)) })],
   done: [card('card-13', 'Backup the laptop', 'Admin', 15, { doneAt: T }), card('card-14', 'Morning review', null, 10, { doneAt: T })]
 };
 
@@ -100,10 +102,7 @@ const state = {
   v: 5,
   profile: { name: 'Headquarters', owner: '', onboarded: true, createdAt: ymd(day(-DAYS)) },
   settings: { accent: '#2BD4F0', theme: 'dark', targets: { hours: 6, tasks: 4 }, window: { start: '07:00', end: '23:00' } },
-  columns: [
-    { id: 'today', name: 'Today', color: '#2BD4F0' }, { id: 'soon', name: 'Next 48h', color: '#F26D63' }, { id: 'week', name: 'This week', color: '#F0A44B' },
-    { id: 'someday', name: 'Someday', color: '#8B7CF6' }, { id: 'waiting', name: 'Waiting on', color: '#56CFB2' }, { id: 'done', name: 'Done', color: '#72726D' }
-  ],
+  columns: DEFAULT_COLUMNS,
   cards, tags, activities, habits,
   goals: [
     { id: 'goal-1', name: 'Hand in the thesis', deadline: ymd(day(47)), color: '#8B7CF6', milestones: [

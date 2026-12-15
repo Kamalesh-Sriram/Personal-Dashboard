@@ -663,20 +663,20 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .lt-h { display: flex; align-items: center; gap: 8px; }
 .lt-sel { height: 34px; flex: 1; min-width: 0; font-weight: 600; }
 .lt-h .btn { flex: none; white-space: nowrap; }
-.lt-ms { display: inline-flex; align-self: flex-start; margin-top: -4px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
-.lt-ms button { padding: 4px 11px; border: 0; border-radius: 999px; background: none; color: var(--text-3); font: 600 11.5px/1.2 var(--font-sans); cursor: pointer; transition: color .15s, background-color .15s; }
+.lt-ms { display: inline-flex; flex-wrap: wrap; gap: 2px; align-self: flex-start; margin-top: -4px; padding: 3px; border-radius: 10px; background: #050608; border: 1px solid var(--line); }
+.lt-ms button { border: 0; border-radius: 7px; padding: 5px 11px; font: 500 12px var(--font-sans); color: var(--text-2); background: transparent; cursor: pointer; transition: color .15s, background-color .15s; }
 .lt-ms button:hover { color: var(--text-2); }
-.lt-ms button.on { background: var(--card-3, var(--card-2)); color: var(--text); }
+.lt-ms button.on { background: linear-gradient(180deg, var(--card-3), var(--card-2)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 1px 2px rgb(0 0 0 / .5); color: var(--text); }
 .lt-chart { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: 210px auto; column-gap: 10px; row-gap: 8px; margin-top: 14px; }
 .lt-y { position: relative; }
 .lt-y span { position: absolute; right: 0; transform: translateY(50%); font: 500 10.5px/1 var(--font-mono); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lt-y .lt-unit { top: -18px; bottom: auto; transform: none; font-family: var(--font-sans); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 9.5px; }
+.lt-y .lt-unit { top: -18px; bottom: auto; transform: none; font: 500 10.5px var(--font-mono); text-transform: none; letter-spacing: 0; }
 .lt-plot { position: relative; isolation: isolate; margin-right: 6px; }
-.lt-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed color-mix(in srgb, var(--line) 85%, transparent); pointer-events: none; }
+.lt-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgb(255 255 255 / .05); pointer-events: none; }
 .lt-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .lt-line, .lt-glow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.lt-line { stroke-width: 3; }
-.lt-glow { stroke-width: 9; opacity: .35; filter: blur(6px); }
+.lt-line { stroke-width: 2.5; }
+.lt-glow { stroke-width: 6; opacity: .3; filter: blur(3px); }
 /* drawing in: the line sweeps across, then its labels arrive once it has */
 :root:not([data-motion="off"]) .lt-card.draw .lt-plot svg { animation: xw-line 1.1s cubic-bezier(.4, 0, .2, 1) .15s both; }
 .lt-x { grid-column: 2; display: flex; justify-content: space-between; margin-right: 6px; }
@@ -692,7 +692,8 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .lt-hit { position: absolute; top: 0; bottom: 0; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; z-index: 3; -webkit-tap-highlight-color: transparent; }
 .lt-hit:focus-visible { outline: none; }
 .lt-hit::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--text) 22%, transparent); opacity: 0; transition: opacity .15s; }
-.lt-dot { position: absolute; left: 50%; width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 3px var(--card), 0 0 10px var(--mc); opacity: 0; transform: scale(.5); transition: opacity .15s, transform .2s cubic-bezier(.2, 1.3, .4, 1); }
+.lt-dot { position: absolute; left: 50%; width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 3px #000, 0 0 8px var(--mc); opacity: 0; transition: opacity 120ms; }
+.lt-hit:last-of-type .lt-dot, .lt-hit.sel .lt-dot { opacity: 1; }
 .lt-tip { position: absolute; left: 50%; z-index: 4; margin-bottom: 14px; padding: 6px 10px; border-radius: 10px; display: flex; flex-direction: column; gap: 3px; align-items: center; white-space: nowrap; pointer-events: none; background: var(--card); border: 1px solid var(--line-2, var(--line)); box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); opacity: 0; transform: translate(-50%, 6px) scale(.9); transform-origin: 50% 100%; transition: opacity .15s, transform .25s cubic-bezier(.2, 1.2, .3, 1); }
 .lt-tip b { font: 650 13px/1.1 var(--font-sans); color: var(--text); font-variant-numeric: tabular-nums; }
 .lt-tip small { font: 500 11px/1.2 var(--font-sans); color: var(--text-3); }

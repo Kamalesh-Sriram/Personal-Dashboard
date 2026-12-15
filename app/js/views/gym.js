@@ -286,7 +286,7 @@ function openWorkout(id) {
   // each exercise's share of the workout's volume sets the width of its bar; a record is a PR this workout set
   const top = Math.max(1, ...w.ex.map(x => x.sets.filter(s => s.t !== 'warmup').reduce((n, s) => n + (s.kg || 0) * (s.reps || 0), 0)));
   const prNames = new Set(G.exercises(d.workouts).filter(e => e.prs.some(p => e.sessions.some(s => s.wid === w.id && s.ts === p.ts))).map(e => e.name));
-  const prs = w.ex.filter(x => prNames.has(x.name)).length;
+  const prs = G.exercises(d.workouts).reduce((n, e) => n + e.prs.filter(p => e.sessions.some(s => s.wid === w.id && s.ts === p.ts)).length, 0);   // record sets in this workout, as the list counts them
   const volume = G.volumeOf(w);
   openModal({
     title: w.title, cancel: 'Close', wide: true,

@@ -19,18 +19,6 @@ function dayInfo(date) {
   return { settled, log, x, hours, future, rest: !!log.rest, v: settled ? settled.v : null, sleep: log.sleep && log.sleep.hrs ? log.sleep.hrs : null };
 }
 
-/** The month's record in one mono line: the figures monthHtml showed, as text. */
-function recordLine(m) {
-  const b = E.monthBoard(m), t = today().slice(0, 7);
-  let tail = '';
-  if (m === t && !b.over) {
-    if (b.secured) tail = `Month won, ${b.open} left`;
-    else if (b.outOfReach) tail = `Out of reach, best ${b.w + b.open} won`;
-    else tail = `${b.need} of ${b.open} to win`;
-  } else if (b.w + b.l) tail = b.result === 'won' ? 'Won the month' : b.result === 'lost' ? 'Lost the month' : 'Ended level';
-  return `<b class="tone-good">${b.w} won</b> · <b class="tone-bad">${b.l} lost</b>${b.r ? ` · ${b.r} rest` : ''}${tail ? ` · ${esc(tail)}` : ''}`;
-}
-
 function cellHtml(date, inMonth) {
   const i = dayInfo(date), t = today(), d = parseYmd(date).getDate();
   const eff = i.log.efficacy != null ? i.log.efficacy : date === t ? E.autoEfficacy(S(), date) : null;
@@ -48,6 +36,7 @@ function cellHtml(date, inMonth) {
 function openDay(date) {
   const st = S(), i = dayInfo(date), t = today(), log = i.log, j = st.journal[date] || {};
   const sess = E.sessionsOn(date), byAct = new Map();
+  const eff = log.efficacy != null ? log.efficacy : date === t ? E.autoEfficacy(st, date) : null;   // the same figure the day's cell shows
   sess.forEach(({ a, s }) => byAct.set(a, (byAct.get(a) || 0) + s.dur));
   const canRest = date <= t && date >= st.game.start;
   const b = E.restBudget(date);
@@ -68,7 +57,7 @@ function openDay(date) {
   openModal({
     title: fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), cancel: 'Close', wide: true,
     body: `<div class="cal-day">
-      <div class="stat-tiles">${tile('Focus', i.hours ? i.hours.toFixed(1) + 'h' : '')}${tile('Efficacy', log.efficacy != null ? log.efficacy + '%' : '')}${tile('Sleep', i.sleep ? i.sleep + 'h' : '', log.sleep && log.sleep.hrs ? `${esc(log.sleep.start)} to ${esc(log.sleep.end)}` : '')}${tile('XP', String(i.x), xSub)}</div>
+      <div class="stat-tiles">${tile('Focus', i.hours ? i.hours.toFixed(1) + 'h' : '')}${tile('Efficacy', eff != null ? eff + '%' : '')}${tile('Sleep', i.sleep ? i.sleep + 'h' : '', log.sleep && log.sleep.hrs ? `${esc(log.sleep.start)} to ${esc(log.sleep.end)}` : '')}${tile('XP', String(i.x), xSub)}</div>
       <div class="cal-facts"><span>Tasks done <b>${E.tasksDoneOn(date)}</b></span><span>Execution <b>${exec}</b></span><span>Start delay <b>${fmtMins(i.settled ? i.settled.tt : E.ttfbFor(date))}</b></span></div>
       <div><div class="label" style="margin-bottom:8px">Habits done · ${E.habitsDoneOn(date)}/${habits.length}</div>
         <div class="cal-chips">${habits.map(h => `<span class="cal-chip ${h.history[date] === 'done' ? 'on' : ''}">${esc(h.name)}</span>`).join('') || '<span class="tiny dim">No habits due</span>'}</div></div>
@@ -138,7 +127,7 @@ export default {
         <button class="icon-btn" data-act="cal.nav" data-d="-1" aria-label="Previous month">${icon('left')}</button>
         <button class="btn sm ghost" data-act="cal.nav" data-d="0" ${m === t.slice(0, 7) ? 'disabled' : ''}>Today</button>
         <button class="icon-btn" data-act="cal.nav" data-d="1" aria-label="Next month">${icon('right')}</button></div>
-      <div class="card flush cal-month">${S().settings.modules.shadow && m <= t.slice(0, 7) ? `<div class="cal-rec">${recordLine(m)}</div>` : ''}<div class="cal-h">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
+      <div class="card flush cal-month"><div class="cal-h">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
         <div class="cal-g">${grid}</div></div>`;
   }
 };

@@ -191,6 +191,8 @@ function timelineHtml(date, rows) {
 }
 /** The timeline's hover card: one per timeline, placed above the block pointed at. */
 function wireTimeline(root) {
+  if (root.dataset.tlWired) return;   // root is #view, which outlives every render: wire it once
+  root.dataset.tlWired = '1';
   root.addEventListener('pointerover', e => {
     const b = e.target.closest('.tl-b'), tl = b && b.closest('.tl'), tip = tl && tl.querySelector('.tl-tip');
     if (!tip) return;

@@ -219,9 +219,10 @@ function listHtml(txs, cur) {
   const q = (ui.finQuery || '').trim().toLowerCase(), cats = picked(), day = ui.finDay;
   let rows = txs.filter(t => (!cats.length || cats.includes(t.cat || '-')) && (!day || t.d === day) && (!q || (t.n + ' ' + t.m).toLowerCase().includes(q)));
   rows.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));   // newest first, so each day is one run
-  const total = rows.length; rows = rows.slice(0, ui.finAll ? 2000 : 60);
-  // Day totals over the shown rows in the main currency only: mixed currencies are never added together.
+  const total = rows.length;
+  // Day totals over every matching row of the day (not only the rows shown), in the main currency only: mixed currencies are never added together.
   const daySum = new Map(); rows.forEach(t => { if ((t.cur || cur) === cur) daySum.set(t.d, (daySum.get(t.d) || 0) + t.a); });
+  rows = rows.slice(0, ui.finAll ? 2000 : 60);
   const options = id => `<option value="">No category</option>${Fin.cats().map(c => `<option value="${esc(c.id)}" ${c.id === id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}`;
   const sel = ui.finSel, shownSel = rows.filter(t => sel.has(t.id)).length, all = rows.length && shownSel === rows.length;
   return `<div class="card-h"><span class="eyebrow">Transactions · ${total}</span>

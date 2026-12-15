@@ -175,17 +175,17 @@ function sessionsHtml(date) {
   return `<div class="sess-list">${rows.map(({ a, s }) => {
     const tier = E.tierOf(a), fc = s.cardId ? E.findCard(s.cardId) : null, gt = fc ? null : E.findGoalTask(s.taskId);
     const what = fc ? fc.card.text : gt ? gt.t.name : '';
-    const pips = s.live ? '<span class="tiny dim">running</span>' : tier !== 'deep' ? '' : `<span class="rate" role="group" aria-label="Focus rating">${[1, 2, 3, 4, 5].map(n =>
+    const rate = s.live ? '<span class="tiny dim">running</span>' : tier !== 'deep' ? '' : `<span class="rate" role="group" aria-label="Focus rating">${[1, 2, 3, 4, 5].map(n =>
       `<button class="${s.eff != null && s.eff * 5 >= n - 0.01 ? 'on' : ''}" data-act="session.rate" data-id="${esc(a.id)}" data-start="${s.start}" data-v="${n}" title="Focus ${n}/5" aria-label="Rate ${n} of 5"></button>`).join('')}</span>`;
-    return `<div class="sess" style="--c:${safeColor(a.color)}">
-      ${a.emoji ? `<span class="sess-e">${esc(a.emoji)}</span>` : ''}
-      <div class="grow"><div class="ell"><b>${esc(a.name)}</b>${what ? ` <span class="dim">· ${esc(what)}</span>` : ''}</div>
-        <div class="tiny dim">${fmtClock(s.start, h24())} to ${s.live ? 'now' : fmtClock(s.end, h24())}${s.manual ? ' · logged by hand' : ''}</div></div>
-      <span class="pill tiny-pill ${tier === 'deep' ? 'good' : tier === 'upkeep' ? 'warn' : ''}">${E.TIERS[tier].label}</span>
-      ${pips}
+    return `<div class="sess${s.live ? ' live' : ''}" style="--c:${safeColor(a.color)}">
+      <div class="sess-main"><div class="ell sess-n">${a.emoji ? `<span class="sess-e">${esc(a.emoji)}</span>` : ''}<b>${esc(a.name)}</b>${what ? ` <span class="dim">· ${esc(what)}</span>` : ''}</div>
+        <div class="sess-r">${fmtClock(s.start, h24())} to ${s.live ? 'now' : fmtClock(s.end, h24())}${s.manual ? ' · logged by hand' : ''}</div></div>
+      <span class="sess-tier">${E.TIERS[tier].label}</span>
+      <span class="sess-eff">${s.eff != null ? `${Math.round(s.eff * 5)}/5` : ''}</span>
+      <span class="sess-rate">${rate}</span>
       <b class="sess-d">${fmtDur(s.dur)}</b>
-      ${s.live ? `<button class="icon-btn sm" data-act="track.stop" title="Stop" aria-label="Stop">${icon('stop')}</button>`
-        : `<button class="icon-btn sm" data-act="session.edit" data-id="${esc(a.id)}" data-start="${s.start}" title="Edit" aria-label="Edit session">${icon('edit')}</button>`}
+      <span class="sess-act">${s.live ? `<button class="icon-btn sm" data-act="track.stop" title="Stop" aria-label="Stop">${icon('stop')}</button>`
+        : `<button class="icon-btn sm" data-act="session.edit" data-id="${esc(a.id)}" data-start="${s.start}" title="Edit" aria-label="Edit session">${icon('edit')}</button>`}</span>
     </div>`;
   }).join('')}</div>`;
 }

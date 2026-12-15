@@ -296,7 +296,7 @@ button.month:hover .month-s { color: var(--text); }
 .cal-v.W { color: var(--good); } .cal-v.L { color: var(--bad); } .cal-v.R { color: var(--info); }
 .tier + .tier { margin-top: 18px; }
 .tier-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.tier-h .eyebrow { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.view .tier-h .eyebrow { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
 .tile { position: relative; border-radius: var(--r-ctl); background: rgb(255 255 255 / .015); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); overflow: visible; transition: border-color 120ms, background-color 120ms; }
 .tile:hover { background: rgb(255 255 255 / .03); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
@@ -396,7 +396,7 @@ button.month:hover .month-s { color: var(--text); }
 
 .hab { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hab-sec { margin: 22px 0 10px; }
-.eyebrow.hab-sec { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.view .eyebrow.hab-sec { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .hab-clear { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--good); padding: 18px; }
 .hab-clear svg { width: 18px; height: 18px; }
 .check.lg { width: 38px; height: 38px; border-width: 2.5px; }

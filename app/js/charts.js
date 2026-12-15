@@ -125,14 +125,17 @@ export function monthDots(board, { xpOf, today }) {
   const trail = (7 - (lead + n) % 7) % 7;
   const out = k => `<span class="cc out">${k}</span>`;
   const best = Math.max(1, ...board.days.map(d => (d.v === 'W' || d.v === 'L' ? Math.max(0, Math.round(fin(xpOf(d.date)))) : 0)));   // the month's best day is the biggest dot
+  // Entrance: the days up to today light one after another (the gap shrinks so the last starts by 420ms), today's ring draws
+  // 200ms after the day before it. Later days only fade in.
+  const played = board.days.filter(d => d.date <= today).length, gap = played > 2 ? Math.min(22, 420 / (played - 2)) : 0;
   const cells = board.days.map((day, i) => {
     const k = day.v === 'W' || day.v === 'L' || day.v === 'R' || day.v === 'T' ? day.v : 'F';
     const xp = Math.round(fin(xpOf(day.date)));
     const sz = k === 'F' ? 4 : k === 'R' ? 10 : Math.round(7 + Math.max(xp, 0) / best * 13);
     const what = k === 'R' ? 'rest day' : k === 'T' || day.date === today ? 'today' : k === 'F' ? '' : `${k === 'W' ? 'won' : 'lost'}, ${xp} XP`;
-    const pos = lead + i, wave = (pos % 7) + Math.floor(pos / 7);   // a diagonal wave: row + column
-    const ring = k === 'T' ? `<svg width="${sz}" height="${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${sz / 2 - 1}" pathLength="1" style="--d:${(Math.floor((lead + n - 1) / 7) + 6) * 22 + 260}ms"/></svg>` : '';
-    return `<span class="cc ${k}" style="--s:${sz}px;--i:${i};--w:${wave}" title="${esc(`${i + 1} ${MON[m - 1]}${what ? ': ' + what : ''}`)}"><i>${ring}</i></span>`;
+    const t = day.date === today ? Math.round(Math.max(0, played - 2) * gap) + 200 : i < played ? Math.round(i * gap) : null;
+    const ring = k === 'T' ? `<svg width="${sz}" height="${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${sz / 2 - 1}" pathLength="1"/></svg>` : '';
+    return `<span class="cc ${k}" style="--s:${sz}px${t == null ? '' : `;--t:${t}ms`}" title="${esc(`${i + 1} ${MON[m - 1]}${what ? ': ' + what : ''}`)}"><i>${ring}</i></span>`;
   });
   return Array.from({ length: lead }, (_, i) => out(prev - lead + 1 + i)).concat(cells, Array.from({ length: trail }, (_, i) => out(i + 1))).join('');
 }

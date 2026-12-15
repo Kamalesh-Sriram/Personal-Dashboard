@@ -983,12 +983,19 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .cal-k span { display: inline-flex; align-items: center; gap: 6px; } .cal-k b { font: 500 12px var(--font-mono); color: var(--text-2); }
 .cal-k i { width: 8px; height: 8px; border-radius: 50%; }
 .cal-k i.W { background: var(--dial-day, var(--accent)); box-shadow: 0 0 6px var(--dial-day, var(--accent)); } .cal-k i.L { background: color-mix(in srgb, var(--bad) 70%, #000); box-shadow: 0 0 6px var(--bad); } .cal-k i.R { box-shadow: inset 0 0 0 1.5px var(--line-2); }
-@keyframes dotin { from { transform: scale(.6); opacity: 0; } }
 @keyframes ringdraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-/* a diagonal wave, row by row (--w is row + column); the today ring draws its circle once the last dot has settled. The .4s is the window's own build-in. */
-:root[data-motion="full"] .entering .cc i { animation: dotin 260ms cubic-bezier(0.23, 1, 0.32, 1) both; animation-delay: calc(.4s + var(--w, 0) * 22ms); }
-:root[data-motion="full"] .entering .cc.T i svg circle { animation: ringdraw 300ms cubic-bezier(0.23, 1, 0.32, 1) calc(.4s + var(--d)) both; }
-@media (prefers-reduced-motion: reduce) { .parts circle, .cc i { animation: none !important; } }
+/* Entrance, once per Home entry (.entering): the days light up in date order (--t, charts.js monthDots), each growing to its own
+   size with a brief flare; a won day flares in its green, a lost day in red. Today's ring draws last. Days still to come fade in.
+   The .4s is the window's own build-in; from there the whole calendar takes at most 880ms. */
+@keyframes dot-ignite { from { transform: scale(.35); opacity: 0; } 35% { opacity: 1; filter: brightness(1.9); } to { transform: scale(1); filter: none; } }
+@keyframes dot-flare { 35% { box-shadow: 0 0 calc(var(--s) * 1.1) calc(var(--s) * .15) var(--flare); } }
+:root[data-motion="full"] .entering .cc i { animation: fadein 240ms ease-out .4s both; }
+:root[data-motion="full"] .entering .cc[style*="--t"] i { animation: dot-ignite 300ms cubic-bezier(0.23, 1, 0.32, 1) calc(.4s + var(--t)) both; }
+:root[data-motion="full"] .entering .cc.W i { --flare: var(--dial-day, var(--accent)); animation: dot-ignite 300ms cubic-bezier(0.23, 1, 0.32, 1) calc(.4s + var(--t)) both, dot-flare 420ms ease-out calc(.4s + var(--t)) both; }
+:root[data-motion="full"] .entering .cc.L i { --flare: color-mix(in srgb, var(--bad) 70%, transparent); animation: dot-ignite 300ms cubic-bezier(0.23, 1, 0.32, 1) calc(.4s + var(--t)) both, dot-flare 420ms ease-out calc(.4s + var(--t)) both; }
+:root[data-motion="full"] .entering .cc.T i { animation: fadein 260ms ease-out calc(.4s + var(--t)) both; }
+:root[data-motion="full"] .entering .cc.T i svg circle { animation: ringdraw 260ms cubic-bezier(0.23, 1, 0.32, 1) calc(.4s + var(--t)) both; }
+@media (prefers-reduced-motion: reduce) { .parts circle, .cc i, .cc.T i svg circle { animation: none !important; } }
 :root[data-motion="off"] .parts circle { animation: none; }
 
 /* ── Home: Today window, the week and the logbook ── */

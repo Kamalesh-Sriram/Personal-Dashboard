@@ -66,10 +66,10 @@ test('monthDots starts on the right weekday', () => {
 test('monthDots sizes', () => {
   const xp = { '2026-12-01': 135, '2026-12-02': 67.5 };
   const html = monthDots(board('2026-12', 2, 31, { 1: 'W', 2: 'L', 3: 'R', 4: '-' }), { xpOf: d => xp[d] ?? NaN, today: '2026-12-13' });
-  assert.match(html, /cc W" style="--s:20px;--i:0;--w:2"[^>]*title="1 Dec: won, 135 XP"/);   // the best day of the month
-  assert.match(html, /cc L" style="--s:14px;--i:1;--w:3"/);                                   // half of the best (13.5 rounds up)
-  assert.match(html, /cc F" style="--s:4px;--i:3;--w:5"/);     // unscored past day counts as future
-  assert.match(html, /cc R" style="--s:10px;--i:2;--w:4"[^>]*title="3 Dec: rest day"/);
+  assert.match(html, /cc W" style="--s:20px;--t:0ms"[^>]*title="1 Dec: won, 135 XP"/);   // the best day of the month
+  assert.match(html, /cc L" style="--s:14px;--t:22ms"/);                                   // half of the best (13.5 rounds up)
+  assert.match(html, /cc F" style="--s:4px;--t:66ms"/);     // unscored past day counts as future
+  assert.match(html, /cc R" style="--s:10px;--t:44ms"[^>]*title="3 Dec: rest day"/);
   assert.ok(!html.includes('NaN') && !html.includes('--s:-'));
   const zero = monthDots(board('2026-12', 2, 31, { 1: 'W' }), { xpOf: () => 0, today: '2026-12-13' });
   assert.match(zero, /cc W" style="--s:7px/);
@@ -78,14 +78,18 @@ test('monthDots sizes', () => {
   assert.match(monthDots(board('2026-12', 2, 31, { 1: 'W' }), { xpOf: () => 40, today: '2026-12-13' }), /cc W" style="--s:20px/);
 });
 
-test('monthDots: dots wave in by row plus column, and today draws its ring last', () => {
+test('monthDots: the days up to today light in date order, the ring round today last, later days only fade', () => {
+  const at = (html, d) => html.match(new RegExp(`style="([^"]*)" title="${d} Dec`))[1];
   const html = monthDots(board('2026-12', 2, 31, { 12: 'W', 13: 'T' }), { xpOf: () => 0, today: '2026-12-13' });
-  assert.match(html, /title="1 Dec"><i><\/i>/);                                  // Tuesday of the first row: column 2, row 0
-  assert.match(html, /--i:30;--w:(\d+)"/);                                       // 31 Dec is a Thursday in the fifth row: 4 + 4
-  assert.match(html.match(/--i:30;--w:\d+/)[0], /--w:8/);
-  const ring = html.match(/<circle [^>]*pathLength="1" style="--d:(\d+)ms"/);
-  assert.ok(ring, 'today has a ring that can be drawn');
-  assert.equal(+ring[1], (4 + 6) * 22 + 260);                                    // after the last dot (row 4 + column 6) has finished
+  assert.equal(at(html, 1), '--s:4px;--t:0ms');
+  assert.equal(at(html, 12), '--s:7px;--t:242ms');                               // 11 steps of 22ms
+  assert.equal(at(html, 13), '--s:7px;--t:442ms');                               // today: 200ms after the day before it
+  assert.equal(at(html, 14), '--s:4px');                                         // a later day has no light-up time
+  assert.ok(html.includes('<circle') && !html.includes('--w'));
+  // a full month never runs long: the last day starts by 420ms and today's ring by 620ms
+  const late = monthDots(board('2026-12', 2, 31, { 31: 'T' }), { xpOf: () => 0, today: '2026-12-31' });
+  assert.equal(at(late, 30), '--s:4px;--t:420ms');
+  assert.equal(at(late, 31), '--s:7px;--t:620ms');
   assert.ok(!monthDots(board('2026-12', 2, 31), { xpOf: () => 0, today: '2025-01-01' }).includes('<circle'));
 });
 

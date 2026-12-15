@@ -5,7 +5,7 @@ import * as E from '../engine.js';
 import { registerActions, openModal, closeModal, confirmDialog, segHtml, toast } from '../ui.js';
 import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, fmtDur, fmtMins, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
+import { esc, today, addDays, fmtDur, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { dayRing } from '../charts.js';
 import { makeSortable, reorderWithin } from '../drag.js';
@@ -81,9 +81,38 @@ function ringHtmlFor(date, draw = false) {
     <div class="focus-lead">
       <span class="fl-k">Focus${date === today() ? ' today' : ''}</span>
       <b class="fl-v">${fmtDur(focus)}</b>
-      <div class="fl-bar" role="img" aria-label="${Math.round(pct * 100)}% of your ${target} hour focus target"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
+      ${focusWave(pct, target, date === today() && !!E.runningActivity())}
       <span class="fl-t">${Math.round(pct * 100)}% of ${target}h</span>
     </div>`;
+}
+/* Focus as a sine wave over a flat track: the done part is the wave, drawn in the XP ring's gradient. It moves while a timer
+   runs (the .live class, set by tick) and is still otherwise. The wave and the leading point share one clock phase, so a redraw
+   or the start of a run does not make them jump. */
+const FL_W = 260, FL_WAVE = 22, FL_LAP = 1400;
+function flDelays(edge) {
+  const ph = Date.now() % FL_LAP, dot = (((ph - edge * FL_LAP / FL_WAVE) % FL_LAP) + FL_LAP) % FL_LAP;
+  return { wave: -ph, dot: -dot };
+}
+function focusWave(pct, target, live) {
+  const edge = pct * FL_W, dl = flDelays(edge), y = x => 7 + 3 * Math.sin(2 * Math.PI * x / FL_WAVE);
+  let d = '';
+  for (let x = -FL_WAVE; x <= FL_W + FL_WAVE; x++) d += `${x === -FL_WAVE ? 'M' : 'L'}${x} ${y(x).toFixed(2)}`;
+  const dotY = (3 * Math.sin(2 * Math.PI * edge / FL_WAVE)).toFixed(2);
+  return `<div class="fl-bar${live ? ' live' : ''}" data-edge="${edge.toFixed(2)}" role="img" aria-label="${Math.round(pct * 100)}% of your ${target} hour focus target">
+      <svg class="fl-svg" viewBox="0 0 ${FL_W} 14" aria-hidden="true"><defs>
+        <linearGradient id="fl-g"><stop offset="0" style="stop-color:oklch(from var(--accent) .68 .24 calc(h + 85))"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
+        <mask id="fl-m" maskUnits="userSpaceOnUse" x="-30" y="0" width="${FL_W + 60}" height="14"><path class="fl-wave" style="animation-delay:${dl.wave}ms" d="${d}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></mask>
+      </defs>
+      <rect x="0" y="6" width="${FL_W}" height="2" rx="1" fill="rgb(255 255 255 / .08)"/>
+      <rect x="0" y="0" width="${edge.toFixed(2)}" height="14" fill="url(#fl-g)" mask="url(#fl-m)"/></svg>
+      ${pct > 0 ? `<span class="fl-dot" style="left:${(pct * 100).toFixed(2)}%;animation-delay:${dl.dot}ms;transform:translate(-50%,-50%) translateY(${dotY}px)"></span>` : ''}
+    </div>`;
+}
+/* Re-sync a bar that starts running between two renders, so its wave starts on the clock */
+function flStart(bar) {
+  const dl = flDelays(Number(bar.dataset.edge));
+  bar.querySelector('.fl-wave').style.animationDelay = `${dl.wave}ms`;
+  const dot = bar.querySelector('.fl-dot'); if (dot) dot.style.animationDelay = `${dl.dot}ms`;
 }
 /** The middle of the ring: the day's total, or the block pointed at or
  *  picked. A picked block that has ended also gets an Edit button. */
@@ -292,6 +321,9 @@ export default {
   },
   tick(root) {
     const run = E.runningActivity();
+    // the focus wave moves only while a timer runs and today is shown
+    const fb = root.querySelector('.fl-bar'), on = !!fb && viewDate() === today() && !!run;
+    if (fb && on !== fb.classList.contains('live')) { if (on) flStart(fb); fb.classList.toggle('live', on); }
     root.querySelectorAll('[data-live-act]').forEach(el => { const a = S().activities.find(x => x.id === el.dataset.liveAct); if (a) el.textContent = fmtTimer(E.actMsOn(a, today())); });
     const rb = root.querySelector('[data-live-run]');
     if (rb && run) rb.textContent = fmtTimer(Date.now() - run.lastStart);

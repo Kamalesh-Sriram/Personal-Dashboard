@@ -16,7 +16,6 @@ import * as fx from './fx.js';
 import * as Orb from './orb.js';
 import { messages, msgLifeMs } from './assistant.js';
 import { ui } from './bus.js';
-import { scrolledPast } from './util.js';
 
 const $ = id => document.getElementById(id);
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';      // the island opening, and the timer window growing out of it
@@ -27,8 +26,8 @@ const ORB_SCALE = 0.78;           // on the island, so its glow clears the round
 const WORD_MS = 40, WORD_IN = 220;
 
 let msg = null, said = 0, msgId = 0, hideT = 0;
-/* scrolled past SCROLL_PAST: the island folds into the bar's orb and keeps what it held (`hid`); scrolling back up brings it back */
-const SCROLL_PAST = 24;
+/* scrolled past SCROLL_PAST: the island folds to its small floating window (`hid`, the compact look) for every mode; back up above SCROLL_BACK it opens fully again */
+const SCROLL_PAST = 24, SCROLL_BACK = 16;
 let hid = false;
 /* off Home: the island opens only on the orb's click (`opened`); a message that would pop up by itself waits in `held` */
 let opened = false, held = null;
@@ -40,7 +39,7 @@ const onHome = () => ui.tab === 'home';
 const onTrack = () => ui.tab === 'track';   // Track: the running activity opens the island by itself (no ribbon); messages still wait for the orb
 const mode = () => (note ? 'note' : onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : onTrack() && running() ? 'run' : '');
 /* on Track the island shows the running timer only while no message is dropped down: then the top-bar time is hidden, otherwise it shows */
-const timerInIsland = () => onTrack() && mode() === 'run' && !hid;
+const timerInIsland = () => onTrack() && mode() === 'run';
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
@@ -81,7 +80,7 @@ export function sync() {
   }
   if (!onHome()) Orb.setMood(a ? 'run' : '');                                  // the time sits in the top bar: the orb breathes beside it
   w.dataset.mode = m;
-  const run = m === 'run', was = w.classList.contains('open'), shown = !!m && !hid;
+  const run = m === 'run', was = w.classList.contains('open'), shown = !!m;
   isl.classList.toggle('run', run);
   isl.classList.toggle('note', m === 'note');
   if (run) { const task = E.runningTaskName(a); isl.dataset.act = 'focus.show'; isl.tabIndex = 0; isl.setAttribute('aria-label', `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`); }
@@ -92,15 +91,16 @@ export function sync() {
   fit(was !== shown || !was);
   if (was !== shown) place(shown ? 'open' : 'close'); else place('keep');
 }
-/* ── the island's width: it fits what it holds (280 to 720px) and grows or shrinks to it; a timer alone is compact once the page is scrolled ──
+/* ── the island's width: it fits what it holds (280 to 720px) and grows or shrinks to it; scrolled down, any open island is its small window ──
    Measured with the width left to the content, then set as a number so CSS can transition it. */
 let compact = false;
-const wantCompact = () => !!$('isl')?.classList.contains('run') && scrolledPast(compact, scrollY);   // with a dead band (util.js), so it cannot flap at the threshold
+const wantCompact = () => hid && !!$('islw')?.classList.contains('open');
+const COMPACT_MAX = 400;          // a folded message or notice: one line, at most this wide
 const NAME_MS = 120;              // the name fades out before the island narrows, and in after it has grown back
 let nameT = 0, faded = false;
 function fit(instant) {
   const isl = $('isl'); if (!isl) return;
-  const c = wantCompact(), anim = !instant && animates();
+  const c = wantCompact(), anim = !instant && animates(), folded = c && ['msg', 'note'].includes($('islw').dataset.mode);
   clearTimeout(nameT);
   if (c && c !== compact && anim && !faded) {                         // compacting: the name goes first, then the width
     faded = true; isl.classList.add('name-off'); nameT = setTimeout(() => fit(false), NAME_MS); return;
@@ -111,9 +111,13 @@ function fit(instant) {
   if (c || !flip || !anim) isl.classList.toggle('name-off', c);
   else nameT = setTimeout(() => isl.classList.remove('name-off'), 260);   // growing: the name returns once the width is there
   const prev = isl.dataset.w, z = fx.zoom();
+  isl.classList.remove('nogo');
   isl.style.transition = 'none'; isl.style.width = 'max-content';
-  const natural = isl.getBoundingClientRect().width / z;
-  const w = Math.round(Math.min(MAX_W, Math.max(c ? 0 : MIN_W, natural)));
+  let natural = isl.getBoundingClientRect().width / z;
+  if (folded && natural > COMPACT_MAX && isl.querySelector('.isl-go')) {   // the action stays only if the whole line fits
+    isl.classList.add('nogo'); natural = isl.getBoundingClientRect().width / z;
+  }
+  const w = Math.round(Math.min(folded ? COMPACT_MAX : MAX_W, Math.max(c ? 0 : MIN_W, natural)));
   isl.style.width = (instant || !prev || !animates() ? w : +prev) + 'px';   // start from where it is, unless it is just appearing
   void isl.offsetWidth; isl.style.transition = '';
   isl.style.width = w + 'px'; isl.dataset.w = w;
@@ -183,11 +187,11 @@ function notice(d) { noteQ.push({ ...d, id: ++noteN }); pump(); }
 function pump() {
   if (note || !noteQ.length || covered()) return false;
   note = noteQ.shift(); noteLeft = Math.min(9000, 3000 + 40 * (note.title + note.body).length); notePaused = false;
-  startNoteT(); sync(); return true;
+  startNoteT(); if (hid) pauseNote(); sync(); return true;
 }
 function startNoteT() { clearTimeout(noteT); noteAt = Date.now(); noteT = setTimeout(endNote, noteLeft); }
 function pauseNote() { if (!note || notePaused) return; notePaused = true; clearTimeout(noteT); noteLeft -= Date.now() - noteAt; }
-function resumeNote() { if (!note || !notePaused) return; notePaused = false; startNoteT(); }
+function resumeNote() { if (!note || !notePaused || hid) return; notePaused = false; startNoteT(); }   // folded: the countdown stays paused
 /** The island goes back to what it was (closed, the timer, or Home's message): mode() works that out, so nothing is kept. */
 function endNote() { if (!note) return; clearTimeout(noteT); note = null; if (!pump()) sync(); }
 
@@ -198,7 +202,7 @@ function collapse(snap = false) {
   if (snap) place('snap');
 }
 const dismiss = () => { clearTimeout(lifeT); msg = null; opened = false; sync(); };
-/** Folds the island into the orb (true) or shows it again (false), keeping its message or notice; a message's life and a notice's countdown stop while folded. */
+/** Folds the island to its small window (true) or opens it fully again (false), keeping its message or notice; a message's life and a notice's countdown stop while folded. */
 function setHid(v) {
   if (hid === v) return;
   hid = v;
@@ -210,6 +214,7 @@ function setHid(v) {
 let lifeT = 0;
 function arm(lead = 0) {
   clearTimeout(lifeT);
+  if (hid) return;                                            // folded: the life waits until it opens
   const life = msgLifeMs(msg), id = msg && msg.id;
   if (life != null) lifeT = setTimeout(() => { if (msg && msg.id === id) dismiss(); }, lead + life);
 }
@@ -255,7 +260,7 @@ export function hideWindow(L, fade = false) {
 
 registerActions({
   'orb.press': () => {
-    if (hid) return setHid(false);                            // folded by scroll: the orb opens it where it was
+    if (hid) { const shown = !!mode(); setHid(false); if (shown) return; }   // folded: the orb opens it where it was
     if (onHome()) return say();
     if (opened) return collapse();
     msg = held || msg || fresh(); held = null; opened = true; sync();   // off Home: the latest message drops down
@@ -285,11 +290,10 @@ export function mount() {
     root.style.setProperty('--topstack-h', $('topstack').offsetHeight + 'px'); place('keep'); };
   new ResizeObserver(measure).observe($('topstack'));
   addEventListener('resize', () => { fit(true); place('keep'); });
-  addEventListener('scroll', () => { const c = wantCompact(); if (faded ? !c : c !== compact) fit(false); }, { passive: true });   // the strip's tuck (main.js) uses the same dead band
-  let scrollRaf = 0;   // scroll folds the island into the orb (once a frame); back at the top it comes back
+  let scrollRaf = 0;   // scroll folds the island to its small window (once a frame); back near the top it opens fully again
   addEventListener('scroll', () => {
     if (scrollRaf) return;
-    scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; if ((scrollY > SCROLL_PAST) !== hid) setHid(scrollY > SCROLL_PAST); });
+    scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; const v = scrollY > (hid ? SCROLL_BACK : SCROLL_PAST); if (v !== hid) setHid(v); });
   }, { passive: true });
   document.addEventListener('pointerdown', e => { if (opened && !e.target.closest('#islw, #orb')) collapse(); });   // a click outside shuts it
   document.addEventListener('window:open', () => collapse(true));      // a window opens from the bar: the island shuts first
@@ -297,8 +301,9 @@ export function mount() {
   isl.addEventListener('pointerenter', () => { clearTimeout(lifeT); pauseNote(); });
   isl.addEventListener('focusin', () => clearTimeout(lifeT));
   isl.addEventListener('pointerleave', () => { resumeNote(); if (!isl.matches(':focus-within')) arm(); });
-  isl.addEventListener('click', e => {                       // a notice: its button runs, then it ends; a click anywhere ends it
-    if (!note) return;
+  isl.addEventListener('click', e => {
+    if (hid && mode() !== 'run' && !e.target.closest('button')) return setHid(false);   // folded: a click on the small window opens it fully
+    if (!note) return;                                        // a notice: its button runs, then it ends; a click anywhere ends it
     const b = e.target.closest('[data-nb]');
     if (b) note.buttons[+b.dataset.nb].run();
     endNote();

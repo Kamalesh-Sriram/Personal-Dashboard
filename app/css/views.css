@@ -1456,3 +1456,4 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .fin-tx select.fin-sel { border-color: color-mix(in srgb, var(--c) 60%, transparent); color: color-mix(in srgb, var(--c) 80%, white); background-color: color-mix(in srgb, var(--c) 8%, transparent); }
 .fin-tx:hover select.fin-sel, .fin-tx select.fin-sel:focus { border-color: color-mix(in srgb, var(--c) 85%, transparent); }
 .fin-tx select.fin-sel.none { border: 1px dashed rgb(255 255 255 / .18); color: var(--text-3); background-color: transparent; }
+.shop-add .shop-qty { width: 72px; flex: none; text-align: center; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

@@ -66,7 +66,7 @@ export default {
         <button class="btn sm ghost" data-act="shop.kinds">${icon('list')} Lists</button></div>
       <form class="card shop-add" data-shopadd>
         <input class="input grow" name="name" placeholder="Add something to buy" maxlength="80" data-fk="shop-add" aria-label="Add something to buy" autocomplete="off">
-        <input class="input" name="qty" placeholder="Amount" maxlength="20" style="width:110px" data-fk="shop-qty" aria-label="Amount">
+        <input class="input shop-qty" name="qty" placeholder="Amount" maxlength="20" data-fk="shop-qty" aria-label="Amount">
         ${swHtml(segHtml('shop.kind', kinds.map(k => [k, k]), kind), 'shop-kind')}
         <button class="btn primary" type="submit">${icon('plus')} Add</button>
       </form>
@@ -105,13 +105,24 @@ registerActions({
   'shop.kind': d => { ui.shopKind = d.v; refresh(); },
   'shop.all': () => { ui.shopAll = true; refresh(); },
   'shop.kinds': () => {
+    const lists = Shop.kinds().slice(0, 8);   // the rows are edited in place; Save reads them from here
+    const rows = () => lists.map((k, i) => `<div class="row"><input class="input" style="flex:1;min-width:0" value="${esc(k)}" maxlength="30" data-i="${i}" aria-label="List ${i + 1}"><button type="button" class="icon-btn sm" data-del="${i}" aria-label="Remove list">${icon('x')}</button></div>`).join('');
     openModal({
       title: 'Your lists', submit: 'Save',
-      body: `<p class="muted">The shopping tab is divided into these lists. One per line, in the order you want them.</p>
-        <div class="field"><textarea class="input" name="kinds" rows="5" maxlength="400" aria-label="Lists, one per line">${esc(Shop.kinds().join('\n'))}</textarea>
-          <div class="hint">Renaming a list here does not rename it on the items already in it: they show under "Other" until you move them.</div></div>`,
-      onSubmit: f => {
-        const list = [...new Set(f.kinds.split('\n').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 8);
+      body: `<p class="muted">The shopping tab is divided into these lists, in the order you want them. Eight at most.</p>
+        <div id="kinds-rows" class="col" style="gap:8px">${rows()}</div>
+        <button type="button" class="btn sm" id="kinds-add" style="margin-top:8px">${icon('plus')} Add a list</button>
+        <div class="hint" style="margin-top:12px">Renaming a list here does not rename it on the items already in it: they show under "Other" until you move them.</div>`,
+      onMount: el => {
+        const box = el.querySelector('#kinds-rows'), add = el.querySelector('#kinds-add');
+        const sync = () => { add.style.display = lists.length >= 8 ? 'none' : ''; };
+        box.addEventListener('input', e => { const t = e.target.closest('[data-i]'); if (t) lists[+t.dataset.i] = t.value; });
+        box.addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) { lists.splice(+d.dataset.del, 1); box.innerHTML = rows(); sync(); } });
+        add.addEventListener('click', () => { if (lists.length < 8) { lists.push(''); box.innerHTML = rows(); sync(); box.lastElementChild.querySelector('input').focus(); } });
+        sync();
+      },
+      onSubmit: () => {
+        const list = [...new Set(lists.map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 8);
         if (!list.length) return false;
         S().settings.shopKinds = list; save();
       }

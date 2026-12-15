@@ -218,7 +218,7 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .pri-low { --p: #3FD98A; } .pri-med { --p: #F2C94C; } .pri-high { --p: #FF5A52; }
 .pri svg { width: 15px; height: 15px; fill: color-mix(in srgb, var(--p) 30%, transparent); stroke-width: 2.2; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--p) 45%, transparent)); }
 .kcard-top .tag + .pri { margin-left: 8px; }
-.kcard-top .tag { min-width: 0; } .kcard-top .tag i, .kcard-top .pri { flex: none; }
+.kcard-top .tag { min-width: 0; } .kcard-top .pri { flex: none; }
 /* the note takes only the room left over, so the tag, flag and buttons never move */
 .kcard-note { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; margin: 0 4px 0 8px; font-size: 11.5px; color: var(--text-3); }
 .kcard-note svg { width: 12px; height: 12px; flex: none; opacity: .8; }
@@ -255,7 +255,6 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .kcard.dragging { opacity: .3; }
 .kcard-t { font-weight: 400; font-size: 13.5px; line-height: 1.4; color: color-mix(in srgb, var(--text) 88%, transparent); overflow-wrap: anywhere; }
 .kcard .tag { font-weight: 500; letter-spacing: .01em; }
-.kcol-h b { font-weight: 600; font-size: 13.5px; }
 .kcol-h b { font: 600 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text); }
 .board.tinted .kcol-h b { color: color-mix(in srgb, var(--cc, var(--accent)) 85%, #fff); }
 .kcard-m { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-3); }
@@ -884,7 +883,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .goals-row, .dgs { flex-direction: column; align-items: stretch; }
   .today-b { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .rad-box { justify-self: center; }
-  .mets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today-b .mets { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* scoped: the base .mets rule comes later and would win at equal specificity */
   .met, .met:nth-child(n) { border-left: 0; padding: 12px; border-top: 1px solid var(--line); }
   .hud { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .hud-cell.wide { grid-column: 1 / -1; }
@@ -907,6 +906,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .board { scroll-snap-type: x proximity; margin: 0 calc(-1 * clamp(14px, 3vw, 32px)); padding: 0 clamp(14px, 3vw, 32px) 10px; }
   .kcol { flex: 0 0 82vw; scroll-snap-align: center; max-height: calc(100dvh - 190px); }
   .cal-c { min-height: 74px; padding: 5px 5px; } .cal-h span { padding: 8px 4px; font-size: 9.5px; }
+  .cal-f i { display: none; } .cal-f b { font-size: 11px; }   /* values only on a phone: the day window names them */
   .sess { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; }
   .sess-main { grid-column: 1; grid-row: 1; } .sess-d { grid-column: 2; grid-row: 1; } .sess-act { grid-column: 3; grid-row: 1; }
   .sess-tier { grid-column: 1; grid-row: 2; } .sess-eff { grid-column: 2; grid-row: 2; } .sess-rate { grid-column: 3; grid-row: 2; }
@@ -1138,8 +1138,8 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 /* ── Home: Today window, the week and the logbook ── */
 .home .card-h .meta { font: 12px var(--font-mono); color: var(--text-3); }
 .today-b { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: center; }
-.rad-box { width: 300px; }
-.radar { width: 300px; height: 272px; display: block; overflow: visible; }
+.rad-box { width: 300px; max-width: 100%; }
+.radar { width: min(300px, 100%); height: auto; display: block; overflow: visible; }
 .rgrid circle { fill: none; stroke: rgb(255 255 255 / .09); } .rgrid line { stroke: rgb(255 255 255 / .07); }
 .rgrid text { font: 500 11.5px var(--font-sans); fill: var(--text-3); }
 .radar .hub { font: 600 16px var(--font-sans); fill: #fff; }
@@ -1349,8 +1349,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .modal.lvm { width: min(960px, 100%); max-height: calc(100dvh / var(--zoom) - 110px); animation: lw-in 260ms cubic-bezier(.22, 1, .36, 1) both; transform-origin: 120px 0; }
 .lvm .modal-b { gap: 0; }
 .lw-g { --rk: var(--accent); display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 36px; align-items: center; }
-.lw-gauge { position: relative; width: 300px; height: 300px; margin: 0 auto; }
-.lw-gauge svg { width: 300px; height: 300px; overflow: visible; display: block; }
+.lw-gauge { position: relative; width: min(300px, 100%); aspect-ratio: 1; margin: 0 auto; }
+.lw-gauge svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .lw-gauge line { stroke-linecap: round; }
 .lw-gauge .glow { filter: blur(3px); opacity: .6; }
 .lw-gauge .pt { animation: lw-drift 4s ease-in-out infinite; }
@@ -1460,9 +1460,9 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .home .obj-tier.tone-warn { color: #FF9F43; }
 
 /* Task 35: calendar day window, gym workout window, finance and shopping details */
-.cal-rec { padding: 12px 16px 10px; text-align: right; font: 500 12.5px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); border-bottom: 1px solid rgb(255 255 255 / .06); }
 .cal-day { display: grid; gap: 16px; }
 .stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .stat-tile { background: #000; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .stat-tile > span { font: 600 11px/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 .stat-tile > b { font: 500 20px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }

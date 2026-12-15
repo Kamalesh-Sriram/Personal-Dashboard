@@ -110,7 +110,7 @@ function goalHtml(g) {
         <button class="icon-btn sm" data-act="goal.msDel" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" aria-label="Delete milestone">${icon('x')}</button>
       </div>
       ${linkChips(m.links, 'ms-chips')}
-      ${mo ? `<div class="ms-tasks" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}">${ts.map(t => `<div class="row g-task ${t.done ? 'tdone' : ''} ${liveId === t.id ? 'live' : ''}" data-id="${esc(t.id)}" data-flip="t-${esc(t.id)}" ${liveId === t.id ? `style="--c:${safeColor(g.color)};--ph:-${Date.now() % RIM_MS}ms"` : ''}>${liveId === t.id ? '<svg class="run-rim" aria-hidden="true"><rect pathLength="1"/><rect class="hd" pathLength="1"/></svg>' : ''}
+      ${mo ? `<div class="ms-tasks" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}">${ts.map(t => `<div class="row g-task ${t.done ? 'tdone' : ''} ${liveId === t.id ? 'live' : ''}" data-id="${esc(t.id)}" data-flip="t-${esc(t.id)}" ${liveId === t.id ? `style="--c:${safeColor(g.color)};--ph:-${Date.now() % RIM_MS}ms"` : ''}>${liveId === t.id ? '<span class="run-glow" aria-hidden="true"></span>' : ''}
           <button class="check sq ${t.done ? 'on' : ''}" data-act="goal.taskToggle" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="Toggle task">${icon('check')}</button>
           <span class="grow">${esc(t.name)}</span>
           ${timeEl('t:' + t.id)}

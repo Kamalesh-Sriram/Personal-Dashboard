@@ -1213,20 +1213,17 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .sel-glide { position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; border: 1.5px solid currentColor; pointer-events: none; will-change: transform;
   box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) currentColor, inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
 .home .task.land, .home .task.land::before { transition-delay: 150ms; }
-/* A running task: a slow light runs round its edge in its own colour, the Lock in key's turning rim made for a row. An SVG rect,
-   so the light keeps one speed all the way round (a conic gradient crawls along a long edge and whips round the ends); its
-   phase comes from the clock (--ph, home.js), so a redraw carries on where it was. Motion off: the whole rim lit, still. */
-.home .task.live:not(.sel) { border-color: color-mix(in srgb, var(--c) 45%, transparent); }   /* in its tag colour, not the board's green */
-.home .task.live:not(.tagged) { --c: var(--good); }
-.run-rim { position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; z-index: 1; }
-.run-rim rect { x: .75px; y: .75px; width: calc(100% - 1.5px); height: calc(100% - 1.5px); rx: 11px; fill: none; stroke: var(--c); stroke-linecap: round;
-  stroke-width: 3px; stroke-dasharray: .12 .38; opacity: .35; filter: blur(2.5px); animation: run-rim 7.5s linear var(--ph, 0s) infinite; }
-.run-rim rect.hd { stroke: color-mix(in srgb, var(--c) 70%, #fff); stroke-width: 1.5px; stroke-dasharray: .06 .44; stroke-dashoffset: -.03; opacity: .75; filter: blur(.6px); animation-name: run-rim-hd; }
-@keyframes run-rim { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
-@keyframes run-rim-hd { from { stroke-dashoffset: -.03; } to { stroke-dashoffset: -1.03; } }
-:root[data-motion="off"] .run-rim rect { animation: none; stroke-dasharray: none; opacity: .9; }
-:root[data-motion="off"] .run-rim rect.hd { display: none; }
-@media (prefers-reduced-motion: reduce) { .run-rim rect { animation: none; stroke-dasharray: none; opacity: .9; } .run-rim rect.hd { display: none; } }
+/* A running task: a soft glow travels round its edge in its own colour, on the Lock in key's spin (6s a lap). The span
+   (.run-glow) sits in each running item (home.js, board.js, track.js, goals.js); its phase comes from the clock (--ph, RIM_MS).
+   The ring is a child so the blur sits on the glow, not on the mask. Motion off: a static 1px tinted border. */
+.run-glow { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: 1; filter: blur(2.5px); opacity: .85;
+  animation: lk-spin 6s linear var(--ph, 0s) infinite; }
+.run-glow::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: conic-gradient(from var(--lk), transparent 0 55%, color-mix(in srgb, var(--c, var(--accent)) 45%, transparent) 72%, var(--c, var(--accent)) 84%, color-mix(in srgb, var(--c, var(--accent)) 45%, transparent) 94%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+:root[data-motion="off"] .run-glow, :root[data-motion="off"] .run-glow::before { animation: none; filter: none; opacity: 1; }
+:root[data-motion="off"] .run-glow::before { background: none; padding: 0; -webkit-mask: none; mask: none; border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); }
+@media (prefers-reduced-motion: reduce) { .run-glow, .run-glow::before { animation: none; filter: none; opacity: 1; } .run-glow::before { background: none; padding: 0; -webkit-mask: none; mask: none; border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); } }
 /* Lock in / Pomodoro switch and the preset row: the mockup's segmented control */
 .home .lock-mode .seg { position: relative; gap: 2px; padding: 3px; border-radius: 10px; background: #050608; border: 1px solid var(--line); }
 /* the raised pill is one element, slid by script from the click (segslide.js) */

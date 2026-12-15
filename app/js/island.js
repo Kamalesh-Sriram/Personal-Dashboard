@@ -35,6 +35,11 @@ let opened = false, held = null;
 let note = null, noteQ = [], noteN = 0, noteT = 0, noteLeft = 0, noteAt = 0, notePaused = false;
 
 const running = () => E.runningActivity();
+/* while a timer runs, messages and notices queue (newest few) and wait for the orb or island; `play` is set when he asks to see them, one after another */
+const MAX_Q = 3;
+let msgQ = [], play = false;
+const hold = () => !!running() && !play;
+const queued = () => !!(held || msgQ.length || noteQ.length);
 const onHome = () => ui.tab === 'home';
 const onTrack = () => ui.tab === 'track';   // Track: the running activity opens the island by itself (no ribbon); messages still wait for the orb
 const mode = () => (note ? 'note' : onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : onTrack() && running() ? 'run' : '');
@@ -132,6 +137,7 @@ export function follow(ms) {
 }
 /** Once a second: only the running time moves. */
 export function tick() {
+  if (!running() && !play && !msg && !note && msgQ.length) { if (onHome()) startPlay(); else { held = msgQ.pop(); msgQ.length = 0; Orb.pulse(); } }   // the timer stopped: queued messages show as normal
   pump();                                                                  // a notice waiting on a window goes up once the window is shut
   const a = running();
   document.querySelectorAll('#isl .isl-c, #top .orb-time b').forEach(c => { if (a) c.textContent = fmtTimer(Date.now() - a.lastStart); });
@@ -175,6 +181,7 @@ function fresh() {
 /** `auto`: the message would pop up by itself. Off Home it waits for the orb's click, and the orb pulses once. */
 function say(auto = false) {
   const next = fresh();
+  if (auto && hold()) { msgQ.push(next); if (msgQ.length > MAX_Q) msgQ.shift(); Orb.pulse(); return; }
   if (auto && !onHome()) { held = next; Orb.pulse(); return; }
   msg = next; held = null;
   sync();
@@ -182,10 +189,10 @@ function say(auto = false) {
 /* ── notifications: the island says them on every tab; each lasts about 5s (3s and 40ms a character, 9s at most); hover holds it, a click ends it ── */
 const covered = () => modalOpen() || !!$('focus')?.classList.contains('shown');
 /** A notice from ui.js toast(): queued behind the one showing. */
-function notice(d) { noteQ.push({ ...d, id: ++noteN }); pump(); }
+function notice(d) { noteQ.push({ ...d, id: ++noteN }); if (noteQ.length > MAX_Q) noteQ.shift(); if (hold()) Orb.pulse(); pump(); }
 /** Shows the next notice when none is up and nothing covers the island. Returns whether it did. */
 function pump() {
-  if (note || !noteQ.length || covered()) return false;
+  if (note || !noteQ.length || covered() || hold()) return false;
   note = noteQ.shift(); noteLeft = Math.min(9000, 3000 + 40 * (note.title + note.body).length); notePaused = false;
   startNoteT(); if (hid) pauseNote(); sync(); return true;
 }
@@ -193,15 +200,30 @@ function startNoteT() { clearTimeout(noteT); noteAt = Date.now(); noteT = setTim
 function pauseNote() { if (!note || notePaused) return; notePaused = true; clearTimeout(noteT); noteLeft -= Date.now() - noteAt; }
 function resumeNote() { if (!note || !notePaused || hid) return; notePaused = false; startNoteT(); }   // folded: the countdown stays paused
 /** The island goes back to what it was (closed, the timer, or Home's message): mode() works that out, so nothing is kept. */
-function endNote() { if (!note) return; clearTimeout(noteT); note = null; if (!pump()) sync(); }
+function endNote() { if (!note) return; clearTimeout(noteT); note = null; if (!pump()) advance(); sync(); }
+/** Shows the next queued item while he has asked to see them; the play ends when none is left, and the timer comes back. */
+function advance() {
+  if (!play || note || msg) return;
+  if (pump()) return;
+  if (msgQ.length) { msg = msgQ.shift(); opened = !onHome(); return sync(); }
+  play = false; opened = false; sync();
+}
+/** The orb or island is clicked while items wait: they show one after another, then the timer. */
+function startPlay() {
+  play = true;
+  if (held) { msgQ.unshift(held); held = null; }
+  if (msg && !onHome() && !opened) { msgQ.unshift(msg); msg = null; }   // a message kept out of sight off Home joins the queue
+  advance();
+}
 
 /** Off Home: the island shuts and the orb goes back to the bar. `snap` moves the orb at once, so a window's flight starts from the bar. */
 function collapse(snap = false) {
   if (!opened) return;
+  if (play) { play = false; if (msg) { msgQ.unshift(msg); msg = null; } }   // shut mid-play: what was not read waits again
   opened = false; sync();
   if (snap) place('snap');
 }
-const dismiss = () => { clearTimeout(lifeT); msg = null; opened = false; sync(); };
+const dismiss = () => { clearTimeout(lifeT); msg = null; opened = false; advance(); sync(); };
 /** Folds the island to its small window (true) or opens it fully again (false), keeping its message or notice; a message's life and a notice's countdown stop while folded. */
 function setHid(v) {
   if (hid === v) return;
@@ -260,7 +282,8 @@ export function hideWindow(L, fade = false) {
 
 registerActions({
   'orb.press': () => {
-    if (hid) { const shown = !!mode(); setHid(false); if (shown) return; }   // folded: the orb opens it where it was
+    if (hid) { const shown = !!mode(); setHid(false); if (shown && !(hold() && queued())) return; }   // folded: the orb opens it where it was
+    if (hold() && queued()) return startPlay();   // a timer runs and items wait: they show first
     if (onHome()) return say();
     if (opened) return collapse();
     msg = held || msg || fresh(); held = null; opened = true; sync();   // off Home: the latest message drops down
@@ -270,7 +293,7 @@ registerActions({
     const id = msg && msg.card, f = id && E.findCard(id);
     msg = null; opened = false;
     if (f && f.col !== 'done') runAction('lock.in', { card: id });
-    sync();
+    advance(); sync();
   }
 });
 
@@ -302,6 +325,7 @@ export function mount() {
   isl.addEventListener('focusin', () => clearTimeout(lifeT));
   isl.addEventListener('pointerleave', () => { resumeNote(); if (!isl.matches(':focus-within')) arm(); });
   isl.addEventListener('click', e => {
+    if (hold() && queued() && !e.target.closest('button')) { e.stopPropagation(); return startPlay(); }   // the island's timer click waits while items are queued
     if (hid && mode() !== 'run' && !e.target.closest('button')) return setHid(false);   // folded: a click on the small window opens it fully
     if (!note) return;                                        // a notice: its button runs, then it ends; a click anywhere ends it
     const b = e.target.closest('[data-nb]');

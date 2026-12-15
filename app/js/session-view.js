@@ -542,12 +542,14 @@ function swapPlay(f) {
   const layer = document.createElement('div');
   layer.className = 'ss-fly-layer';
   swap = { layer, anims: [], hid: [nowEl, backEl] };
+  // rects are screen pixels and the page is drawn at a CSS zoom (0.9 on a computer), so positions are divided by it
+  const z = fx.zoom();
   const fly = (from, el) => {
     const t = el.getBoundingClientRect(), s = parseFloat(getComputedStyle(el).fontSize) / from.fs, c = document.createElement('span');
     c.textContent = from.text;
-    Object.assign(c.style, { left: from.r.left + 'px', top: from.r.top + 'px', width: from.r.width + 'px', font: from.font, color: from.color });
+    Object.assign(c.style, { left: from.r.left / z + 'px', top: from.r.top / z + 'px', width: from.r.width / z + 'px', font: from.font, color: from.color });
     layer.append(c);
-    swap.anims.push(c.animate([{ transform: 'none' }, { transform: `translate(${t.left - from.r.left}px, ${t.top - from.r.top}px) scale(${s})` }],
+    swap.anims.push(c.animate([{ transform: 'none' }, { transform: `translate(${(t.left - from.r.left) / z}px, ${(t.top - from.r.top) / z}px) scale(${s})` }],
       { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
   };
   fly(f.row, nowEl); fly(f.cur, backEl);

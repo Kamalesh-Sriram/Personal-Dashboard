@@ -86,13 +86,6 @@ export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', lef
   const mo = form.querySelector('.m-orb');
   if (mo) Orb.draw(mo.querySelector('canvas'), 2);      // a still frame at once; the loop takes over when it runs
   const motionOn = fx.motion() !== 'off';
-  if (mo && firstWin && motionOn && orbRect() && !matchMedia('(max-width: 760px)').matches) {
-    // the top bar's orb flies into the window: from its rect to the header's
-    entry.travel = true;
-    document.getElementById('orb').classList.add('orb-away');
-    const a = centreOf(orbRect()), b = centreOf(mo.getBoundingClientRect());
-    mo.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.s / b.s})` }, { transform: 'none' }], { duration: 460, easing: Orb.springEase(.46).ease });
-  } else if (mo) mo.classList.add('in');
   if (mo && motionOn) {
     const t = typeIn(form);
     Orb.speak(t.words, t.ms / Math.max(1, t.words));    // the orb speaks while the title and line arrive
@@ -107,23 +100,62 @@ export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', lef
   back.addEventListener('click', e => { if (e.target === back && downOnBack) closeModal(entry); });
   document.getElementById('modal-root').appendChild(back);
   stack.push(entry);
+  if (mo && firstWin && motionOn && orbRect() && !matchMedia('(max-width: 760px)').matches) flyIn(entry, mo);
+  else if (mo) mo.classList.add('in');
   if (onMount) onMount(form);
   const first = form.querySelector('[autofocus]') || form.querySelector('input:not([type=hidden]):not([type=color]), textarea, select');
   if (first && !matchMedia('(pointer: coarse)').matches) { first.focus(); if (first.select && first.type === 'text') first.select(); }
   return { el: form, close: () => closeModal(entry) };
 }
+/* a flyer: the orb drawn at body level, above the backdrop, so the window's own animations cannot move it */
+function flyer(r) {
+  const fl = document.createElement('span');
+  fl.className = 'orb-flyer';
+  fl.style.width = fl.style.height = `${r.width / fx.zoom()}px`;     // the root zoom scales CSS px, so rects are divided by it
+  fl.innerHTML = '<canvas class="orb-cv" aria-hidden="true"></canvas>';
+  document.getElementById('modal-root').appendChild(fl);
+  Orb.draw(fl.querySelector('canvas'), 2);
+  return fl;
+}
+/* the flyer moves from rect `from` to rect `to` (both viewport rects); `done` runs when it lands */
+function fly(fl, from, to, T, done) {
+  const k = to.width / from.width, z = fx.zoom();
+  const anim = fl.animate([{ transform: `translate(${from.left / z}px, ${from.top / z}px) scale(1)` }, { transform: `translate(${to.left / z}px, ${to.top / z}px) scale(${k})` }],
+    { duration: T * 1000, easing: Orb.springEase(T).ease, fill: 'forwards' });
+  anim.onfinish = () => { fl.remove(); done(); };
+  return anim;
+}
+/* the top bar's orb flies into the first window. Its header rect is measured with the window's pop-in set aside */
+function flyIn(e, mo) {
+  const src = orbRect(), form = mo.closest('.modal'), was = form.style.animation;
+  form.style.animation = 'none';
+  const dst = mo.getBoundingClientRect();
+  form.style.animation = was;
+  document.getElementById('orb').classList.add('orb-away');
+  e.travel = true; e.mo = mo;
+  mo.style.visibility = 'hidden';
+  e.flyer = flyer(src);
+  e.flight = fly(e.flyer, src, dst, .46, () => { e.flyer = e.flight = null; mo.style.visibility = ''; });
+}
+
 export function closeModal(entry) {
   const e = entry && stack.includes(entry) ? entry : stack[stack.length - 1];
-  if (!e) return;
+  if (!e || e.closing) return;
+  e.closing = true;
   stack.splice(stack.indexOf(e), 1);
-  const mo = e.back.querySelector('.m-orb'), dst = orbRect();
-  if (e.travel && mo && dst && fx.motion() !== 'off') {
-    // the orb flies back to the top bar; the window dissolves while it goes, and the backdrop goes when it lands
-    const a = centreOf(mo.getBoundingClientRect()), b = centreOf(dst);
-    e.back.classList.add('out-slow'); e.back.style.pointerEvents = 'none';
-    mo.animate([{ transform: 'none' }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${b.s / a.s})` }], { duration: 300, easing: Orb.springEase(.3).ease, fill: 'forwards' });
-    setTimeout(() => { e.back.remove(); document.getElementById('orb')?.classList.remove('orb-away'); }, 300);
+  const dst = orbRect();
+  if (e.travel && dst && fx.motion() !== 'off') {
+    // the orb flies back from wherever it is (in the header, or mid-flight) to the top bar; the window fades meanwhile
+    let src;
+    if (e.flyer) { src = e.flyer.getBoundingClientRect(); e.flight.cancel(); e.flyer.remove(); }
+    else src = e.mo.getBoundingClientRect();
+    e.flyer = e.flight = null;
+    if (e.mo) e.mo.style.visibility = 'hidden';
+    e.back.classList.add('out'); e.back.style.pointerEvents = 'none';
+    setTimeout(() => e.back.remove(), 300);
+    fly(flyer(src), src, dst, .3, () => document.getElementById('orb')?.classList.remove('orb-away'));
   } else {
+    if (e.flight) { e.flight.cancel(); e.flyer.remove(); e.flyer = e.flight = null; if (e.mo) e.mo.style.visibility = ''; }
     document.getElementById('orb')?.classList.remove('orb-away');
     if (fx.motion() === 'off') e.back.remove();
     else { e.back.classList.add('out'); e.back.style.pointerEvents = 'none'; setTimeout(() => e.back.remove(), 140); }
@@ -135,7 +167,6 @@ registerActions({ 'modal.close': () => closeModal() });
 
 /* the top bar's orb, where it rests (null when hidden) */
 const orbRect = () => { const r = document.querySelector('#orb canvas')?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
-const centreOf = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2, s: r.width });
 /* the title and the line type in, one character at a time, on the window's orb. Each line takes at most 700ms; the text stays whole in the DOM for screen readers */
 function typeIn(form) {
   let t = 0, words = 0;

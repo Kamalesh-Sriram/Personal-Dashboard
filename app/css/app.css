@@ -329,7 +329,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .modal-f .left { margin-right: auto; display: flex; gap: 10px; }
 /* the top bar's orb flies into the first window: it hides while the window holds it */
 #orb.orb-away { opacity: 0; transition: opacity 120ms ease-out; }
-.modal-back.out-slow { opacity: 0; transition: opacity 300ms ease-in; }
+/* the flyer carries the orb between the header and the top bar, above the backdrop */
+.orb-flyer { position: fixed; left: 0; top: 0; z-index: 101; transform-origin: 0 0; pointer-events: none; }
+.orb-flyer canvas { display: block; width: 100%; height: 100%; }
 
 /* ── toast ── */
 #toasts { position: fixed; right: 16px; bottom: 16px; z-index: 200; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); }

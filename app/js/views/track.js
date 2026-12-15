@@ -111,7 +111,7 @@ function paintWave(bar, t = 0) {
   svg.querySelector('.fl-axis').setAttribute('x2', W);
   svg.querySelector('.fl-ghost').setAttribute('d', pct < 1 ? path(W) : '');
   svg.querySelector('.fl-wave').setAttribute('d', end > 0 ? path(end) : '');
-  dot.hidden = end <= 0;
+  dot.hidden = end <= 0 || !bar.classList.contains('live');   // the dot is for a running timer only
   dot.style.left = `${end.toFixed(2)}px`; dot.style.top = `${y(end).toFixed(2)}px`;
 }
 const paintFocus = (root, t = performance.now() / 1000) => root.querySelectorAll('.fl-bar').forEach(b => paintWave(b, t));

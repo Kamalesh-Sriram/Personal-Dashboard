@@ -64,7 +64,7 @@ function editBtn(e) {
 function rowHtml(e, title) {
   const x = entryInfo(e);
   return `<div class="ss-row">
-      <button type="button" class="ss-pick" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><i class="ss-dot" style="${x.color ? `background:${x.color}` : ''}"></i><span class="ell">${esc(e.text)}</span></button>
+      <button type="button" class="ss-pick${x.color ? ' tagged' : ''}" style="${x.color ? `--c:${x.color}` : ''}" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><span class="ss-pk-t">${x.meta ? `<span class="ss-pk-tag">${esc(x.meta)}</span>` : ''}<span class="ell">${esc(e.text)}</span></span></button>
       ${editBtn(e)}
       <button type="button" class="check sq" data-act="pomo.done" data-id="${esc(e.id)}" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
       <button type="button" class="icon-btn sm ss-x" data-act="pomo.remove" data-id="${esc(e.id)}" title="Take it off this session" aria-label="Take ${esc(e.text)} off this session">${icon('x')}</button>

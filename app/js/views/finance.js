@@ -4,7 +4,7 @@
 import { S, save, tombstone } from '../store.js';
 import { registerActions, openModal, closeModal, toast, confirmDialog, segHtml } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, safeColor, today, uid, pad } from '../util.js';
+import { esc, safeColor, today, uid, pad, fmtDate } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { donut } from '../charts.js';
 import * as Fin from '../fin.js';
@@ -217,7 +217,10 @@ function dailyRead(d, avg, avgLabel = 'Average a day') {
 function listHtml(txs, cur) {
   const q = (ui.finQuery || '').trim().toLowerCase(), cats = picked(), day = ui.finDay;
   let rows = txs.filter(t => (!cats.length || cats.includes(t.cat || '-')) && (!day || t.d === day) && (!q || (t.n + ' ' + t.m).toLowerCase().includes(q)));
+  rows.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));   // newest first, so each day is one run
   const total = rows.length; rows = rows.slice(0, ui.finAll ? 2000 : 60);
+  // Day totals over the shown rows in the main currency only: mixed currencies are never added together.
+  const daySum = new Map(); rows.forEach(t => { if ((t.cur || cur) === cur) daySum.set(t.d, (daySum.get(t.d) || 0) + t.a); });
   const options = id => `<option value="">No category</option>${Fin.cats().map(c => `<option value="${esc(c.id)}" ${c.id === id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}`;
   const sel = ui.finSel, shownSel = rows.filter(t => sel.has(t.id)).length, all = rows.length && shownSel === rows.length;
   return `<div class="card-h"><span class="eyebrow">Transactions · ${total}</span>
@@ -227,10 +230,10 @@ function listHtml(txs, cur) {
     ${sel.size ? `<div class="fin-bulk"><b>${sel.size} selected</b>
         <select class="input" id="fin-bulk-cat" aria-label="Category for the selected transactions"><option value="" disabled selected>Choose a category</option>${Fin.cats().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}<option value="__none">No category</option></select>
         <button class="btn sm primary" data-act="fin.bulkCat">Set category</button><span class="grow"></span><button class="btn sm ghost" data-act="fin.selClear">Clear selection</button></div>` : ''}
-    <div class="fin-list">${rows.length ? `<label class="fin-all tiny dim"><input type="checkbox" data-change="fin.pickAll" ${all ? 'checked' : ''} aria-label="Select every transaction shown"> Select all shown</label>` : ''}${rows.map(t => { const c = catOf(t.cat), on = sel.has(t.id);
-      return `<div class="fin-tx ${on ? 'sel' : ''}" style="--c:${safeColor(c.color)}">
+    <div class="fin-list">${rows.length ? `<label class="fin-all tiny dim"><input type="checkbox" data-change="fin.pickAll" ${all ? 'checked' : ''} aria-label="Select every transaction shown"> Select all shown</label>` : ''}${rows.map((t, i) => { const c = catOf(t.cat), on = sel.has(t.id), s = daySum.get(t.d) || 0;
+      const head = i && rows[i - 1].d === t.d ? '' : `<div class="fin-day"><span>${esc(fmtDate(t.d, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><b class="${s > 0 ? 'tone-good' : ''}">${s > 0 ? '+' : ''}${esc(money(s, cur))}</b></div>`;
+      return head + `<div class="fin-tx ${on ? 'sel' : ''}" style="--c:${safeColor(c.color)}">
         <input type="checkbox" class="fin-pick" data-change="fin.pick" data-id="${esc(t.id)}" ${on ? 'checked' : ''} aria-label="Select this transaction">
-        <span class="fin-d">${+t.d.slice(8)} ${new Date(t.d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' })}</span>
         <div class="grow"><div class="ell fin-n">${esc(t.n || t.m || 'Unknown')}</div>${t.m && t.m !== t.n ? `<div class="tiny dim ell">${esc(t.m)}</div>` : ''}</div>
         <select class="input fin-sel ${t.cat ? '' : 'none'}" data-change="fin.cat" data-id="${esc(t.id)}" aria-label="Category">${options(t.cat)}</select>
         <b class="fin-a ${t.a > 0 ? 'tone-good' : ''}">${t.a > 0 ? '+' : ''}${esc(money(t.a, t.cur || cur))}</b>

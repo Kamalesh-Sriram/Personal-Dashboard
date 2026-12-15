@@ -86,15 +86,22 @@ function ringHtmlFor(date, draw = false) {
       <span class="fl-t">${Math.round(pct * 100)}% of ${target}h</span>
     </div>`;
 }
-/* Focus as a loading sine wave across the card. The done part is drawn in the XP ring's gradient over a faint
-   ghost of the whole wave; cycles = goal hours / 2. While a timer runs the drawn part wiggles in place (amplitude
-   and a small phase jitter, never sideways). Still when idle or motion is off. */
-const FL_H = 36, FL_MID = 18, FL_A = 13, FL_STEP = 4;
+/* Focus as a loading sine wave across the whole card, drawn as an area chart: the done part (up to progress) is in the
+   XP ring's colour, filled from the wave to the axis and dropping rain lines; the rest is greyed out. Cycles = goal hours
+   / 2. While a timer runs the wave wiggles in place (amplitude and a small phase jitter, never sideways). Still when idle
+   or motion is off. */
+const FL_H = 72, FL_MID = 36, FL_A = 26, FL_STEP = 4, FL_DROP = 6;
 const flLive = bar => bar.classList.contains('live') && motion() !== 'off';
 function focusWave(pct, target, live) {
   return `<div class="fl-bar${live ? ' live' : ''}" data-pct="${pct.toFixed(4)}" data-cycles="${(target / 2).toFixed(3)}" role="img" aria-label="${Math.round(pct * 100)}% of your ${target} hour focus target">
-      <svg class="fl-svg" aria-hidden="true"><defs><linearGradient id="fl-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:oklch(from var(--accent) .68 .24 calc(h + 85))"/></linearGradient></defs>
-        <line class="fl-axis" y1="${FL_MID}" y2="${FL_MID}"/><path class="fl-ghost"/><path class="fl-wave" stroke="url(#fl-g)"/></svg>
+      <svg class="fl-svg" aria-hidden="true"><defs><linearGradient id="fl-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:oklch(from var(--accent) .68 .24 calc(h + 85))"/></linearGradient>
+        <linearGradient id="fl-f" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${FL_H}"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.38"/><stop offset=".5" style="stop-color:var(--accent);stop-opacity:0"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:.38"/></linearGradient>
+        <clipPath id="fl-cd"><rect class="fl-cd-r" x="0" y="0" height="${FL_H}"/></clipPath>
+        <clipPath id="fl-cr"><rect class="fl-cr-r" y="0" height="${FL_H}"/></clipPath></defs>
+        <line class="fl-axis" y1="${FL_MID}" y2="${FL_MID}"/>
+        <g clip-path="url(#fl-cr)"><path class="fl-area-r"/><path class="fl-wave-r"/></g>
+        <g clip-path="url(#fl-cd)"><path class="fl-area-d" fill="url(#fl-f)"/><path class="fl-drops"/><path class="fl-wave" stroke="url(#fl-g)"/></g>
+        <line class="fl-hair" y1="0" y2="${FL_H}"/></svg>
       <span class="fl-dot" hidden></span></div>`;
 }
 /* Draws one bar at its current width (read live, so a resize is a repaint). t is seconds, used only while it wiggles. */
@@ -102,15 +109,28 @@ function paintWave(bar, t = 0) {
   const W = bar.clientWidth, svg = bar.querySelector('.fl-svg');
   if (!svg || !W) return;
   const pct = Number(bar.dataset.pct), cycles = Number(bar.dataset.cycles), wig = flLive(bar);
-  const A = wig ? FL_A + 2 * Math.sin(t * 2.1) : FL_A, ph = wig ? 0.15 * Math.sin(t * 1.3) : 0;
+  const A = wig ? FL_A + 3 * Math.sin(t * 2.1) : FL_A, ph = wig ? 0.15 * Math.sin(t * 1.3) : 0;
   const y = x => FL_MID - A * Math.sin(2 * Math.PI * cycles * x / W + ph);
-  const path = end => { let d = ''; for (let x = 0; ; x += FL_STEP) { const xx = Math.min(x, end); d += `${x ? 'L' : 'M'}${xx.toFixed(2)} ${y(xx).toFixed(2)}`; if (xx >= end) break; } return d; };
-  const end = W * Math.min(1, pct), dot = bar.querySelector('.fl-dot');
+  let wave = '', drops = '';
+  for (let x = 0; ; x += FL_STEP) { const xx = Math.min(x, W); wave += `${x ? 'L' : 'M'}${xx.toFixed(2)} ${y(xx).toFixed(2)}`; if (xx >= W) break; }
+  for (let x = 0; x <= W; x += FL_DROP) drops += `M${x} ${y(x).toFixed(2)}V${FL_MID}`;
+  const area = `${wave}L${W} ${FL_MID}L0 ${FL_MID}Z`;
+  const end = W * Math.min(1, pct), dot = bar.querySelector('.fl-dot'), hair = svg.querySelector('.fl-hair');
   svg.setAttribute('viewBox', `0 0 ${W} ${FL_H}`);
-  svg.querySelector('linearGradient').setAttribute('x2', W);
+  svg.querySelector('#fl-g').setAttribute('x2', W);
+  svg.querySelector('#fl-f').setAttribute('y1', (FL_MID - A).toFixed(2));
+  svg.querySelector('#fl-f').setAttribute('y2', (FL_MID + A).toFixed(2));
   svg.querySelector('.fl-axis').setAttribute('x2', W);
-  svg.querySelector('.fl-ghost').setAttribute('d', pct < 1 ? path(W) : '');
-  svg.querySelector('.fl-wave').setAttribute('d', end > 0 ? path(end) : '');
+  svg.querySelector('.fl-cd-r').setAttribute('width', end.toFixed(2));
+  svg.querySelector('.fl-cr-r').setAttribute('x', end.toFixed(2));
+  svg.querySelector('.fl-cr-r').setAttribute('width', (W - end).toFixed(2));
+  svg.querySelector('.fl-area-r').setAttribute('d', area);
+  svg.querySelector('.fl-wave-r').setAttribute('d', wave);
+  svg.querySelector('.fl-area-d').setAttribute('d', area);
+  svg.querySelector('.fl-drops').setAttribute('d', drops);
+  svg.querySelector('.fl-wave').setAttribute('d', wave);
+  hair.setAttribute('x1', end.toFixed(2)); hair.setAttribute('x2', end.toFixed(2));
+  hair.style.visibility = end > 0 ? 'visible' : 'hidden';
   dot.hidden = end <= 0 || !bar.classList.contains('live');   // the dot is for a running timer only
   dot.style.left = `${end.toFixed(2)}px`; dot.style.top = `${y(end).toFixed(2)}px`;
 }

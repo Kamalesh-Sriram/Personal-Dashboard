@@ -1252,13 +1252,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 @keyframes lw-pulse { from { r: 4.5px; opacity: .9; } to { r: 12px; opacity: 0; } }
 @keyframes lw-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
 .modal-back:has(.lvm) { place-items: start center; padding-top: 92px; background: rgba(3, 4, 7, .74); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.modal.lvm { width: min(960px, 100%); max-height: calc(100dvh / var(--zoom) - 110px); animation: lw-in 260ms cubic-bezier(.22, 1, .36, 1) both; transform-origin: 120px 0;
-  background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent), #000;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / .04)); border-top-color: color-mix(in srgb, var(--accent) 35%, rgb(255 255 255 / .32));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 25%, transparent), 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent), var(--glow-low); }
-:root[data-bg="on"] .modal.lvm { background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent), color-mix(in srgb, #000 var(--glass), transparent); }
-.lvm .modal-h { padding: 22px 26px 0; }
-.lvm .modal-b { padding: 18px 26px 26px; gap: 0; }
+.modal.lvm { width: min(960px, 100%); max-height: calc(100dvh / var(--zoom) - 110px); animation: lw-in 260ms cubic-bezier(.22, 1, .36, 1) both; transform-origin: 120px 0; }
+.lvm .modal-b { gap: 0; }
 .lw-g { --rk: var(--accent); display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 36px; align-items: center; }
 .lw-gauge { position: relative; width: 300px; height: 300px; margin: 0 auto; }
 .lw-gauge svg { width: 300px; height: 300px; overflow: visible; display: block; }
@@ -1318,7 +1313,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 @media (max-width: 760px) {
   .modal-back:has(.lvm) { place-items: end center; padding-top: 0; }
   .modal.lvm { max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px)); }
-  .lvm .modal-h { padding: 18px 18px 0; flex-wrap: wrap; } .lvm .modal-b { padding: 14px 18px 22px; }
+  .lvm .modal-h { flex-wrap: wrap; }
   .lw-g { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .lw-big { font-size: 36px; line-height: 40px; }
   .road-s { overflow-x: auto; margin: 0 -18px; padding: 0 18px 6px; } .road { grid-template-columns: repeat(var(--n), 112px); width: max-content; }

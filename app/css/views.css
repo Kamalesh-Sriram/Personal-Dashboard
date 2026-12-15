@@ -1321,6 +1321,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .lvm .roll { vertical-align: baseline; }
 .lw-c b { font: 600 72px/76px var(--font-mono); color: var(--text); }
 .lw-c .rk { padding-bottom: 5px; font: 700 11px/1 var(--font-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--rk); background: linear-gradient(90deg, var(--rk), var(--rk2)) left bottom / 100% 2px no-repeat; }   /* gradient text is not allowed: the name is the first colour, the underline carries the pair */
+.lw-eta { margin: 18px 0 0; font: 400 13px/1.45 var(--font-sans); color: var(--text-2); }
+.lw-eta b { font: 600 13px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
 .lw-two { display: grid; grid-template-columns: 1fr 1fr; align-items: last baseline; margin-top: 10px; border-top: 1px solid var(--line); }
 .lw-two > div { display: grid; gap: 2px; padding: 12px 0 0; align-content: start; }
 .lw-two > div + div { border-left: 1px solid var(--line); padding-left: 16px; }

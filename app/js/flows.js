@@ -9,7 +9,7 @@ import * as E from './engine.js';
 import { registerActions, runAction, openModal, closeModal, toast, confirmDialog } from './ui.js';
 import { icon } from './icons.js';
 import { rollHtml, rollIn } from './roll.js';
-import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad } from './levelcalc.js';
+import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad, level100Line } from './levelcalc.js';
 import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, hmToMin, clamp, safeColor } from './util.js';
 import { ui, refresh } from './bus.js';
 import { notify, pushEvent } from './notify.js';
@@ -572,6 +572,9 @@ function lvWeek(lv) {
 export function openLevel() {
   const st = S(), lv = E.levelState(), k = ++lvOpens, rk = lv.rank, gr = rankGrad(rk.cur.color), cur = gr.c1;
   const rows = partRows(lv.today.parts, LV_PARTS), road = roadModel(st.settings.ranks, lv.level, E.LEVEL_MAX), top = lv.level >= E.LEVEL_MAX;
+  // the forecast: the average of the last seven days (the days with a total), as the Level week's line shows it
+  const by = Object.fromEntries(lv.days.map(x => [x.d, x.total])), got = [0, 1, 2, 3, 4, 5, 6].map(i => by[addDays(today(), -i)]).filter(v => v != null);
+  const eta = top ? '' : level100Line(E.levelStart(E.LEVEL_MAX) - lv.xp, got.length ? got.reduce((a, b) => a + b, 0) / got.length : 0);
   const m = openModal({
     title: `Level ${lv.level}`, cancel: '', footer: '', wide: true,
     onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h h3').classList.add('wt'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns level XP</button>`); rollIn(f, { fromZero: true }); },
@@ -585,7 +588,7 @@ export function openLevel() {
           <div class="lw-sec" style="--c1:${gr.c1};--c2:${gr.c2};--ln:${gr.ln}"><div class="lw-l">Last week<span class="meta"><i></i>7-day average</span></div>${lvWeek(lv)}</div>
         </div>
       </div>
-      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n};--lg:${roadLine(road)}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${rankGrad(r.color).c1};--rk2:${rankGrad(r.color).c2};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level <em>${lo}</em>` : `levels <em>${lo}</em> to <em>${hi}</em>`}</span></div>`).join('')}</div></div></div>`
+      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n};--lg:${roadLine(road)}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${rankGrad(r.color).c1};--rk2:${rankGrad(r.color).c2};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level <em>${lo}</em>` : `levels <em>${lo}</em> to <em>${hi}</em>`}</span></div>`).join('')}</div></div></div>${eta}`
   });
   return m;
 }

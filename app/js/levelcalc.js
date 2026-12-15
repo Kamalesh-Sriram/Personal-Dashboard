@@ -42,6 +42,14 @@ export function weekModel(days, t, addDays) {
   return { week, lo: Math.min(0, ...vals), hi: Math.max(1, ...vals) * 1.15 };
 }
 
+/* The Level window's forecast line: at `avg` level XP a day, how long until level 100 (`left` level XP away). '' with no rate. */
+export function level100Line(left, avg) {
+  if (!(avg > 0) || !(left > 0)) return '';
+  const n = Math.ceil(left / avg), years = n >= 365, num = years ? Math.round(n / 365 * 10) / 10 : Math.max(1, Math.round(n / 30));
+  const unit = `${years ? 'year' : 'month'}${num === 1 ? '' : 's'}`;
+  return `<p class="lw-eta">At this rate you'll reach level 100 in <b>${num}</b> ${unit}.</p>`;
+}
+
 /* Each rank's colour as a two-stop gradient (ported from the live app's rankGrad, `ln` dropped): the second stop is an
  * analogous hue deeper than the first, so the blend stays clean. Same in every theme. */
 const RANK_PAIRS = {

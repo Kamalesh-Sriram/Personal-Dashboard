@@ -1,8 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad } from '../app/js/levelcalc.js';
+import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad, level100Line } from '../app/js/levelcalc.js';
 
 const ranks = [{ name: 'A', lv: 1, color: '#9aa7b4' }, { name: 'B', lv: 6, color: '#4ade80' }, { name: 'C', lv: 16, color: '#38bdf8' }];
+
+test('level 100 forecast: months under a year, years from 365 days, hidden with no rate', () => {
+  assert.equal(level100Line(1000, 0), ''); assert.equal(level100Line(1000, -5), ''); assert.equal(level100Line(0, 10), '');
+  assert.match(level100Line(100, 10), /<b>1<\/b> month\./);
+  assert.match(level100Line(3000, 10), /<b>10<\/b> months\./);   // 300 days
+  assert.match(level100Line(10 * 365 * 2.3, 10), /<b>2\.3<\/b> years\./);
+  assert.match(level100Line(365 * 10, 10), /<b>1<\/b> year\./);
+  assert.match(level100Line(100, 10), /^<p class="lw-eta">At this rate you'll reach level 100 in /);
+});
 
 test('gauge: lit count follows pct, tip is the last lit bar, colours run current to next', () => {
   const g = gaugeModel({ pct: 50, from: 6, to: 15, level: 9 }, '#000000', '#ffffff');

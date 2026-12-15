@@ -157,15 +157,17 @@ function drawPicker(el) {
   go.textContent = n ? `Add ${n} to session` : 'Add to session';
   go.disabled = !n;
 }
-function openPicker() {
+function openPicker(focus) {   // focus: { goal, ms } opens that milestone's group and scrolls to it
   if (!cur()) return;
   pk = { ticked: new Set(), open: new Set(['col:today']), q: '' };
+  if (focus) { pk.open.add('goal:' + focus.goal); pk.open.add('ms:' + focus.ms); }
   openModal({
     title: 'Add to this session', submit: 'Add to session',
     body: '<input class="input" name="q" placeholder="Filter" maxlength="80" autocomplete="off" aria-label="Filter your tasks"><div class="pk-list"></div>',
     onMount: el => {
       el.classList.add('lvm', 'pk');   // the Home black neon window
       drawPicker(el);
+      if (focus) el.querySelector(`[data-pk-open="${CSS.escape('ms:' + focus.ms)}"]`)?.scrollIntoView({ block: 'center' });
       el.addEventListener('input', e => { if (e.target.name === 'q') { pk.q = e.target.value; drawPicker(el); } });
       el.querySelector('[name=q]').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });   // Enter filters, it does not add
       el.addEventListener('change', e => {
@@ -206,6 +208,7 @@ function nowHtml(e, n) {
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
   // a milestone shows the tasks under it; ticking the last one finishes the milestone (pomo.done), so the session moves on
   const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];
+  const open = ms.filter(t => !t.done);   // the card shows three open steps; the rest are one click away in Browse
   return `<div class="ss-now tint" style="--c:${x.color || '#8E97AA'}">
       <div class="grow">
         ${x.meta ? `<span class="tint-tag">${esc(x.meta)}</span>` : ''}
@@ -213,7 +216,7 @@ function nowHtml(e, n) {
         <div class="ss-meta"><span id="ss-spent">${fmtDur(x.ms)}</span></div>
         ${est ? `<div class="focus-pace ss-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(est)}</span>${multHtml(x.card)}</div>` : ''}
         ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
-        ${ms.length ? `<div class="ss-steps">${ms.map(t => `<button type="button" class="focus-sub ${t.done ? 'done' : ''}" data-act="${!t.done && ms.filter(y => !y.done).length === 1 ? 'pomo.done' : 'goal.taskToggle'}" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="check sq ${t.done ? 'on' : ''}">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}</div>` : ''}
+        ${open.length ? `<div class="ss-steps">${open.slice(0, 3).map(t => `<button type="button" class="focus-sub" data-act="${open.length === 1 ? 'pomo.done' : 'goal.taskToggle'}" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="false"><span class="check sq">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}${open.length > 3 ? `<button type="button" class="focus-sub ss-more" data-act="pomo.browse" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}"><span>${open.length - 3} more in Browse</span>${icon('right')}</button>` : ''}</div>` : ''}
       </div>
       <button type="button" class="check ss-tick" data-act="pomo.done" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
     </div>`;
@@ -447,7 +450,7 @@ registerActions({
   'pomo.remove': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.removeEntry(i); redraw(); } },
   'pomo.add': (d, e, el) => addFrom(el.closest('form')),
   'pomo.pick': (d, e, el) => pick(el.closest('#ss-res').previousElementSibling, +d.i),
-  'pomo.browse': () => openPicker(),
+  'pomo.browse': d => openPicker(d.ms ? { goal: d.goal, ms: d.ms } : undefined),
   'pomo.edit': d => runAction('card.edit', { id: d.id }),
   'pomo.rate': d => {
     const p = cur();

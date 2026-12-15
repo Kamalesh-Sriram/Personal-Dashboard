@@ -156,10 +156,10 @@ function lockHtml() {
     const tag = st.tags.find(x => x.id === c.tagId), isSel = sel && sel.id === c.id;
     const live = running && running.runCardId === c.id;
     const style = (tag ? `--c:${safeColor(tag.color)};` : '') + (live ? `--ph:-${Date.now() % RIM_MS}ms` : '');   // the rim's phase from the clock: a redraw carries on where it was
-    return `<div class="task ${tag ? 'tagged' : ''} ${isSel ? 'sel' : ''} ${live ? 'live' : ''}" ${style ? `style="${style}"` : ''} data-act="home.select" data-nofx data-id="${esc(c.id)}" data-flip="c-${esc(c.id)}" role="button" tabindex="0" aria-pressed="${isSel}">
+    return `<div class="task tint ${tag ? 'tagged' : ''} ${isSel ? 'sel' : ''} ${live ? 'live' : ''}" ${style ? `style="${style}"` : ''} data-act="home.select" data-nofx data-id="${esc(c.id)}" data-flip="c-${esc(c.id)}" role="button" tabindex="0" aria-pressed="${isSel}">
       ${live ? '<span class="run-glow" aria-hidden="true"></span>' : ''}<button class="check" data-act="card.complete" data-id="${esc(c.id)}" title="Mark as done" aria-label="Mark as done">${icon('check')}</button>
       <div class="grow"><div class="task-t">${esc(c.text)}${c.pri ? ` ${priHtml(c.pri)}` : ''}</div>
-        <div class="task-m">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}">${esc(tag.name)}</span>` : ''}
+        <div class="task-m">${tag ? `<span class="tag tint-tag">${esc(tag.name)}</span>` : ''}
           ${c.est ? `<span>${fmtMins(c.est)}</span>` : ''}
           ${c.deadline ? `<span class="${c.deadline < today() ? 'tone-bad' : ''}">due ${fmtDate(c.deadline, { day: 'numeric', month: 'short' })}</span>` : ''}</div></div>
       <button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="Start this task" aria-label="Start this task">${icon('play')}</button>

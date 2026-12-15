@@ -375,16 +375,41 @@ html.dragging-on .tier.is-empty { display: block; }
 .sess-d { font: 600 13px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
 .sess-act { display: flex; justify-content: flex-end; }
 .sess-e { font-size: 16px; }
-.tl { position: relative; padding-top: 22px; }
-.tl-grid { position: absolute; left: 70px; right: 0; top: 0; bottom: 0; pointer-events: none; }
-.tl-grid i { position: absolute; top: 18px; bottom: 0; width: 1px; background: var(--line); }
-.tl-grid i span { position: absolute; top: -18px; left: 0; transform: translateX(-50%); font-style: normal; font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
-.tl-grid u { position: absolute; top: 18px; bottom: 0; width: 2px; background: var(--text); border-radius: 1px; }
-.tl-win { position: absolute; top: 18px; bottom: 0; background: var(--accent-soft); border-radius: 4px; }
-.tl-lane { display: flex; align-items: center; height: 40px; position: relative; }
-.tl-l { width: 70px; flex: none; font: 600 10.5px/1 var(--font-sans); letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); }
-.tl-track { position: relative; flex: 1; height: 28px; }
-.tl-b { position: absolute; top: 0; height: 28px; border: 0; border-radius: 5px; padding: 0; font-size: 13px; line-height: 28px; overflow: hidden; min-width: 3px; }
+/* sessions timeline: lanes per tier, tinted blocks, totals on the right, an hour axis with the working day under it */
+.tl { --lab: 96px; --tot: 72px; position: relative; }
+.tl-head { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; font-size: 12.5px; color: var(--text-3); }
+.tl-head b { font: 500 15px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); margin-right: 6px; }
+.tl-lanes { position: relative; }
+.tl-lane { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) var(--tot); align-items: center; height: 54px; border-top: 1px solid var(--line); }
+.tl-lane:last-child { border-bottom: 1px solid var(--line); }
+.tl-l { font-size: 13px; color: var(--text-2); }
+.tl-l small { display: block; margin-top: 2px; font: 400 11px var(--font-mono); color: var(--text-3); }
+.tl-t { text-align: right; font: 500 14px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.tl-track { position: relative; height: 38px; }
+.tl-b { position: absolute; top: 0; height: 38px; min-width: 4px; display: flex; flex-direction: column; justify-content: center; padding: 0 10px; overflow: hidden; border-radius: 9px; text-align: left; color: inherit; cursor: pointer;
+  background: color-mix(in srgb, var(--c) 14%, #0b0d10); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 60%, transparent);
+  transition: background-color .15s ease, transform .16s cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) { .tl-b:hover { background: color-mix(in srgb, var(--c) 22%, #0b0d10); } }
+.tl-b:active { transform: scale(.98); }
+.tl-b .n { font: 500 12px/1.2 var(--font-sans); color: color-mix(in srgb, var(--c) 82%, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-b .d { font: 400 11px/1.2 var(--font-mono); color: var(--text-2); white-space: nowrap; }
+.tl-b.mid { align-items: center; padding: 0; } .tl-b.mid .n, .tl-b.slim .n, .tl-b.slim .d { display: none; }
+.tl-b.live { border-right-color: transparent; cursor: default; }
+.tl-b.live::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 24px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 45%, transparent)); animation: tl-edge 1.8s ease-in-out infinite; }
+@keyframes tl-edge { 50% { opacity: .35; } }
+:root[data-motion="off"] .tl-b.live::after { animation: none; }
+.tl-gap { position: absolute; top: 50%; height: 0; border-top: 1px dashed rgb(200 212 255 / .10); pointer-events: none; }
+.tl-grid { position: absolute; left: var(--lab); right: var(--tot); top: 0; bottom: 0; pointer-events: none; }
+.tl-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(200 212 255 / .035); }
+.tl-now { position: absolute; top: -8px; bottom: 0; width: 1.5px; border-radius: 1px; background: var(--text); }
+.tl-now::before { content: 'now'; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font: 500 10px var(--font-mono); color: var(--text); }
+.tl-axis { position: relative; height: 30px; margin: 0 var(--tot) 0 var(--lab); }
+.tl-axis i { position: absolute; top: 0; width: 1px; height: 5px; background: var(--line2, rgb(200 212 255 / .13)); }
+.tl-axis i.minor { height: 3px; background: var(--line); }
+.tl-axis span { position: absolute; top: 9px; transform: translateX(-50%); font: 400 10.5px var(--font-mono); color: var(--text-3); white-space: nowrap; }
+.tl-day { position: absolute; top: 0; height: 2px; border-radius: 1px; opacity: .55; background: linear-gradient(90deg, transparent, var(--accent) 8%, var(--accent) 92%, transparent); }
+.tl-tip { position: absolute; z-index: 5; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: #0b0d10; border: 1px solid rgb(200 212 255 / .13); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.tl-tip b { font-weight: 500; color: var(--text); }
 
 /* ── habits ── */
 /* the map and today's ring share one card: their headers on one line, the ring set off by a
@@ -881,7 +906,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .sess-tier { grid-column: 1; grid-row: 2; } .sess-eff { grid-column: 2; grid-row: 2; } .sess-rate { grid-column: 3; grid-row: 2; }
   .fin-tx { flex-wrap: wrap; gap: 6px 10px; } .fin-tx > .grow { flex-basis: calc(100% - 70px); } .fin-tx select.fin-sel { width: auto; flex: 1; margin-left: 26px; } .fin-period { min-width: 0; flex: 1; } .fin-pie { grid-template-columns: minmax(0, 1fr); gap: 18px; } .pie-wrap { max-width: 260px; }
   .set-c { justify-content: flex-start; width: 100%; }
-  .tl-l { width: 52px; } .tl-grid { left: 52px; }
+  .tl { --lab: 64px; --tot: 52px; }
 }
 
 /* ── Finance, 5.4: the stats beside the daily chart, picked categories, bulk sorting ── */

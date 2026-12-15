@@ -9,6 +9,7 @@ import { esc, today, addDays, fmtDur, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, 
 import { ui, refresh } from '../bus.js';
 import { dayRing } from '../charts.js';
 import { makeSortable } from '../drag.js';
+import * as fx from '../fx.js';
 import { fieldHtml, setField, wakeField } from '../focusfield.js';
 import { RIM_MS } from './home.js';
 
@@ -150,25 +151,57 @@ function sessionsHtml(date) {
     </div>`;
   }).join('')}</div>`;
 }
-/** Linear strip, one lane per tier, zoomed to the hours that matter. */
+/** Linear strip, one lane per tier, zoomed to the hours that matter. Blocks wear the shared task tint with their
+ *  name and length; a running one reaches now with a breathing edge; idle gaps are faint dashes; each lane ends in
+ *  its total. The working day is a thin accent line on the hour axis. */
 function timelineHtml(date, rows) {
-  const w = E.winMinutes();
-  const lo = Math.floor(Math.min(w.start, ...rows.map(r => minOf(r.s.start, date))) / 60) * 60;
-  const hi = Math.ceil(Math.max(w.end, ...rows.map(r => minOf(r.s.start, date) + r.s.dur / 60000)) / 60) * 60;
-  const span = Math.max(60, Math.min(dayLen(), hi) - lo), pct = m => ((m - lo) / span * 100).toFixed(3);
-  let grid = '';
-  const step = span > 14 * 60 ? 180 : span > 7 * 60 ? 120 : 60;
-  for (let m = Math.ceil(lo / step) * step; m <= lo + span; m += step) grid += `<i style="left:${pct(m)}%"><span>${fmtMinOfDay(m, h24())}</span></i>`;
-  const lane = k => `<div class="tl-lane"><span class="tl-l">${E.TIERS[k].label}</span><div class="tl-track">
-      ${rows.filter(r => E.tierOf(r.a) === k).map(({ a, s }) => { const m0 = minOf(s.start, date), m1 = Math.min(dayLen(), m0 + s.dur / 60000);
-        return `<button class="tl-b" style="left:${pct(m0)}%;width:${Math.max(0.5, (m1 - m0) / span * 100).toFixed(3)}%;background:${safeColor(a.color)}"
-          ${s.live ? '' : `data-act="session.edit" data-id="${esc(a.id)}" data-start="${s.start}"`} title="${esc(a.name)} · ${fmtMinOfDay(m0, h24())}-${fmtMinOfDay(m1, h24())} · ${fmtDur(s.dur)}">${m1 - m0 >= span / 22 ? esc(a.emoji || '') : ''}</button>`; }).join('')}
-    </div></div>`;
-  const now = date === today() ? E.nowMinutes() : null;
-  return `<div class="tl"><div class="tl-grid"><div class="tl-win" style="left:${pct(Math.max(lo, w.start))}%;width:${((Math.min(w.end, lo + span) - Math.max(lo, w.start)) / span * 100).toFixed(3)}%"></div>${grid}
-      ${now !== null && now >= lo && now <= lo + span ? `<u style="left:${pct(now)}%"></u>` : ''}</div>
-    ${Object.keys(E.TIERS).map(lane).join('')}</div>
-    <div class="tiny dim" style="margin-top:8px">The shaded band is your working day. Click a block to edit it.</div>`;
+  const w = E.winMinutes(), H = h24(), now = date === today() ? E.nowMinutes() : null;
+  const span0 = r => Math.floor(minOf(r.s.start, date)), end0 = r => Math.min(dayLen(), span0(r) + r.s.dur / 60000);
+  const lo = Math.floor(Math.min(w.start, ...rows.map(span0)) / 60) * 60;
+  const hi = Math.min(dayLen(), Math.ceil(Math.max(w.end, now ?? 0, ...rows.map(end0)) / 60) * 60);
+  const span = Math.max(60, hi - lo), pct = m => ((m - lo) / span * 100).toFixed(3) + '%';
+  const sum = list => list.reduce((t, r) => t + r.s.dur, 0), deepMs = sum(rows.filter(r => E.tierOf(r.a) === 'deep'));
+  const head = `<div class="tl-head"><span><b>${fmtDur(sum(rows))}</b>tracked</span><span><b>${fmtDur(deepMs)}</b>deep</span>
+      <span><b>${fmtMinOfDay(Math.min(...rows.map(span0)), H)}</b>first start</span><span><b>${rows.length}</b>${rows.length === 1 ? 'session' : 'sessions'}</span></div>`;
+  let grid = '', axis = '';
+  const labelEvery = span > 10 * 60 ? 120 : 60;
+  for (let m = lo; m <= lo + span; m += 30) {
+    const major = m % 60 === 0;
+    axis += `<i class="${major ? '' : 'minor'}" style="left:${pct(m)}"></i>${major && (m - lo) % labelEvery === 0 ? `<span style="left:${pct(m)}">${fmtMinOfDay(m, H)}</span>` : ''}`;
+    if (major) grid += `<i style="left:${pct(m)}"></i>`;
+  }
+  const lane = k => {
+    const list = rows.filter(r => E.tierOf(r.a) === k).sort((x, y) => span0(x) - span0(y));
+    const blocks = list.map((r, i) => {
+      const { a, s } = r, m0 = span0(r), m1 = end0(r), frac = (m1 - m0) / span, size = frac < .035 ? ' slim' : frac < .085 ? ' mid' : '';
+      const nx = list[i + 1], gap = nx && span0(nx) - m1 >= 10 ? `<i class="tl-gap" style="left:${pct(m1)};width:${((span0(nx) - m1) / span * 100).toFixed(3)}%"></i>` : '';
+      const fc = s.cardId ? E.findCard(s.cardId) : null, gt = fc ? null : E.findGoalTask(s.taskId), what = fc ? fc.card.text : gt ? gt.t.name : '';
+      const tip = `${a.name}${what ? ' · ' + what : ''} · ${fmtMinOfDay(m0, H)} to ${s.live ? 'now' : fmtMinOfDay(m1, H)} · ${fmtDur(s.dur)}${s.eff != null ? ` · focus ${Math.round(s.eff * 5)}/5` : ''}`;
+      return `<button class="tl-b${size}${s.live ? ' live' : ''}" style="--c:${safeColor(a.color)};left:${pct(m0)};width:${(Math.max(.4, frac * 100)).toFixed(3)}%" data-tip="${esc(tip)}" aria-label="${esc(tip)}"
+          ${s.live ? '' : `data-act="session.edit" data-id="${esc(a.id)}" data-start="${s.start}"`}><span class="n">${esc(E.label(a))}</span><span class="d">${fmtDur(s.dur)}</span></button>${gap}`;
+    }).join('');
+    return `<div class="tl-lane"><div class="tl-l">${E.TIERS[k].label}<small>${list.length ? `${list.length} ${list.length === 1 ? 'session' : 'sessions'}` : 'none yet'}</small></div>
+      <div class="tl-track">${blocks}</div><div class="tl-t">${list.length ? fmtDur(sum(list)) : ''}</div></div>`;
+  };
+  const dayL = Math.max(lo, w.start), dayR = Math.min(lo + span, w.end);
+  return `<div class="tl">${head}<div class="tl-lanes"><div class="tl-grid">${grid}${now !== null && now >= lo && now <= lo + span ? `<div class="tl-now" style="left:${pct(now)}"></div>` : ''}</div>
+      ${Object.keys(E.TIERS).map(lane).join('')}</div>
+    <div class="tl-axis">${dayR > dayL ? `<div class="tl-day" style="left:${pct(dayL)};width:${((dayR - dayL) / span * 100).toFixed(3)}%"></div>` : ''}${axis}</div>
+    <div class="tl-tip" role="tooltip" hidden></div></div>`;
+}
+/** The timeline's hover card: one per timeline, placed above the block pointed at. */
+function wireTimeline(root) {
+  root.addEventListener('pointerover', e => {
+    const b = e.target.closest('.tl-b'), tl = b && b.closest('.tl'), tip = tl && tl.querySelector('.tl-tip');
+    if (!tip) return;
+    const [name, ...rest] = b.dataset.tip.split(' · ');
+    tip.innerHTML = `<b>${esc(name)}</b> · ${rest.map(esc).join(' · ')}`;
+    tip.hidden = false;
+    const z = fx.zoom(), r = b.getBoundingClientRect(), t = tl.getBoundingClientRect();
+    tip.style.left = `${Math.max(0, Math.min((t.width - tip.offsetWidth * z) / z, (r.left - t.left) / z))}px`;
+    tip.style.top = `${(r.top - t.top) / z - tip.offsetHeight - 8}px`;
+  });
+  root.addEventListener('pointerout', e => { const b = e.target.closest('.tl-b'); if (b && !b.contains(e.relatedTarget)) { const tip = b.closest('.tl')?.querySelector('.tl-tip'); if (tip) tip.hidden = true; } });
 }
 
 /* ── editors ── */
@@ -284,6 +317,7 @@ export default {
     const box = root.querySelector('#track-tiles');
     if (box) wireSort(box);
     wireRing(root.querySelector('#track-ring'));
+    wireTimeline(root);
     wakeField();
   },
   tick(root) {

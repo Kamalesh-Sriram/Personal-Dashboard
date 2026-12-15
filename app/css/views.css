@@ -475,7 +475,7 @@ button.month:hover .month-s { color: var(--text); }
 .xp-gain { color: var(--good); font-weight: 700; }
 .hab-act { display: flex; flex-direction: column; gap: 2px; }
 .hab-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-.hab-map { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.hab-map { grid-column: 1 / -1; position: relative; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .heat { overflow-x: auto; padding-bottom: 2px; }
 .heat-m { display: grid; grid-auto-flow: column; grid-auto-columns: 19px; margin-left: 22px; font-size: 10.5px; color: var(--text-3); height: 16px; }
 .heat-m span { white-space: nowrap; overflow: visible; }
@@ -973,7 +973,10 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 
 /* ── Habits and Goals, 5.4: notes, and a goal's links ── */
 .hab-notes { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); cursor: auto; }
-.hab-notes textarea { min-height: 76px; background: transparent; }
+/* the note is one line: the field and its check button share a 32px row */
+.hab-note-row { display: flex; align-items: center; gap: 8px; }
+.hab-note-row .input { flex: 1; min-width: 0; height: 32px; }
+.hab-map-x { position: absolute; top: 10px; right: 0; }
 /* a habit's note, faint, beside its name; press it to open the notes */
 .hab-n-row { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .hab-n-row .hab-n { flex: 0 1 auto; min-width: 0; }

@@ -125,11 +125,37 @@ function habitHtml(h, dueToday) {
       <button class="btn sm ghost ${openMap ? 'on' : ''}" data-act="habit.map" data-id="${esc(h.id)}" title="Habit map" aria-expanded="${openMap}">${icon('calendar')} Habit map</button>
       <button class="btn sm ghost" data-act="habit.edit" data-id="${esc(h.id)}" title="Edit" aria-label="Edit habit">${icon('edit')} Edit</button>
     </div>` : ''}
-    ${openNotes ? `<div class="hab-notes"><textarea class="input" placeholder="Why this habit matters, how you do it, what makes it easier…" maxlength="4000" data-change="habit.noteSave" data-id="${esc(h.id)}" data-fk="hn-${esc(h.id)}" aria-label="Notes for ${esc(h.name)}">${esc(h.notes || '')}</textarea></div>`
+    ${openNotes ? `<div class="hab-notes"><div class="hab-note-row"><input class="input" type="text" value="${esc((h.notes || '').replace(/\s*\n\s*/g, ' '))}" maxlength="4000" placeholder="Why this habit matters, how you do it…" data-change="habit.noteSave" data-id="${esc(h.id)}" data-fk="hn-${esc(h.id)}" aria-label="Notes for ${esc(h.name)}">
+        <button type="button" class="icon-btn sm" data-act="habit.noteDone" data-id="${esc(h.id)}" title="Save note" aria-label="Save note">${icon('check')}</button></div></div>`
       : ''}
-    ${openMap ? `<div class="hab-map">${habitMap(h)}<div class="tiny dim">Click any due day to correct it. ${s.rate !== null ? `${s.rate}% kept overall · ${s.done} done, ${s.missed} missed.` : ''}</div></div>` : ''}
+    ${openMap ? `<div class="hab-map">${habitMap(h)}<button type="button" class="icon-btn sm hab-map-x" data-act="habit.map" data-id="${esc(h.id)}" title="Hide map" aria-label="Hide map">${icon('x')}</button><div class="tiny dim">Click any due day to correct it. ${s.rate !== null ? `${s.rate}% kept overall · ${s.done} done, ${s.missed} missed.` : ''}</div></div>` : ''}
   </article>`;
 }
+
+const saveNote = (id, text) => {
+  const h = S().habits.find(x => x.id === id); if (!h) return;
+  const v = text.replace(/\s*\n\s*/g, ' ').trim();                       // a one-line field: keep the note's lines as spaces
+  if ((h.notes || '') !== v) { h.notes = v; touch(h); save(); }
+};
+/** Close one card's options in place: no re-render, so a click that lands under the pointer still reaches its target. */
+function closeMore(id) {
+  ui.habMore.delete(id);
+  const card = [...document.querySelectorAll('.hab[data-id]')].find(c => c.dataset.id === id); if (!card) return;
+  card.querySelector('.hab-more')?.remove();
+  const b = card.querySelector('[data-act="habit.more"]'); if (b) { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); }
+}
+// one listener each for the whole tab: a press outside an open card closes its options; Escape closes them
+// (capture phase, so it runs before the modal stack's own Escape; not while a note field or a window is open)
+addEventListener('pointerdown', e => {
+  for (const id of [...ui.habMore]) {
+    const card = [...document.querySelectorAll('.hab[data-id]')].find(c => c.dataset.id === id);
+    if (!card || !card.contains(e.target)) closeMore(id);
+  }
+}, true);
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !ui.habMore.size || e.target.closest?.('.hab-notes') || document.getElementById('modal-root')?.children.length) return;
+  [...ui.habMore].forEach(closeMore);
+}, true);
 
 /** Today's habits as a ring: done against what is due (a frozen habit is not due). */
 function todayRing() {
@@ -207,6 +233,18 @@ export default {
     }
     // drag a habit to reorder it inside its own section
     const lists = root.querySelector('#hab-lists');
+    if (lists) lists.addEventListener('click', e => {
+      // a press on the card (not a button, field, link or the map or notes) opens its options
+      const card = e.target.closest('.hab[data-id]');
+      if (!card || e.target.closest('button, input, textarea, select, a, label, [data-act], .hab-notes, .hab-map') || ui.habMore.has(card.dataset.id)) return;
+      ui.habMore.add(card.dataset.id); refresh();
+    });
+    if (lists) lists.addEventListener('keydown', e => {
+      const inp = e.target.closest?.('.hab-notes input'); if (!inp) return;
+      const id = inp.dataset.id;
+      if (e.key === 'Enter') { e.preventDefault(); saveNote(id, inp.value); ui.habNotes.delete(id); refresh(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); inp.value = S().habits.find(x => x.id === id)?.notes || ''; ui.habNotes.delete(id); refresh(); }
+    });
     if (lists) makeSortable(lists, {
       item: '.hab', container: '.habs',
       onDrop({ to }) {
@@ -246,7 +284,8 @@ registerActions({
   'habit.new': () => openHabit(null),
   'habit.edit': d => { const h = S().habits.find(x => x.id === d.id); if (h) openHabit(h); },
   'habit.notes': d => { ui.habNotes.has(d.id) ? ui.habNotes.delete(d.id) : ui.habNotes.add(d.id); refresh(); },
-  'habit.noteSave': (d, e, el) => { const h = S().habits.find(x => x.id === d.id); if (!h || (h.notes || '') === el.value.trim()) return; h.notes = el.value.trim(); touch(h); save(); },
+  'habit.noteSave': (d, e, el) => saveNote(d.id, el.value),
+  'habit.noteDone': (d, e, el) => { saveNote(d.id, el.closest('.hab-notes').querySelector('input').value); ui.habNotes.delete(d.id); refresh(); },
   'habit.freeze': d => {
     const h = S().habits.find(x => x.id === d.id); if (!h) return;
     if (h.history[today()] === 'rest') { E.unfreezeHabit(h.id); toast('Unfrozen', `${h.name} is due today again.`, { ms: 3000 }); return; }

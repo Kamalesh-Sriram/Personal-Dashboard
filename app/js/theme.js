@@ -172,6 +172,7 @@ export async function setBgImage(file) {
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
+  if (!ctx) { if (bmp.close) bmp.close(); throw new Error('This browser could not process that image. Try a smaller copy.'); }   // a canvas over the browser's limit has no context
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   if (bmp.close) bmp.close();

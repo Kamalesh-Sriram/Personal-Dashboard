@@ -22,10 +22,11 @@ test('videoShouldPlay needs a visible page and motion allowed', () => {
   assert.equal(videoShouldPlay({ hidden: true, motionOff: false }), false);
   assert.equal(videoShouldPlay({ hidden: false, motionOff: true }), false);
 });
-test('bgSize keeps a photo at its own size and shrinks only past 7680 px, keeping the shape', () => {
+test('bgSize keeps a photo at its own size and shrinks only past 7680 px or 4096 x 4096 of area, keeping the shape', () => {
   assert.deepEqual(bgSize(4000, 3000), { width: 4000, height: 3000 });
-  assert.deepEqual(bgSize(7680, 4320), { width: 7680, height: 4320 });
-  assert.deepEqual(bgSize(15360, 8640), { width: 7680, height: 4320 });
+  assert.deepEqual(bgSize(3840, 2160), { width: 3840, height: 2160 });
+  assert.deepEqual(bgSize(7680, 4320), { width: 5461, height: 3072 });
+  assert.deepEqual(bgSize(15360, 8640), { width: 5461, height: 3072 });
   assert.deepEqual(bgSize(3000, 12000), { width: 1920, height: 7680 });
   assert.deepEqual(bgSize(1, 1), { width: 1, height: 1 });
 });

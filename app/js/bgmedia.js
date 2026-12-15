@@ -21,8 +21,8 @@ export function checkBgFile(file) {
 }
 /** A video plays only while the page is visible and motion is allowed; otherwise it rests on its first frame. */
 export const videoShouldPlay = ({ hidden, motionOff }) => !hidden && !motionOff;
-/** The size a photo is saved at: its own, unless the longer side is over 7680 px. Every photo is re-drawn at this size, which drops its EXIF and GPS data. */
+/** The size a photo is saved at: its own, unless the longer side is over 7680 px or the area is over 4096 x 4096 (phone browsers refuse bigger canvases; 4K stays whole). Every photo is re-drawn at this size, which drops its EXIF and GPS data. */
 export function bgSize(width, height) {
-  const k = Math.min(1, 7680 / Math.max(width, height, 1));
+  const k = Math.min(1, 7680 / Math.max(width, height, 1), 4096 / Math.sqrt(Math.max(width * height, 1)));
   return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
 }

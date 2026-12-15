@@ -1457,3 +1457,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .fin-tx:hover select.fin-sel, .fin-tx select.fin-sel:focus { border-color: color-mix(in srgb, var(--c) 85%, transparent); }
 .fin-tx select.fin-sel.none { border: 1px dashed rgb(255 255 255 / .18); color: var(--text-3); background-color: transparent; }
 .shop-add .shop-qty { width: 72px; flex: none; text-align: center; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sub-amt { display: flex; flex-direction: column; align-items: flex-end; min-width: 96px; font-variant-numeric: tabular-nums; }
+.sub-amt b { font: 500 16px/1.2 var(--font-mono); color: var(--text); }
+.sub-amt span { font-size: 11px; color: var(--text-3); }
+.sub-when { width: 132px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sub-when .pill { justify-content: center; }

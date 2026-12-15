@@ -296,15 +296,15 @@ button.month:hover .month-s { color: var(--text); }
 .cal-v.W { color: var(--good); } .cal-v.L { color: var(--bad); } .cal-v.R { color: var(--info); }
 .tier + .tier { margin-top: 18px; }
 .tier-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.tier-h .eyebrow { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
-.tile { position: relative; border-radius: var(--r-ctl); border: 1px solid var(--line); background: color-mix(in srgb, var(--c) 7%, transparent); overflow: hidden; transition: border-color .12s; }
-.tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
-.tile:hover { border-color: var(--line-2); }
-.tile.run { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: 0 0 20px -6px var(--c), inset 0 0 18px -12px var(--c); }
+.tile { position: relative; border-radius: var(--r-ctl); background: rgb(255 255 255 / .015); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); overflow: visible; transition: border-color 120ms, background-color 120ms; }
+.tile:hover { background: rgb(255 255 255 / .03); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.tile.run { border-color: color-mix(in srgb, var(--c) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) color-mix(in srgb, var(--c) 70%, transparent); }
 .tile-main { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "e n" "e t"; column-gap: 10px; row-gap: 2px; align-items: center; width: 100%; padding: 11px 34px 11px 14px; border: 0; background: transparent; color: inherit; text-align: left; }
 .tile-e { grid-area: e; font-size: 22px; line-height: 1; }
-.tile-n { grid-area: n; font-weight: 600; font-size: 13.5px; }
-.tile-t { grid-area: t; font-size: 12px; color: var(--text-3); }
+.tile-n { grid-area: n; font: 500 13.5px/1.3 var(--font-sans); color: var(--text); }
+.tile-t { grid-area: t; font: 500 12px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-3); }
 .tile.run .tile-t { color: var(--text); font-weight: 650; }
 .tile-s { position: absolute; right: 10px; bottom: 9px; color: var(--text-3); opacity: 0; }
 .tile-s svg { width: 14px; height: 14px; }

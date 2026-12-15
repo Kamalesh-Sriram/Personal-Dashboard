@@ -3,6 +3,7 @@
    sorting into categories are in fincalc.js. */
 import { S, save, tombstone } from '../store.js';
 import { registerActions, openModal, closeModal, toast, confirmDialog, segHtml } from '../ui.js';
+import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
 import { esc, safeColor, today, uid, pad, fmtDate } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -291,9 +292,9 @@ export default {
       <div class="fin-bar"><button class="icon-btn" data-act="fin.nav" data-d="-1" aria-label="Earlier">${icon('left')}</button>
         <b class="fin-period">${year ? y : esc(monthName(ym))}</b>
         <button class="icon-btn" data-act="fin.nav" data-d="1" aria-label="Later">${icon('right')}</button>
-        <span class="grow"></span>${segHtml('fin.view', [['month', 'Month'], ['year', 'Year']], year ? 'year' : 'month')}</div>
+        <span class="grow"></span>${swHtml(segHtml('fin.view', [['month', 'Month'], ['year', 'Year']], year ? 'year' : 'month'), 'fin-view')}</div>
       <div class="fin-top">${statsHtml(t, cur)}
-        <section class="card fin-chart"><div class="card-h"><span class="eyebrow">${year ? 'Month by month' : 'Day by day'}</span>${year ? '' : segHtml('fin.chart', [['together', 'Mixed'], ['split', 'Split']], S().settings.finChart === 'split' ? 'split' : 'together')}</div>${year ? yearHtml(F.yearMonths(all, y, cats), cur, drawChart) : dailyHtml(set, ym, cur, drawChart)}</section></div>
+        <section class="card fin-chart"><div class="card-h"><span class="eyebrow">${year ? 'Month by month' : 'Day by day'}</span>${year ? '' : swHtml(segHtml('fin.chart', [['together', 'Mixed'], ['split', 'Split']], S().settings.finChart === 'split' ? 'split' : 'together'), 'fin-chart')}</div>${year ? yearHtml(F.yearMonths(all, y, cats), cur, drawChart) : dailyHtml(set, ym, cur, drawChart)}</section></div>
       ${loose ? `<div class="notice fin-loose" style="margin-top:var(--gap)">${icon('help')} <span>${loose} transaction${loose === 1 ? ' has' : 's have'} no category yet.</span><button class="btn sm" data-act="fin.filterOnly" data-cat="-">Show ${loose === 1 ? 'it' : 'them'}</button></div>` : ''}
       <section class="card" style="margin-top:var(--gap)"><div class="card-h"><span class="eyebrow">Where it went</span></div>${catsHtml(t, cur)}</section>
       <section class="card" id="fin-tx" style="margin-top:var(--gap)">${listHtml(set, cur)}</section>

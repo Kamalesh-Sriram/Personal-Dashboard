@@ -9,6 +9,7 @@ import { esc } from './util.js';
 import { icon } from './icons.js';
 import * as fx from './fx.js';
 import * as Orb from './orb.js';
+import { wireSegs, settleSegs } from './segslide.js';
 
 const actions = {};
 /** Register handlers: { 'habit.toggle': (dataset, event, element) => … } */
@@ -102,6 +103,7 @@ export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', lef
   stack.push(entry);
   if (mo && firstWin && motionOn && orbRect() && !matchMedia('(max-width: 760px)').matches) flyIn(entry, mo);
   else if (mo) mo.classList.add('in');
+  wireSegs(form); settleSegs(form, true);   // the window's sliding switches (segslide.js)
   if (onMount) onMount(form);
   const first = form.querySelector('[autofocus]') || form.querySelector('input:not([type=hidden]):not([type=color]), textarea, select');
   if (first && !matchMedia('(pointer: coarse)').matches) { first.focus(); if (first.select && first.type === 'text') first.select(); }

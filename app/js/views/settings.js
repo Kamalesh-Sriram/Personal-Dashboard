@@ -2,6 +2,7 @@
 import { S, save, saveQuiet, replaceState, normalize, defaultState, DEFAULT_XP, DEFAULT_RANKS, DEFAULT_LEVEL, APP_VERSION, LS_KEY } from '../store.js';
 import * as E from '../engine.js';
 import { registerActions, runAction, openModal, confirmDialog, toast, switchHtml, segHtml } from '../ui.js';
+import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
 import { esc, today, addDays, uid, safeColor, clamp, deepClone, dayOffsetMin, fmtMinOfDay } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -25,7 +26,7 @@ const row = (title, hint, control) => `<div class="set-row"><div class="grow"><d
 const text = (path, value, attrs = '') => `<input class="input" value="${esc(value)}" data-change="set.text" data-path="${path}" ${attrs}>`;
 const num = (path, value, min, max, step = 1) => `<input class="input" type="number" value="${esc(value)}" min="${min}" max="${max}" step="${step}" data-change="set.num" data-path="${path}" style="width:96px">`;
 const toggle = (path, on) => switchHtml('set.toggle', on, `data-path="${path}"`);
-const seg = (path, options, cur) => segHtml('set.pick', options, cur).replace(/data-act="set.pick"/g, `data-act="set.pick" data-path="${path}"`);
+const seg = (path, options, cur) => swHtml(segHtml('set.pick', options, cur).replace(/data-act="set.pick"/g, `data-act="set.pick" data-path="${path}"`), 'set-' + path);
 const range = (path, value, min, max, unit = '') => `<div class="row" style="min-width:210px"><input type="range" min="${min}" max="${max}" value="${value}" data-input="set.range" data-change="set.rangeDone" data-path="${path}" aria-label="${path}"><span class="tiny dim" style="width:42px;text-align:right" data-out="${path}">${value}${unit}</span></div>`;
 
 function getPath(path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), S()); }
@@ -95,8 +96,8 @@ function focusCard() {
   const s = set(), f = s.focus, pomo = f.mode === 'pomodoro', lad = f.ladder.on;
   const fnum = (k, min, max) => `<input class="input" type="number" value="${f[k]}" min="${min}" max="${max}" data-change="foc.num" data-k="${k}" style="width:96px">`;
   return `<section class="card"><div class="card-h"><span class="eyebrow">Focus timer</span></div>
-      ${row('Timer', 'A session that is open keeps the plan it started with.', segHtml('foc.mode', [['open', s.labels.lockIn], ['pomodoro', 'Pomodoro']], f.mode))}
-      ${pomo && !lad ? `${row('Preset', '', segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['custom', 'Custom']], ['classic', '50-10'].includes(f.preset) ? f.preset : 'custom'))}
+      ${row('Timer', 'A session that is open keeps the plan it started with.', swHtml(segHtml('foc.mode', [['open', s.labels.lockIn], ['pomodoro', 'Pomodoro']], f.mode), 'foc-mode'))}
+      ${pomo && !lad ? `${row('Preset', '', swHtml(segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['custom', 'Custom']], ['classic', '50-10'].includes(f.preset) ? f.preset : 'custom'), 'foc-preset'))}
       ${row('Focus minutes', '', fnum('focus', 5, 120))}
       ${row('Break minutes', '', fnum('brk', 1, 60))}
       ${row('Longer break minutes', 'Set it to 0 and you always get your normal break.', fnum('longBrk', 0, 60))}

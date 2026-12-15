@@ -2,7 +2,8 @@
    Bought; untick it, or let its expiry date pass, and it comes back. The
    rules are in shop.js. */
 import { S, save } from '../store.js';
-import { registerActions, openModal, closeModal, toast, confirmDialog } from '../ui.js';
+import { registerActions, openModal, closeModal, toast, confirmDialog, segHtml } from '../ui.js';
+import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
 import { esc, today, fmtDate } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -66,7 +67,7 @@ export default {
       <form class="card shop-add" data-shopadd>
         <input class="input grow" name="name" placeholder="Add something to buy" maxlength="80" data-fk="shop-add" aria-label="Add something to buy" autocomplete="off">
         <input class="input" name="qty" placeholder="Amount" maxlength="20" style="width:110px" data-fk="shop-qty" aria-label="Amount">
-        <div class="seg" role="group">${kinds.map(k => `<button type="button" class="${k === kind ? 'on' : ''}" data-act="shop.kind" data-k="${esc(k)}" aria-pressed="${k === kind}">${esc(k)}</button>`).join('')}</div>
+        ${swHtml(segHtml('shop.kind', kinds.map(k => [k, k]), kind), 'shop-kind')}
         <button class="btn primary" type="submit">${icon('plus')} Add</button>
       </form>
       <div class="shop-grid">${sideHtml(items, false)}${sideHtml(items, true)}</div>`;
@@ -101,7 +102,7 @@ registerActions({
     Shop.removeItem(d.id); closeModal();
   },
   'shop.query': (d, e, el) => { ui.shopQuery = el.value; refresh(); },
-  'shop.kind': d => { ui.shopKind = d.k; refresh(); },
+  'shop.kind': d => { ui.shopKind = d.v; refresh(); },
   'shop.all': () => { ui.shopAll = true; refresh(); },
   'shop.kinds': () => {
     openModal({

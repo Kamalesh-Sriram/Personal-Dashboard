@@ -25,6 +25,7 @@ import { expireItems } from './shop.js';
 import * as Points from './snapshots.js';
 import * as Pomo from './pomo.js';
 import * as Island from './island.js';
+import { redrawSegs, wireSegs } from './segslide.js';
 
 const $ = id => document.getElementById(id);
 const isDrawer = () => S().settings.sidebar === 'hidden' || matchMedia('(max-width: 760px)').matches;
@@ -143,7 +144,7 @@ function renderView(entering = false) {
   // charts read this to draw themselves in, with their own class that outlasts
   // the short entrance: otherwise a ring with many parts was cut off part-way
   ui.entering = entering;
-  root.innerHTML = view.render();
+  redrawSegs(root, view.render(), entering);   // keeps the sliding switches (segslide.js)
   if (view.mount) view.mount(root);
   Object.keys(scrolls).forEach(k => { const el = root.querySelector(`[data-scroll="${CSS.escape(k)}"]`); if (el) { el.scrollLeft = scrolls[k][0]; el.scrollTop = scrolls[k][1]; } });
   Object.keys(typed).forEach(k => { const el = root.querySelector(`[data-fk="${CSS.escape(k)}"]`); if (el && el.value === el.defaultValue) el.value = typed[k]; });
@@ -391,6 +392,7 @@ document.addEventListener('keydown', e => {
 /* ── boot ── */
 async function boot() {
   initDelegation();
+  wireSegs($('view'));   // every sliding switch in the tabs (segslide.js); #view itself is never replaced
   setRefresh(() => scheduleRender('ui'));
   applyTheme();
   loadBgImage();

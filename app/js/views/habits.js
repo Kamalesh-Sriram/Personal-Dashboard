@@ -1,7 +1,8 @@
 /* HABITS: streaks and XP made impossible to miss, plus the habit map. */
 import { S, save, touch, tombstone } from '../store.js';
 import * as E from '../engine.js';
-import { registerActions, openModal, closeModal, confirmDialog, toast } from '../ui.js';
+import { registerActions, openModal, closeModal, confirmDialog, toast, segHtml } from '../ui.js';
+import { swHtml, redrawSegs } from '../segslide.js';
 import { icon } from '../icons.js';
 import { esc, today, addDays, uid, fmtDate, safeColor, parseYmd, clamp } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -146,9 +147,9 @@ function openHabit(h) {
   const cur = h || { name: '', emoji: '', difficulty: 'easy', schedule: { type: 'daily' }, color: COLORS[S().habits.length % COLORS.length], startDate: today() };
   let diff = cur.difficulty, sch = JSON.parse(JSON.stringify(cur.schedule || { type: 'daily' })), color = cur.color;
   const body = () => `
-    <div class="field"><label>Difficulty</label><div class="seg" data-g="diff">${Object.keys(E.HABIT_DIFF).map(k => `<button type="button" class="${k === diff ? 'on' : ''}" data-v="${k}">${E.HABIT_DIFF[k].label}</button>`).join('')}</div>
+    <div class="field"><label>Difficulty</label><div data-g="diff">${swHtml(segHtml('habit.diff', Object.keys(E.HABIT_DIFF).map(k => [k, E.HABIT_DIFF[k].label]), diff), 'habit-diff')}</div>
       <div class="hint">${E.HABIT_DIFF[diff].label}: +${E.HABIT_DIFF[diff].gain} XP per check-off, -${E.HABIT_DIFF[diff].loss} for a miss. Harder habits take longer to master: about ${E.HABIT_DIFF[diff].days} days at this setting.</div></div>
-    <div class="field"><label>Schedule</label><div class="seg" data-g="sch">${[['daily', 'Every day'], ['interval', 'Every N days'], ['weekdays', 'Chosen weekdays']].map(([k, l]) => `<button type="button" class="${k === sch.type ? 'on' : ''}" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="field"><label>Schedule</label><div data-g="sch">${swHtml(segHtml('habit.sch', [['daily', 'Every day'], ['interval', 'Every N days'], ['weekdays', 'Chosen weekdays']], sch.type), 'habit-sch')}</div>
       ${sch.type === 'interval' ? `<div class="row" style="margin-top:8px"><span>Every</span><input class="input" type="number" min="2" max="60" id="hab-every" value="${sch.every || 2}" style="width:84px"><span>days, counted from the start date</span></div>` : ''}
       ${sch.type === 'weekdays' ? `<div class="seg" data-g="dow" style="margin-top:8px">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${(sch.days || []).includes(d) ? 'on' : ''}" data-v="${d}">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][d]}</button>`).join('')}</div>` : ''}</div>
     <div class="field"><label>Colour</label><div class="swatches" data-g="color">${COLORS.map(c => `<button type="button" class="swatch sm ${c === color ? 'on' : ''}" style="background:${c}" data-v="${c}" aria-label="${c}"></button>`).join('')}</div></div>`;
@@ -171,7 +172,7 @@ function openHabit(h) {
         if (g === 'color') color = v;
         if (g === 'sch') sch = v === 'interval' ? { type: v, every: sch.every || 2 } : v === 'weekdays' ? { type: v, days: sch.days || [1, 2, 3, 4, 5] } : { type: 'daily' };
         if (g === 'dow') { const d = +v, set = new Set(sch.days || []); set.has(d) ? set.delete(d) : set.add(d); sch.days = [...set]; }
-        dyn.innerHTML = body();
+        redrawSegs(dyn, body());
       });
       dyn.addEventListener('input', e => { if (e.target.id === 'hab-every') sch.every = clamp(parseInt(e.target.value) || 2, 2, 60); });
     },

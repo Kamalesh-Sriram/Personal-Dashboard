@@ -47,6 +47,26 @@ export function wireSegs(el) {
   });
 }
 
+/** Redraw `root` with `html`, keeping its switches by key so each pill (and any slide in flight) survives. A kept switch takes
+ *  the fresh option states; one whose options changed is swapped in whole. Switches inside `.lock-mode` are Home's and it
+ *  adopts them itself (home.js adoptMode). `still`: draw everything in place, no slide. */
+export function redrawSegs(root, html, still = false) {
+  const opts = s => [...s.querySelectorAll('button')].map(b => JSON.stringify(b.dataset)).join();
+  const kept = new Map([...root.querySelectorAll('[data-sw]')].filter(s => !s.closest('.lock-mode')).map(s => [s.dataset.sw, s]));
+  const ae = document.activeElement, focus = ae && [...kept.values()].some(s => s.contains(ae)) ? ae : null;
+  root.innerHTML = html;
+  root.querySelectorAll('[data-sw]').forEach(f => {
+    const k = kept.get(f.dataset.sw);
+    if (!k || f.closest('.lock-mode') || opts(k) !== opts(f)) return;
+    const fb = [...f.querySelectorAll('button')];
+    [...f.attributes].forEach(a => k.setAttribute(a.name, a.value));
+    [...k.querySelectorAll('button')].forEach((b, i) => { [...fb[i].attributes].forEach(a => b.setAttribute(a.name, a.value)); b.textContent = fb[i].textContent; });
+    f.replaceWith(k);
+  });
+  settleSegs(root, still);
+  if (focus && root.contains(focus)) focus.focus({ preventScroll: true });
+}
+
 /** `fresh` is a redrawn copy of the node `kept`: patch what changed into the kept switches (which option is on, a label)
  *  so the pill element and its slide survive; a switch that is new, gone or has other options is swapped in whole. */
 export function adoptSegs(kept, fresh) {

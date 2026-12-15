@@ -3,6 +3,7 @@
 import { S, save, touch, tombstone } from '../store.js';
 import * as E from '../engine.js';
 import { registerActions, openModal, closeModal, confirmDialog, segHtml, toast } from '../ui.js';
+import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
 import { esc, today, addDays, fmtDur, fmtMins, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -176,21 +177,21 @@ function openActivity(a) {
   const isNew = !a;
   const cur = a || { name: '', emoji: '', color: COLORS[S().activities.length % COLORS.length], weight: 'upkeep', isEscape: false };
   let weight = cur.weight, color = cur.color;
-  const tierUi = () => Object.keys(E.TIERS).map(k => `<button type="button" class="${k === weight ? 'on' : ''}" data-w="${k}">${E.TIERS[k].label}</button>`).join('');
+  const tierUi = () => swHtml(segHtml('act.weight', Object.keys(E.TIERS).map(k => [k, E.TIERS[k].label]), weight, 'w'), 'act-w');
   openModal({
     title: isNew ? 'New activity' : 'Edit activity', submit: isNew ? 'Add activity' : 'Save',
     left: isNew ? '' : `<button type="button" class="btn danger" data-act="activity.delete" data-id="${esc(a.id)}">${icon('trash')} Delete</button>`,
     body: `<div class="form-row" style="grid-template-columns:84px 1fr">
         <div class="field"><label>Icon (optional)</label><input class="input" name="emoji" value="${esc(cur.emoji || '')}" maxlength="4" style="text-align:center;font-size:20px"></div>
         <div class="field"><label>Name</label><input class="input" name="name" value="${esc(cur.name)}" maxlength="40" required autofocus></div></div>
-      <div class="field"><label>XP weight</label><div class="seg" id="act-w">${tierUi()}</div><div class="hint" id="act-w-note"></div></div>
+      <div class="field"><label>XP weight</label>${tierUi()}<div class="hint" id="act-w-note"></div></div>
       <div class="field"><label>Colour</label><div class="swatches" id="act-c">${COLORS.map(c => `<button type="button" class="swatch sm ${c.toLowerCase() === (color || '').toLowerCase() ? 'on' : ''}" style="background:${c}" data-c="${c}" aria-label="${c}"></button>`).join('')}
           <label class="swatch sm custom ${COLORS.some(c => c.toLowerCase() === (color || '').toLowerCase()) ? '' : 'on'}" title="Any colour" style="--cc:${safeColor(color)}"><input type="color" value="${safeColor(color)}" id="act-cc" aria-label="Pick any colour"></label></div></div>
       <label class="row"><input type="checkbox" name="isEscape" ${cur.isEscape ? 'checked' : ''}> <span>This is a break: a meal, a nap, scrolling</span></label>
       <div class="hint">Breaks never count as work and reset the combo. Starting one asks you to work 15 minutes first, never blocks (Settings > Game > Breaks).</div>`,
     onMount: el => {
-      const note = el.querySelector('#act-w-note'), seg = el.querySelector('#act-w'), sw = el.querySelector('#act-c');
-      const paint = () => { seg.innerHTML = tierUi(); note.textContent = `${Math.round(S().settings.xp.perHour * E.TIERS[weight].mult * 10) / 10} XP per hour. ${E.TIERS[weight].note}`; };
+      const note = el.querySelector('#act-w-note'), seg = el.querySelector('[data-sw="act-w"]'), sw = el.querySelector('#act-c');
+      const paint = () => { note.textContent = `${Math.round(S().settings.xp.perHour * E.TIERS[weight].mult * 10) / 10} XP per hour. ${E.TIERS[weight].note}`; };
       seg.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { weight = b.dataset.w; paint(); } });
       sw.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { color = b.dataset.c; sw.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b)); } });
       const cc = el.querySelector('#act-cc');
@@ -283,7 +284,7 @@ export default {
           <div id="track-ring">${ringHtmlFor(date, drawRing())}</div></section>
       </div>
       <section class="card" style="margin-top:var(--gap)"><div class="card-h"><span class="eyebrow">Sessions · ${isToday ? 'today' : fmtDate(date)}</span>
-          ${segHtml('track.view', [['list', 'List'], ['timeline', 'Timeline']], ui.sessView)}</div>
+          ${swHtml(segHtml('track.view', [['list', 'List'], ['timeline', 'Timeline']], ui.sessView), 'track-view')}</div>
         ${sessionsHtml(date)}</section>`;
   },
   mount(root) {

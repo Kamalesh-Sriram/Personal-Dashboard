@@ -9,7 +9,7 @@ import { motion } from '../fx.js';
 import { esc, today, addDays, fmtDur, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { dayRing } from '../charts.js';
-import { makeSortable, reorderWithin } from '../drag.js';
+import { makeSortable } from '../drag.js';
 import { RIM_MS } from './home.js';
 
 /* Nineteen to choose from, red to grey around the wheel. Any other colour
@@ -42,22 +42,25 @@ function tilesHtml() {
   const acts = S().activities;
   if (!acts.length) return `<div class="empty">No activities yet. An activity is anything you want to time: work, study, the gym, a meal.<br><button class="btn primary sm" data-act="activity.new">${icon('plus')} Add your first activity</button></div>`;
   return Object.keys(E.TIERS).map(k => {
-    const list = acts.filter(a => E.tierOf(a) === k);
-    if (!list.length) return '';
+    const list = E.activitiesIn(acts, k);
     const rate = Math.round(S().settings.xp.perHour * E.TIERS[k].mult * 10) / 10;
-    return `<div class="tier"><div class="tier-h"><span class="eyebrow">${E.TIERS[k].label}</span><span class="tiny dim">${rate} XP per hour</span></div>
+    return `<div class="tier${list.length ? '' : ' is-empty'}" data-kind="${k}"><div class="tier-h"><span class="eyebrow">${E.TIERS[k].label}</span><span class="tiny dim">${rate} XP per hour</span></div>
       <div class="tiles">${list.map(tileHtml).join('')}</div></div>`;
   }).join('') + (acts.length > 1 ? `<div class="tiny dim" style="margin-top:12px">${matchMedia('(hover: none)').matches ? 'Press and hold a block, then drag to move it.' : 'Drag a block to move it.'}</div>` : '');
 }
 
-/* ── drag to reorder: a tile stays inside its own XP group ── */
+/* ── drag a tile to move it between Deep / Upkeep / Tracked, or reorder it ── */
 function wireSort(box) {
   makeSortable(box, {
-    item: '.tile', container: '.tiles', grid: true, ignore: '.tile-edit',
-    onDrop({ to }) {
-      const st = S();
-      st.activities = reorderWithin(st.activities, [...to.querySelectorAll('.tile')].map(t => t.dataset.id));
-      save();
+    item: '.tile', container: '.tiles', zone: '.tier', group: true, grid: true, ignore: '.tile-edit',
+    onDrop({ el, to }) {
+      const st = S();                                   // read fresh on drop, never held across the drag
+      const index = [...to.children].indexOf(el);
+      E.moveActivity(st.activities, el.dataset.id, to.closest('.tier').dataset.kind, index).forEach(p => {
+        const a = st.activities.find(x => String(x.id) === String(p.id));
+        if (a && (a.weight !== p.weight || a.order !== p.order)) { a.weight = p.weight; a.order = p.order; touch(a); }
+      });
+      E.invalidate(); save();
     }
   });
 }

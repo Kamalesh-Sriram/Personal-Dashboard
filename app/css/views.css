@@ -343,6 +343,10 @@ button.month:hover .month-s { color: var(--text); }
 .tiles.sorting, .tiles.sorting .tile-main { cursor: grabbing; }
 .tiles.sorting .tile-edit, .tiles.sorting .tile-s { opacity: 0; }
 @media (hover: none) { .tile-edit { opacity: .55; } .tile-s { opacity: .7; } }
+/* an empty kind shows only while a tile is dragged: a drop zone under its header */
+.tier.is-empty { display: none; }
+html.dragging-on .tier.is-empty { display: block; }
+.tier.is-empty .tiles { min-height: 56px; border: 1px dashed var(--line-2); border-radius: var(--r-ctl); }
 /* The 24-hour ring: rounded, glowing blocks that grow from midnight in
    order, and widen when pointed at or picked. The middle is HTML on top. */
 .ring-wrap { position: relative; max-width: 330px; margin: 0 auto; }

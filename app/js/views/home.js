@@ -147,6 +147,7 @@ function glideSel(from, to) {
     .onfinish = () => { g.remove(); to.classList.remove('land'); };
 }
 const selLine = sel => sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(E.activityForCard(sel)))}` : esc(E.label(E.focusActivity()));
+let lockLine = null;   // the Lock in line as last drawn: it animates in only when its text changes, not on every redraw
 function lockHtml() {
   const st = S(), cards = st.cards.today || [];
   const sel = cards.find(c => c.id === ui.selCard) || cards[0] || null;
@@ -166,6 +167,8 @@ function lockHtml() {
     </div>`;
   }).join('');
   const up = E.dayScore(today()).combo.mult > 1;
+  const line = selLine(sel), still = line === lockLine ? ' still' : '';
+  lockLine = line;
   const combo = `<span class="lock-combo ${up ? 'up' : ''}" id="home-combo" title="${esc(comboTitle)}">${comboHtml()}</span>`;
   // the whole bar is one button: Lock in, or open the running timer; the combo is part of it
   const fs = st.settings.focus;
@@ -178,7 +181,7 @@ function lockHtml() {
       ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
       : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${esc(lockLabel())}</span>
-           <span class="lockin-s"><span class="ls">${selLine(sel)}</span></span></span>${combo}</button>`}
+           <span class="lockin-s"><span class="ls${still}">${line}</span></span></span>${combo}</button>`}
     <div class="card-h tasks-h"><span class="eyebrow">Top 3 tasks</span>
       <button class="btn sm ghost" data-act="nav.go" data-tab="board">${cards.length > TOP_TASKS ? `${cards.length - TOP_TASKS} more in Tasks` : 'Open Tasks'}</button></div>
     <div class="tasks">${rows || `<div class="empty" style="padding:10px 0 6px">No tasks for today yet.</div>`}</div>
@@ -397,6 +400,7 @@ registerActions({
     if (!line) return;   // a timer is running: the key says so, and the choice only waits
     const old = line.querySelector('.ls:not(.out)'), html = selLine(card);
     if (old && old.innerHTML === html) return;
+    lockLine = html;
     line.querySelectorAll('.out').forEach(x => x.remove());
     if (old && fx.motion() !== 'off') { old.classList.add('out'); setTimeout(() => old.remove(), 130); } else if (old) old.remove();
     line.insertAdjacentHTML('beforeend', `<span class="ls">${html}</span>`);

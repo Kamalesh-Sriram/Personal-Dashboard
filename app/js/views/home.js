@@ -179,7 +179,7 @@ function lockHtml() {
   const mode = `<div class="lock-mode">${swHtml(segHtml('foc.mode', [['open', st.settings.labels.lockIn], ['pomodoro', 'Pomodoro']], fs.mode), 'mode')}${preset}</div>`;   // the mode switch stays first, so it never moves
   return `
     ${mode}${running
-      ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t">${esc(E.label(running))} · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
+      ? `<button class="lock-row running" data-act="focus.show"><span class="lockin running"><span class="lockin-t"><span class="lockin-nm">${esc(E.runningTaskName(running) || E.label(running))}</span> · <span id="home-run">${fmtTimer(Date.now() - running.lastStart)}</span></span>
            <span class="lockin-s">Tap to open the focus view</span></span>${combo}</button>`
       : `<button class="lock-row" data-act="lock.in"><span class="lockin"><span class="lockin-t">${esc(lockLabel())}</span>
            <span class="lockin-s"><span class="ls${still}">${line}</span></span></span>${combo}</button>`}

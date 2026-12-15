@@ -27,7 +27,7 @@ const drawRing = () => { const d = viewDate(), go = ringDay !== d || ui.entering
 
 function tileHtml(a) {
   const t = today(), ms = E.actMsOn(a, t), run = a.isRunning;
-  return `<div class="tile ${run ? 'run' : ''}" data-id="${esc(a.id)}" data-flip="a-${esc(a.id)}" style="--c:${safeColor(a.color)}${run ? `;--ph:-${Date.now() % RIM_MS}ms` : ''}">
+  return `<div class="tile tint ${run ? 'run' : ''}" data-id="${esc(a.id)}" data-flip="a-${esc(a.id)}" style="--c:${safeColor(a.color)}${run ? `;--ph:-${Date.now() % RIM_MS}ms` : ''}">
     ${run ? '<span class="run-glow" aria-hidden="true"></span>' : ''}
     <button class="tile-main" data-act="activity.toggle" data-id="${esc(a.id)}" aria-pressed="${run}" title="${run ? 'Stop' : 'Start'} ${esc(a.name)}">
       ${a.emoji ? `<span class="tile-e">${esc(a.emoji)}</span>` : ''}

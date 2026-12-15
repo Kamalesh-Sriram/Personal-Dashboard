@@ -324,10 +324,9 @@ button.month:hover .month-s { color: var(--text); }
 .tier-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .view .tier-h .eyebrow { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
-/* tinted like a task (the Top 3 task surface), in the activity's colour; the same surface as the shared .tint class */
-.tile { position: relative; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--c) 7%, #0b0d10); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 14%, transparent); overflow: visible; transition: border-color 120ms, background-color 120ms; }
-.tile:hover { background: color-mix(in srgb, var(--c) 10%, #0b0d10); border-color: color-mix(in srgb, var(--c) 65%, transparent); }
-.tile.run { border-color: color-mix(in srgb, var(--c) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), color-mix(in srgb, var(--c) 11%, #0b0d10); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) color-mix(in srgb, var(--c) 70%, transparent); }
+/* the surface is the shared .tint class (the board task style, added in track.js); a running tile keeps its border and glow */
+.tile { position: relative; border-radius: var(--r-ctl); overflow: visible; transition: border-color 120ms, background-color 120ms; }
+.tile.run { border-color: color-mix(in srgb, var(--c) 60%, transparent); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) color-mix(in srgb, var(--c) 70%, transparent); }
 .tile-main { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "e n" "e t"; column-gap: 10px; row-gap: 2px; align-items: center; width: 100%; padding: 11px 34px 11px 14px; border: 0; background: transparent; color: inherit; text-align: left; }
 .tile-e { grid-area: e; font-size: 22px; line-height: 1; }
 .tile-n { grid-area: n; font: 500 13.5px/1.3 var(--font-sans); color: var(--text); }

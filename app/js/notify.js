@@ -259,7 +259,7 @@ export function pomoReminderTick(now = Date.now()) {
   reminded = r.key;
   try { sessionStorage.setItem(SAID, r.key); } catch {}
   fx.sound('done'); fx.buzz(200);
-  const opts = { ms: 20000, tag: 'hq-pomo', key: r.key, planned: on, buttons: [{ label: 'Open your session', run: () => runAction('focus.show') }] };
+  const opts = { ms: 20000, tag: 'hq-pomo', key: r.key, planned: on, now: true, buttons: [{ label: 'Open your session', run: () => runAction('focus.show') }] };
   if (on) notify(r.title, r.body, opts); else toast(r.title, r.body, opts);
 }
 

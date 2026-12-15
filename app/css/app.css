@@ -701,7 +701,7 @@ html:has(#focus.open) { overflow: hidden; }
 @media (max-width: 760px) { .orb-time { left: auto; right: calc(100% + 8px); } }
 @media (max-width: 760px) { .orb-slot { margin: 0 0 0 auto; } }
 /* on a wide screen it sits on the window's exact middle (the island and campaign strip too), whatever the sidebar, name and clock measure */
-@media (min-width: 1101px) { .isl, .strip { left: calc(-1 * var(--cx, 0px)); } .isl { max-width: min(720px, calc(100% - 2 * var(--cx, 0px))); } .orb-slot { position: absolute; left: calc(50% - var(--cx, 0px)); top: calc(50% + 2px); margin: -16px 0 0 -22px; } }
+@media (min-width: 1101px) { .isl, .strip { left: calc(-1 * var(--cx, 0px)); } .isl { max-width: min(var(--isl-cap, 720px), calc(100% - 2 * var(--cx, 0px))); } .orb-slot { position: absolute; left: calc(50% - var(--cx, 0px)); top: calc(50% + 2px); margin: -16px 0 0 -22px; } }
 .orb { position: absolute; left: 0; top: 0; z-index: 7; width: 96px; height: 96px; margin: -48px 0 0 -48px; padding: 0; border: 0; background: none; pointer-events: none; will-change: transform; transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1); }
 .orb.close { transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1); }
 .orb.snap { transition: none; }
@@ -724,7 +724,7 @@ html:has(#focus.open) { overflow: hidden; }
 .isl-wrap:not(.open) { transition: grid-template-rows 260ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.23, 1, 0.32, 1); }
 .isl-clip { min-height: 0; overflow: hidden; padding: 0 max(clamp(14px, 3vw, 32px), env(safe-area-inset-right)) 0 max(clamp(14px, 3vw, 32px), env(safe-area-inset-left)); }
 .isl-pad { padding: 18px 0 14px; }   /* the bottom holds the whole halo (about 8px): the clip box above this must not cut it */
-.isl { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; min-width: 0; max-width: min(720px, 100%); margin: 0 auto; padding: 6px 14px; border-radius: 26px;
+.isl { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; min-width: 0; max-width: min(var(--isl-cap, 720px), 100%); margin: 0 auto; padding: 6px 14px; border-radius: 26px;
   background: linear-gradient(180deg, rgb(255 255 255 / .05), transparent), #000; border: 1px solid color-mix(in srgb, var(--accent) 38%, rgb(255 255 255 / .05));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); opacity: 0; transition: width 260ms ease-out, min-height 260ms ease-out, padding 260ms ease-out, opacity 180ms ease-out, border-color .15s, margin-bottom 260ms ease-out, transform 260ms ease-out; }
 /* compact: 4px shorter (the boxes are content-sized: 54 against 50), lifted 8px, with 4px of margin under it, so the box the page is laid out around is the same height either way */
@@ -735,7 +735,8 @@ html:has(#focus.open) { overflow: hidden; }
 .isl-in { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; animation: isl-swap 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @keyframes isl-swap { from { opacity: 0; filter: blur(3px); transform: translateY(4px); } }
 /* his words, arriving one at a time: each fades and un-blurs in, 40ms after the last */
-.isl-txt { flex: 1; min-width: 0; margin: 0; font: 500 15px/1.35 var(--font-sans); letter-spacing: .005em; color: var(--text); }
+.isl-txt { flex: 1; min-width: 0; margin: 0; font: 500 15px/1.35 var(--font-sans); letter-spacing: .005em; color: var(--text); text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* two lines at most; a notice's body gets one (its title is the first) */
+.isl-note .isl-txt { -webkit-line-clamp: 1; }
 .isl-txt .w { display: inline-block; animation: word-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; animation-delay: calc(var(--i) * 40ms); }
 @keyframes word-in { from { opacity: 0; filter: blur(4px); } }
 .isl-go { flex: none; height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font: 500 13px var(--font-sans); cursor: pointer; transition: background-color .15s, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
@@ -755,6 +756,7 @@ html:has(#focus.open) { overflow: hidden; }
 .isl.compact .isl-txt, .isl.compact .isl-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .isl.compact .isl-txt .w, .isl.compact .isl-note .isl-txt { display: inline; }
 .isl.compact .isl-note { display: block; }
+.isl.compact .isl-txt { display: block; }
 .isl.compact .isl-nt { margin-right: 6px; }
 .isl.compact .isl-x { display: none; }
 .isl.compact.nogo .isl-go { display: none; }

@@ -21,7 +21,7 @@ const $ = id => document.getElementById(id);
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';      // the island opening, and the timer window growing out of it
 const SPR = Orb.springEase();                       // shared with the Home switch (--spring)
 const HIDE = Orb.springEase(0.38, 48, 700, 60);     // the timer window going back: stiffer, still overdamped, settles in 380ms
-const MIN_W = 280, MAX_W = 720;
+const MIN_W = 280, MAX_W = 720, WIDE_MAX = 960;
 const ORB_SCALE = 0.78;           // on the island, so its glow clears the rounded border
 const WORD_MS = 40, WORD_IN = 220;
 
@@ -119,12 +119,14 @@ function fit(instant) {
   else nameT = setTimeout(() => isl.classList.remove('name-off'), 260);   // growing: the name returns once the width is there
   const prev = isl.dataset.w, z = fx.zoom();
   isl.classList.remove('nogo');
+  const cap = folded ? COMPACT_MAX : Math.min(WIDE_MAX, Math.max(MAX_W, isl.parentElement.getBoundingClientRect().width / z));   // a long line widens the island first, up to WIDE_MAX or the room the page has
+  isl.style.setProperty('--isl-cap', cap + 'px');
   isl.style.transition = 'none'; isl.style.width = 'max-content';
   let natural = isl.getBoundingClientRect().width / z;
   if (folded && natural > COMPACT_MAX && isl.querySelector('.isl-go')) {   // the action stays only if the whole line fits
     isl.classList.add('nogo'); natural = isl.getBoundingClientRect().width / z;
   }
-  const w = Math.round(Math.min(folded ? COMPACT_MAX : MAX_W, Math.max(c ? 0 : MIN_W, natural)));
+  const w = Math.round(Math.min(cap, Math.max(c ? 0 : MIN_W, natural)));
   isl.style.width = (instant || !prev || !animates() ? w : +prev) + 'px';   // start from where it is, unless it is just appearing
   void isl.offsetWidth; isl.style.transition = '';
   isl.style.width = w + 'px'; isl.dataset.w = w;
@@ -191,11 +193,13 @@ function say(auto = false) {
 /* ── notifications: the island says them on every tab; each lasts about 5s (3s and 40ms a character, 9s at most); hover holds it, a click ends it ── */
 const covered = () => modalOpen() || !!$('focus')?.classList.contains('shown');
 /** A notice from ui.js toast(): queued behind the one showing. */
-function notice(d) { noteQ.push({ ...d, id: ++noteN }); if (noteQ.length > MAX_Q) noteQ.shift(); if (hold()) Orb.pulse(); pump(); }
+function notice(d) { noteQ.push({ ...d, id: ++noteN }); if (noteQ.length > MAX_Q) noteQ.shift(); if (hold() && !d.now) Orb.pulse(); pump(); }
 /** Shows the next notice when none is up and nothing covers the island. Returns whether it did. */
 function pump() {
-  if (note || !noteQ.length || covered() || hold()) return false;
-  note = noteQ.shift(); noteLeft = Math.min(9000, 3000 + 40 * (note.title + note.body).length); notePaused = false;
+  if (note || !noteQ.length || covered()) return false;
+  const i = hold() ? noteQ.findIndex(x => x.now) : 0;   // a timer runs: only a Pomodoro reminder (now) breaks through
+  if (i < 0) return false;
+  note = noteQ.splice(i, 1)[0]; noteLeft = Math.min(9000, 3000 + 40 * (note.title + note.body).length); notePaused = false;
   startNoteT(); if (hid) pauseNote(); sync(); return true;
 }
 function startNoteT() { clearTimeout(noteT); noteAt = Date.now(); noteT = setTimeout(endNote, noteLeft); }

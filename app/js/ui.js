@@ -40,11 +40,11 @@ export function initDelegation() {
 }
 
 /* ── toasts ── */
-export function toast(title, body = '', { ms = 7000, kind = '', buttons = [], sound = '', stay = false } = {}) {
+export function toast(title, body = '', { ms = 7000, kind = '', buttons = [], sound = '', stay = false, now = false } = {}) {
   if (sound) fx.sound(sound);
   // a notification is said by the island (island.js answers 'notice'); `stay` keeps it here, beside the action it came from
   if (!stay) {
-    const e = new CustomEvent('notice', { cancelable: true, detail: { title, body, kind, buttons } });
+    const e = new CustomEvent('notice', { cancelable: true, detail: { title, body, kind, buttons, now } });
     document.dispatchEvent(e);
     if (e.defaultPrevented) return () => {};
   }
@@ -184,7 +184,9 @@ function typeIn(form) {
     const txt = el.textContent, chars = [...txt], gap = Math.min(18, 700 / Math.max(1, chars.length));
     words += txt.split(/\s+/).filter(Boolean).length;
     el.textContent = '';
-    chars.forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; el.append(s); setTimeout(() => s.classList.add('on'), t); t += gap; });
+    const sr = document.createElement('span'); sr.className = 'sr'; sr.textContent = txt; el.append(sr);   // screen readers get the sentence once; the letters are aria-hidden (as island.js does)
+    const vis = document.createElement('span'); vis.setAttribute('aria-hidden', 'true'); el.append(vis);
+    chars.forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; vis.append(s); setTimeout(() => s.classList.add('on'), t); t += gap; });
   });
   return { words, ms: t };
 }

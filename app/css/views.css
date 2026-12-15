@@ -1233,7 +1233,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .lw-today .md svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
 .lw-sec + .lw-sec { margin-top: 22px; }
 .lw-l { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font: 500 13px var(--font-sans); color: var(--text-2); }
-.lw-l .meta i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--accent), oklch(from var(--accent) l c calc(h + 70))); vertical-align: 3px; margin-right: 6px; }
+.lw-l .meta i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; background: var(--ln, var(--accent)); vertical-align: 3px; margin-right: 6px; }
 .lw-none { font-size: 13.5px; color: var(--text-3); }
 .lp { --c: var(--accent); display: grid; grid-template-columns: 112px minmax(0, 1fr) 52px; align-items: center; gap: 12px; height: 28px; }
 .lp.neg { --c: var(--bad); }
@@ -1242,6 +1242,9 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .lp .tr i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), var(--c) 80%, color-mix(in srgb, var(--c) 40%, #fff)); box-shadow: 0 0 10px -2px var(--c); transform-origin: left; animation: lw-growx .6s cubic-bezier(.2, .8, .2, 1) calc(.15s + var(--i) * 60ms) both; }
 .lp b { text-align: right; font: 500 13.5px/18px var(--font-mono); color: var(--text); } .lp.neg b { color: var(--bad); }
 .lw-wk { width: 100%; height: auto; display: block; overflow: visible; }
+/* as main's .gbar: a glow that follows the fade, the other days a step back from today */
+.lw-wk .bar:not(.neg) { opacity: .78; filter: drop-shadow(0 -2px 9px color-mix(in srgb, var(--c1) 45%, transparent)) drop-shadow(0 6px 14px color-mix(in srgb, var(--c2) 35%, transparent)); }
+.lw-wk .bar.t { opacity: 1; }
 .lw-wk .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: lw-grow .6s cubic-bezier(.2, .8, .2, 1) calc(.15s + var(--i) * 45ms) both; }
 .lw-wk .avg circle { animation: lw-fade .4s .6s both; }
 .lw-wk .avg path { stroke-dasharray: 1; animation: lw-draw 600ms cubic-bezier(.4, 0, .2, 1) .15s both; }
@@ -1257,7 +1260,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .rn i { width: 12px; height: 12px; margin: 5px 0; border-radius: 50%; background: #000; border: 1.5px solid color-mix(in srgb, var(--rk) 45%, transparent); }
 .rn.past i { background: linear-gradient(135deg, var(--rk), var(--rk2)); border-color: transparent; box-shadow: 0 0 10px color-mix(in srgb, var(--rk) 70%, transparent); }
 .rn.on i { width: 20px; height: 20px; margin: 1px 0; border-color: transparent; background: radial-gradient(circle, #fff 0 18%, transparent 20%), linear-gradient(135deg, var(--rk), var(--rk2)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rk) 18%, transparent), 0 0 18px color-mix(in srgb, var(--rk) 70%, transparent); }
-.rn b { font: 600 13px var(--font-sans); color: var(--text-3); } .rn.past b { color: var(--text); } .rn.on b { color: var(--rk); }
+.rn b { font: 600 13px var(--font-sans); color: var(--rk); } .rn.past b { opacity: .6; }   /* every name in its rank's first colour, past ranks a step back, as on main */
 .rn span { font: 11px/14px var(--font-sans); color: var(--text-3); } .rn span em { font: 500 11px/14px var(--font-mono); font-style: normal; font-variant-numeric: tabular-nums; color: var(--text-2); }   /* words in the sans, numbers in the mono, like the calendar key */
 @media (max-width: 760px) {
   .modal-back:has(.lvm) { place-items: end center; padding-top: 0; }

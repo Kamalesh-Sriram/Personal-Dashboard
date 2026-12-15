@@ -544,16 +544,16 @@ function lvWeek(lv) {
   const t = today(), { week, lo, hi } = weekModel(lv.days, t, addDays), W = 520, top = 24, bot = 140, cw = W / 7, bw = 28;
   const y = v => bot - (v - lo) / (hi - lo) * (bot - top), y0 = y(0), dayY = bot + (lo < 0 ? 34 : 20);
   const have = week.filter(x => x.avg != null);
-  let s = `<defs><linearGradient id="lwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset=".55" stop-color="var(--accent)" stop-opacity=".3"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
-    <linearGradient id="lwt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:oklch(from var(--accent) l c calc(h + 70))"/><stop offset=".3" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>
-    <linearGradient id="lwn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--bad)"/><stop offset="1" stop-color="var(--bad)" stop-opacity="0"/></linearGradient></defs>`;
+  // the bars in the current rank's pair as on main (.gbar): its first colour at the top, the second by 45% from the foot, fading out
+  let s = `<defs><linearGradient id="lwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset=".55" stop-color="var(--c2)"/><stop offset="1" stop-color="var(--c2)" stop-opacity="0"/></linearGradient>
+    <linearGradient id="lwn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF3B4E"/><stop offset="1" stop-color="#FF3B4E" stop-opacity="0"/></linearGradient></defs>`;
   week.forEach((x, i) => {
     const c = cw * i + cw / 2, rest = E.isRest(x.d);
     if (i) s += `<line x1="${cw * i}" y1="${top - 10}" x2="${cw * i}" y2="${dayY - 10}" stroke="rgba(200,212,255,.06)"/>`;
     if (rest || x.v == null) s += `<text x="${c}" y="${y0 - 6}" text-anchor="middle" class="d">${rest ? 'Rest' : 'None'}</text>`;
     else { const neg = x.v < 0, h = Math.max(2, Math.abs(y(x.v) - y0));
       const top = neg ? y0 : y0 - h, x0 = c - bw / 2;
-      s += `<path class="bar" d="${roundTop(x0, top, bw, h, 4, neg)}" fill="url(#${neg ? 'lwn' : x.today ? 'lwt' : 'lwg'})" style="--i:${i}"/>
+      s += `<path d="${roundTop(x0, top, bw, h, 4, neg)}" class="bar${neg ? ' neg' : ''}${x.today ? ' t' : ''}" fill="url(#${neg ? 'lwn' : 'lwg'})" style="--i:${i}"/>
         <text x="${c}" y="${(neg ? y(x.v) + 15 : Math.min(y0 - h, y(x.avg)) - 8).toFixed(1)}" text-anchor="middle" class="${x.today ? 't' : ''}">${xpSign(x.v)}</text>`; }
     s += `<text x="${c}" y="${dayY}" text-anchor="middle" class="d ${x.today ? 't' : ''}">${x.today ? 'Today' : fmtDate(x.d, { weekday: 'short' })}</text>`;
   });
@@ -562,9 +562,8 @@ function lvWeek(lv) {
   const curve = pt.map(([x, yy], i) => { if (!i) return `M${x.toFixed(1)} ${yy.toFixed(1)}`;
     const p0 = pt[i - 2] || pt[i - 1], p1 = pt[i - 1], p3 = pt[i + 1] || pt[i], lo = Math.min(p1[1], yy), hi = Math.max(p1[1], yy), cl = v => Math.min(hi, Math.max(lo, v));
     return `C${(p1[0] + (x - p0[0]) / 6).toFixed(1)} ${cl(p1[1] + (yy - p0[1]) / 6).toFixed(1)} ${(x - (p3[0] - p1[0]) / 6).toFixed(1)} ${cl(yy - (p3[1] - p1[1]) / 6).toFixed(1)} ${x.toFixed(1)} ${yy.toFixed(1)}`; }).join('');
-  if (have.length) s += `<defs><linearGradient id="lwa" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" style="stop-color:oklch(from var(--accent) l c calc(h + 70))"/></linearGradient>
-    <filter id="lwb" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${dayY + 40}"><feGaussianBlur stdDeviation="5"/></filter></defs>
-    <g class="avg">${have.length > 1 ? `<path d="${curve}" pathLength="1" fill="none" stroke="url(#lwa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#lwb)" opacity=".7"/><path d="${curve}" pathLength="1" fill="none" stroke="url(#lwa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}${pt.map(([x, yy]) => `<circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="2.6" fill="#000" stroke="var(--accent)" stroke-width="1.4"/>`).join('')}</g>`;
+  if (have.length) s += `<defs><filter id="lwb" filterUnits="userSpaceOnUse" x="-20" y="-20" width="${W + 40}" height="${dayY + 40}"><feGaussianBlur stdDeviation="5"/></filter></defs>
+    <g class="avg">${have.length > 1 ? `<path d="${curve}" pathLength="1" fill="none" stroke="var(--ln)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#lwb)" opacity=".55"/><path d="${curve}" pathLength="1" fill="none" stroke="var(--ln)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ''}${pt.map(([x, yy]) => `<circle cx="${x.toFixed(1)}" cy="${yy.toFixed(1)}" r="2.6" fill="#000" stroke="var(--ln)" stroke-width="1.4"/>`).join('')}</g>`;
   return `<svg class="lw-wk" viewBox="0 0 ${W} ${dayY + 8}" role="img" aria-label="Level XP over the last seven days with the seven-day average">${s}</svg>`;
 }
 export function openLevel() {
@@ -580,7 +579,7 @@ export function openLevel() {
         <div>${xpCompare(lv, k)}
           <div class="lw-sec"><div class="lw-l">Today's level XP</div>
             ${rows.map((r, i) => `<div class="lp ${r.neg ? 'neg' : ''}" style="--i:${i}"><span class="n">${r.name}</span><span class="tr"><i style="width:${(r.share * 100).toFixed(1)}%"></i></span><b>${xpSign(r.v)}</b></div>`).join('') || '<div class="lw-none">Nothing yet today.</div>'}</div>
-          <div class="lw-sec"><div class="lw-l">Last week<span class="meta"><i></i>7-day average</span></div>${lvWeek(lv)}</div>
+          <div class="lw-sec" style="--c1:${gr.c1};--c2:${gr.c2};--ln:${gr.ln}"><div class="lw-l">Last week<span class="meta"><i></i>7-day average</span></div>${lvWeek(lv)}</div>
         </div>
       </div>
       <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n};--lg:${roadLine(road)}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${rankGrad(r.color).c1};--rk2:${rankGrad(r.color).c2};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level <em>${lo}</em>` : `levels <em>${lo}</em> to <em>${hi}</em>`}</span></div>`).join('')}</div></div></div>`

@@ -45,23 +45,23 @@ export function weekModel(days, t, addDays) {
 /* Each rank's colour as a two-stop gradient (ported from the live app's rankGrad, `ln` dropped): the second stop is an
  * analogous hue deeper than the first, so the blend stays clean. Same in every theme. */
 const RANK_PAIRS = {
-  '#9aa7b4': ['#B7C4D8', '#5A67A8'],   // Novice: silver into slate indigo
-  '#4ade80': ['#4ADE80', '#0E9F8E'],   // Apprentice: green into teal
-  '#38bdf8': ['#38BDF8', '#5B4BF5'],   // Expert: sky into indigo
-  '#a78bfa': ['#A78BFA', '#C935B4'],   // Elite: violet into magenta
-  '#ff5d73': ['#FF6A5C', '#C41E3A'],   // Master: coral red into crimson
-  '#f2c14c': ['#F7D774', '#C08A1E'],   // Grand Master: pale gold into deep
-  '#f5b544': ['#F7D774', '#C08A1E']    // the old amber reads as gold too
+  '#9aa7b4': ['#B7C4D8', '#5A67A8', '#F2B24C'],   // Novice: silver into slate indigo; the third is the line drawn over its bars (as on main)
+  '#4ade80': ['#4ADE80', '#0E9F8E', '#F2B24C'],   // Apprentice: green into teal
+  '#38bdf8': ['#38BDF8', '#5B4BF5', '#F2B24C'],   // Expert: sky into indigo
+  '#a78bfa': ['#A78BFA', '#C935B4', '#F2C14C'],   // Elite: violet into magenta
+  '#ff5d73': ['#FF6A5C', '#C41E3A', '#F2C14C'],   // Master: coral red into crimson
+  '#f2c14c': ['#F7D774', '#C08A1E', '#38BDF8'],   // Grand Master: pale gold into deep
+  '#f5b544': ['#F7D774', '#C08A1E', '#38BDF8']    // the old amber reads as gold too
 };
 const hslHex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
-/** { c1, c2 } for a rank colour: the pair above, a derived pair for a colour of your own, the Expert pair for anything that is not #rrggbb. */
+/** { c1, c2, ln } for a rank colour: the pair above, a derived pair for a colour of your own, the Expert pair for anything that is not #rrggbb. */
 export function rankGrad(color) {
   const h = String(color || '').trim().toLowerCase(), m = /^#([0-9a-f]{6})$/.exec(h);
-  if (RANK_PAIRS[h]) { const [c1, c2] = RANK_PAIRS[h]; return { c1, c2 }; }
-  if (!m) return { c1: '#38BDF8', c2: '#5B4BF5' };
+  if (RANK_PAIRS[h]) { const [c1, c2, ln] = RANK_PAIRS[h]; return { c1, c2, ln }; }
+  if (!m) return { c1: '#38BDF8', c2: '#5B4BF5', ln: '#F2B24C' };
   const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255);
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn, sat = dd ? dd / (1 - Math.abs(2 * l - 1)) : 0;
   const hue = ((!dd ? 220 : mx === r ? 60 * (((g - b) / dd) % 6) : mx === g ? 60 * ((b - r) / dd + 2) : 60 * ((r - g) / dd + 4)) + 360) % 360;
   const warm = hue < 75 || hue > 300;
-  return { c1: h, c2: hslHex(Math.round((hue + (warm ? -40 : 50) + 360) % 360), sat < .25 ? .4 : .78, .5) };
+  return { c1: h, c2: hslHex(Math.round((hue + (warm ? -40 : 50) + 360) % 360), sat < .25 ? .4 : .78, .5), ln: warm ? '#38BDF8' : '#F2B24C' };
 }

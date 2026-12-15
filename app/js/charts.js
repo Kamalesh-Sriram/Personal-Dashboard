@@ -63,7 +63,10 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
     const a = A0 + (litEnd - A0) * rnd(), r = 126 + 34 * rnd(), [x, y] = polar(cx, cy, r, a);
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
-  const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;
+  // The XP ring is the accent from its start; from 60% of the sweep an overlay (data-arc="xh") runs from the accent into the
+  // shifted hue at the end. A gradient on the whole arc cannot do it: the arc folds back along any straight gradient line.
+  const xpStroke = rest ? 'var(--info)' : 'var(--accent)', hi0 = polar(cx, cy, 108, A0 + SW * .6), hi1 = polar(cx, cy, 108, A0 + SW);
+  const hiV = Math.max(0, +frac(you).toFixed(4) - .6).toFixed(4);
   // the gradient runs on a diagonal (up and right at 30 degrees) so it climbs steadily along the first 40% of the arc (the
   // first few degrees dip a hair back along the line, so the first colour holds to .045 and they stay that colour);
   // past that every point of the arc lies beyond the accent stop, so the rest is the accent getting brighter (charts.test.mjs checks it)   // the theme gradient, ahead or behind (the vs row says which)
@@ -79,13 +82,14 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="51.3" y1="207" x2="248.7" y2="93">${dialStops('.045', '.13', '.525')}</linearGradient>
+      <linearGradient id="b${id}" gradientUnits="userSpaceOnUse" x1="${hi0[0]}" y1="${hi0[1]}" x2="${hi1[0]}" y2="${hi1[1]}">${stop('0', 'var(--accent)')}${stop('1', 'oklch(from var(--accent) .68 .24 calc(h + 85))')}</linearGradient>
     </defs>
     <g stroke="var(--card-3)" stroke-width="4.5" stroke-linecap="round">${off}</g>
     <g class="gt" stroke="var(--dial-day, var(--accent))" stroke-width="4.5" stroke-linecap="round" filter="url(#g${id})">${on}</g>
     <g class="parts" fill="var(--dial-day, var(--accent))">${parts}</g>
     <path d="${arcPath(cx, cy, 108, A0, A0 + SW)}" stroke="var(--card-2)" stroke-width="12" fill="none" stroke-linecap="round"/>
     <path class="xparc${you > 0 ? '' : ' z'}" data-arc="x" pathLength="1" d="${arcPath(cx, cy, 108, A0, A0 + SW)}" style="--v:${+frac(you).toFixed(4)}" stroke="${xpStroke}" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#g${id})"/>
+    <path class="xparc${+hiV > 0 ? '' : ' z'}" data-arc="xh" pathLength="1" d="${arcPath(cx, cy, 108, A0, A0 + SW)}" style="--v:${hiV};stroke-dashoffset:-.6" stroke="${rest ? 'var(--info)' : `url(#b${id})`}" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#g${id})"/>
     ${rival}
   </svg>`;
 }

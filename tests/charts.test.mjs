@@ -22,8 +22,9 @@ test('duelDial without the Shadow has no rival arc', () => {
 });
 test('duelDial keeps the theme gradient on the XP arc, behind or not; blue only on a rest day', () => {
   assert.match(dial({ rest: true }), /class="xparc"[^>]*stroke="var\(--info\)"/);
-  assert.match(dial({ you: 40, pace: 60, id: 'b' }), /class="xparc"[^>]*stroke="url\(#ab\)"/);
-  assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="url\(#aq\)"/);
+  assert.match(dial({ you: 40, pace: 60, id: 'b' }), /class="xparc"[^>]*stroke="var\(--accent\)"/);
+  assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="var\(--accent\)"/);
+  assert.match(dial({ you: 80, pace: 60, id: 'q' }), /data-arc="xh"[^>]*stroke="url\(#bq\)"/);
 });
 
 test('duelDial draws each arc as the full sweep with its value in --v, so a change can transition', () => {
@@ -113,17 +114,18 @@ test('roundTop rounds the free end only: top corners for a bar standing up, bott
   assert.match(roundTop(0, 0, 28, 2, 4), /V2Z$/);   // a stub shorter than the radius: the radius shrinks to fit
 });
 
-test('duelDial: the XP ring starts violet-ward of the theme, is the accent by 40% of the sweep, then a brighter accent', () => {
-  const m = dial({ id: 'h' }).match(/<linearGradient id="ah" gradientUnits="userSpaceOnUse" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)">(.*?)<\/linearGradient>/);
-  assert.ok(m);
-  const stops = [...m[5].matchAll(/offset="([\d.]+)" style="stop-color:([^"]+)"/g)].map(s => [+s[1], s[2]]);
-  assert.deepEqual(stops.map(s => s[1]), ['oklch(from var(--accent) .68 .24 calc(h + 85))', 'oklch(from var(--accent) .68 .22 calc(h + 42))', 'var(--accent)', 'oklch(from var(--accent) calc(l + .05) c h)']);
-  // where the arc (r 108 round 150,150, from 135 to 405 degrees) falls along the gradient line
+test('duelDial: the XP ring is the accent from its start; from 60% of the sweep it runs into the shifted hue at the end', () => {
+  const s = dial({ id: 'h', you: 80, shadow: 100, pace: 30 });
+  const m = s.match(/<linearGradient id="bh" gradientUnits="userSpaceOnUse" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)">(.*?)<\/linearGradient>/);
+  assert.ok(m, 'the overlay gradient runs from the 60% point to the end of the sweep');
+  const stops = [...m[5].matchAll(/offset="([\d.]+)" style="stop-color:([^"]+)"/g)].map(x => [+x[1], x[2]]);
+  assert.deepEqual(stops, [[0, 'var(--accent)'], [1, 'oklch(from var(--accent) .68 .24 calc(h + 85))']]);
+  assert.match(s, /class="xparc"[^>]*stroke="var\(--accent\)"/);   // the whole arc is the accent
+  const hi = s.match(/data-arc="xh"[^>]*style="--v:([\d.]+);stroke-dashoffset:-\.6"/);
+  assert.ok(hi && Math.abs(+hi[1] - (80 / 118 - 0.6)) < 0.0001, 'the overlay shows the sweep past 60% (80 of a 118 scale)');
+  // the overlay gradient runs along the arc: 60% and 100% of the sweep project to its two ends, and the arc between them is monotonic
   const [x1, y1, x2, y2] = m.slice(1, 5).map(Number), L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
   const t = f => { const a = (135 + 270 * f) * Math.PI / 180, x = 150 + 108 * Math.cos(a), y = 150 + 108 * Math.sin(a); return ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2; };
-  assert.ok(Math.abs(t(.2) - stops[1][0]) < .01 && Math.abs(t(.4) - stops[2][0]) < .01, '20% and 40% of the sweep land on their stops');
-  const at = f => Math.max(stops[0][0], t(f));   // before the first stop the colour is the first colour
-  assert.ok(t(0) <= stops[0][0] && stops[0][0] - t(0) < .01, 'the start is the first colour itself');
-  for (let f = .01; f <= .4; f += .01) assert.ok(at(f) >= at(f - .01), 'the colour moves one way up to the accent');
-  for (let f = .4; f <= 1; f += .01) assert.ok(t(f) >= stops[2][0] - .001, 'past 40% the ring never falls back before the accent');
+  assert.ok(Math.abs(t(.6)) < .001 && Math.abs(t(1) - 1) < .001, '60% and 100% land on the ends');
+  for (let f = .6; f < 1; f += .01) assert.ok(t(f + .01) >= t(f) - 1e-9, 'the colour moves one way along the overlay');
 });

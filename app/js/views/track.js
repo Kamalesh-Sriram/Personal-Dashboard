@@ -5,11 +5,11 @@ import * as E from '../engine.js';
 import { registerActions, openModal, closeModal, confirmDialog, segHtml, toast } from '../ui.js';
 import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
-import { motion } from '../fx.js';
 import { esc, today, addDays, fmtDur, fmtTimer, fmtClock, fmtMinOfDay, fmtDate, safeColor, parseYmd, pad, minOfDay, dayOffsetMin, dayEndTs, hmToMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { dayRing } from '../charts.js';
 import { makeSortable } from '../drag.js';
+import { fieldHtml, setField, wakeField } from '../focusfield.js';
 import { RIM_MS } from './home.js';
 
 /* Nineteen to choose from, red to grey around the wheel. Any other colour
@@ -84,72 +84,10 @@ function ringHtmlFor(date, draw = false) {
       <div class="ring-mid" id="ring-mid">${ringMid(sel && { ...sel, color: safeColor(sel.color), picked: true }, tracked)}</div></div>
     <div class="focus-lead">
       <span class="fl-k">Focus${date === today() ? ' today' : ''}</span>
-      <b class="fl-v">${fmtDur(focus)}</b>
-      ${focusWave(pct, target, date === today() && !!E.runningActivity())}
-      <span class="fl-t">${Math.round(pct * 100)}% of ${target}h</span>
+      <b class="fl-v" id="track-focus-v">${fmtDur(focus)}<small>/ ${target}h</small></b>
+      ${fieldHtml(pct, target, date === today() && !!E.runningActivity(), `${fmtDur(focus)} of your ${target} hour focus goal`)}
     </div>`;
 }
-/* Focus as a loading sine wave across the whole card, drawn as an area chart: the done part (up to progress) is in the
-   XP ring's colour, filled from the wave to the axis and dropping rain lines; the rest is greyed out. Cycles = goal hours
-   / 2. While a timer runs the wave wiggles in place (amplitude and a small phase jitter, never sideways). Still when idle
-   or motion is off. */
-const FL_H = 72, FL_MID = 36, FL_A = 26, FL_STEP = 4, FL_DROP = 6;
-const flLive = bar => bar.classList.contains('live') && motion() !== 'off';
-function focusWave(pct, target, live) {
-  return `<div class="fl-bar${live ? ' live' : ''}" data-pct="${pct.toFixed(4)}" data-cycles="${(target / 2).toFixed(3)}" role="img" aria-label="${Math.round(pct * 100)}% of your ${target} hour focus target">
-      <svg class="fl-svg" aria-hidden="true"><defs><linearGradient id="fl-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:oklch(from var(--accent) .68 .24 calc(h + 85))"/></linearGradient>
-        <linearGradient id="fl-f" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${FL_H}"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.38"/><stop offset=".5" style="stop-color:var(--accent);stop-opacity:0"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:.38"/></linearGradient>
-        <clipPath id="fl-cd"><rect class="fl-cd-r" x="0" y="0" height="${FL_H}"/></clipPath>
-        <clipPath id="fl-cr"><rect class="fl-cr-r" y="0" height="${FL_H}"/></clipPath></defs>
-        <line class="fl-axis" y1="${FL_MID}" y2="${FL_MID}"/>
-        <g clip-path="url(#fl-cr)"><path class="fl-area-r"/><path class="fl-wave-r"/></g>
-        <g clip-path="url(#fl-cd)"><path class="fl-area-d" fill="url(#fl-f)"/><path class="fl-drops"/><path class="fl-wave" stroke="url(#fl-g)"/></g>
-        <line class="fl-hair" y1="0" y2="${FL_H}"/></svg>
-      <span class="fl-dot" hidden></span></div>`;
-}
-/* Draws one bar at its current width (read live, so a resize is a repaint). t is seconds, used only while it wiggles. */
-function paintWave(bar, t = 0) {
-  const W = bar.clientWidth, svg = bar.querySelector('.fl-svg');
-  if (!svg || !W) return;
-  const pct = Number(bar.dataset.pct), cycles = Number(bar.dataset.cycles), wig = flLive(bar);
-  const A = wig ? FL_A + 3 * Math.sin(t * 2.1) : FL_A, ph = wig ? 0.15 * Math.sin(t * 1.3) : 0;
-  const y = x => FL_MID - A * Math.sin(2 * Math.PI * cycles * x / W + ph);
-  let wave = '', drops = '';
-  for (let x = 0; ; x += FL_STEP) { const xx = Math.min(x, W); wave += `${x ? 'L' : 'M'}${xx.toFixed(2)} ${y(xx).toFixed(2)}`; if (xx >= W) break; }
-  for (let x = 0; x <= W; x += FL_DROP) drops += `M${x} ${y(x).toFixed(2)}V${FL_MID}`;
-  const area = `${wave}L${W} ${FL_MID}L0 ${FL_MID}Z`;
-  const end = W * Math.min(1, pct), dot = bar.querySelector('.fl-dot'), hair = svg.querySelector('.fl-hair');
-  svg.setAttribute('viewBox', `0 0 ${W} ${FL_H}`);
-  svg.querySelector('#fl-g').setAttribute('x2', W);
-  svg.querySelector('#fl-f').setAttribute('y1', (FL_MID - A).toFixed(2));
-  svg.querySelector('#fl-f').setAttribute('y2', (FL_MID + A).toFixed(2));
-  svg.querySelector('.fl-axis').setAttribute('x2', W);
-  svg.querySelector('.fl-cd-r').setAttribute('width', end.toFixed(2));
-  svg.querySelector('.fl-cr-r').setAttribute('x', end.toFixed(2));
-  svg.querySelector('.fl-cr-r').setAttribute('width', (W - end).toFixed(2));
-  svg.querySelector('.fl-area-r').setAttribute('d', area);
-  svg.querySelector('.fl-wave-r').setAttribute('d', wave);
-  svg.querySelector('.fl-area-d').setAttribute('d', area);
-  svg.querySelector('.fl-drops').setAttribute('d', drops);
-  svg.querySelector('.fl-wave').setAttribute('d', wave);
-  hair.setAttribute('x1', end.toFixed(2)); hair.setAttribute('x2', end.toFixed(2));
-  hair.style.visibility = end > 0 ? 'visible' : 'hidden';
-  dot.hidden = end <= 0 || !bar.classList.contains('live');   // the dot is for a running timer only
-  dot.style.left = `${end.toFixed(2)}px`; dot.style.top = `${y(end).toFixed(2)}px`;
-}
-const paintFocus = (root, t = performance.now() / 1000) => root.querySelectorAll('.fl-bar').forEach(b => paintWave(b, t));
-/* One loop for the page. It runs only while a bar is live and motion is on, and stops itself otherwise
-   (bar gone, timer stopped, another day or tab shown). */
-let flRaf = 0, flAt = 0;
-function flFrame(now) {
-  flRaf = 0;
-  const bar = document.querySelector('#track-ring .fl-bar.live');
-  if (!bar || !flLive(bar)) return;
-  if (now - flAt >= 33) { flAt = now; paintWave(bar, now / 1000); }
-  flRaf = requestAnimationFrame(flFrame);
-}
-const flWake = () => { if (!flRaf) flRaf = requestAnimationFrame(flFrame); };
-addEventListener('resize', () => paintFocus(document));
 /** The middle of the ring: the day's total, or the block pointed at or
  *  picked. A picked block that has ended also gets an Edit button. */
 function ringMid(s, total) {
@@ -347,17 +285,20 @@ export default {
     const box = root.querySelector('#track-tiles');
     if (box) wireSort(box);
     wireRing(root.querySelector('#track-ring'));
-    paintFocus(root);
+    wakeField();
   },
   tick(root) {
     const run = E.runningActivity();
-    // the focus wave wiggles only while a timer runs and today is shown
-    const on = viewDate() === today() && !!run;
-    root.querySelectorAll('.fl-bar').forEach(b => b.classList.toggle('live', on));
+    // the focus field wiggles harder only while a timer runs and today is shown; its figure keeps counting
+    if (viewDate() === today()) {
+      const focus = E.focusMsOn(today()), target = Math.max(0.5, Number(S().settings.targets.hours) || 6);
+      setField(root.querySelector('#track-ring .ff'), focus / (target * 3600000), target, !!run);
+      const v = root.querySelector('#track-focus-v'); if (v) v.innerHTML = `${fmtDur(focus)}<small>/ ${target}h</small>`;
+    }
     root.querySelectorAll('[data-live-act]').forEach(el => { const a = S().activities.find(x => x.id === el.dataset.liveAct); if (a) el.textContent = fmtTimer(E.actMsOn(a, today())); });
     // the ring is refreshed every 20 seconds, but never while it is still drawing itself in
     if (viewDate() === today() && new Date().getSeconds() % 20 === 0 && Date.now() - ringDrawnAt > 4000) { const r = root.querySelector('#track-ring'); if (r && !r.matches(':hover')) r.innerHTML = ringHtmlFor(today()); }
-    paintFocus(root); if (on) flWake();   // after any redraw of the ring above, so a new bar is drawn at once
+    wakeField();   // after any redraw of the ring above, so a new field is drawn at once
   }
 };
 

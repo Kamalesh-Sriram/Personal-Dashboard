@@ -1340,11 +1340,13 @@ export function homeMeasures(date = today()) {
   const done = d => habitsDue(d).filter(h => h.history[d] === 'done').length;
   const pct = v => (v == null ? '-' : Math.round(v) + '%');
   const m = (key, label, tab, t, yv, share, shown) => ({ key, label, tab, today: t, yesterday: yv, share: clamp(Number.isFinite(share) ? share : 0, 0, 1), shown, delta: t == null || yv == null ? null : t - yv });
-  const due = habitsDue(date).length, hours = Math.max(0.5, Number(tg.hours) || 6), tasks = Math.max(1, Number(tg.tasks) || 5);
+  const due = habitsDue(date).length, tasks = Math.max(1, Number(tg.tasks) || 5);
+  // sleep is the night before the day (days[date].sleep); 8 hours fills its spoke
+  const slept = d => { const v = st.days[d] && st.days[d].sleep && st.days[d].sleep.hrs; return v > 0 ? v : null; }, sleepGoal = 8;
   const out = [
     m('habits', 'Habits', 'habits', done(date), done(y), due ? done(date) / due : 0, done(date) + '/' + due),
     m('tasks', 'Tasks today', 'board', tasksDoneOn(date), tasksDoneOn(y), tasksDoneOn(date) / tasks, tasksDoneOn(date) + '/' + tasks),
-    m('focus', 'Focus today', 'track', focusMsOn(date), focusMsOn(y), focusMsOn(date) / (hours * 3600000), fmtDur(focusMsOn(date))),
+    m('sleep', 'Sleep', null, slept(date), slept(y), (slept(date) || 0) / sleepGoal, slept(date) == null ? '-' : slept(date) + 'h'),
   ];
   if (mods.mission) { const t = execScoreFor(date), yv = execScoreFor(y); out.push(m('mission', 'Mission', null, t, yv, (t || 0) / 100, pct(t))); }
   if (mods.rank) { const t = lvOn(date), yv = lvOn(y); out.push(m('level', 'Level XP today', null, t, yv, t / best, t > 0 ? '+' + t : String(t))); }

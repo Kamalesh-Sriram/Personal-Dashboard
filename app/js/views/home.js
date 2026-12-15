@@ -4,7 +4,8 @@ import { S, save, touch } from '../store.js';
 import * as E from '../engine.js';
 import { registerActions, runAction, toast, openModal, segHtml } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, fmtMins, fmtDate, fmtTimer, uid, safeColor, daysBetween } from '../util.js';
+import { esc, today, addDays, fmtMins, fmtDur, fmtDate, fmtTimer, uid, safeColor, daysBetween } from '../util.js';
+import { fieldHtml, setField, wakeField } from '../focusfield.js';
 import { ui, refresh } from '../bus.js';
 import { duelDial, monthDots, radarChart, weekColumns } from '../charts.js';
 import { rollHtml, rollIn } from '../roll.js';
@@ -208,9 +209,9 @@ function logbookHtml() {
 /** "↑ 1 vs yesterday": arrow and words, so the tone is never the only signal. Nothing when yesterday has no figure. */
 function deltaLine(m, vs = 'yesterday') {
   if (m.delta == null) return '';
-  const mins = m.key === 'focus' ? Math.round(Math.abs(m.delta) / 60000) : Math.abs(m.delta);
+  const mins = m.key === 'sleep' ? Math.round(Math.abs(m.delta) * 10) / 10 : Math.abs(m.delta);
   if (!mins) return `<span class="md">Same as ${vs}</span>`;
-  const up = m.delta > 0, n = m.key === 'focus' ? fmtMins(mins) : mins + (m.key === 'mission' || m.key === 'efficacy' ? '%' : '');
+  const up = m.delta > 0, n = m.key === 'sleep' ? mins + 'h' : mins + (m.key === 'mission' || m.key === 'efficacy' ? '%' : '');
   return `<span class="md ${up ? 'up' : 'dn'}">${up ? '\u2191' : '\u2193'} ${n} <span>vs ${vs}</span></span>`;
 }
 function todayBodyHtml() {
@@ -218,11 +219,21 @@ function todayBodyHtml() {
   return `<div class="rad-box" data-slot="radar">${radarChart(ms, { id: 'home' })}</div>
     <div class="mets" data-slot="mets">${ms.map(m => {
       const go = m.tab ? { act: 'nav.go', tab: m.tab, to: m.tab === 'board' ? 'Tasks' : m.tab === 'track' ? 'Track' : 'Habits' }
-        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : m.key === 'efficacy' ? { act: 'log.efficacy', to: 'efficacy' } : null;
+        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : m.key === 'efficacy' ? { act: 'log.efficacy', to: 'efficacy' } : m.key === 'sleep' ? { act: 'log.sleep', to: 'sleep' } : null;
       const label = `${esc(m.label)}: ${esc(m.shown)}`;
       return `<${go ? 'button' : 'div'} class="met"${go ? ` data-act="${go.act}"${go.tab ? ` data-tab="${go.tab}"` : ''} aria-label="${label}. Open ${go.to}"` : ''}>
         <span class="ml">${esc(m.label)}</span><b>${rollHtml('m-' + m.key, m.shown)}</b>${deltaLine(m)}${go ? icon('right') : ''}</${go ? 'button' : 'div'}>`;
     }).join('')}</div>`;
+}
+/* ── focus today: the particle field (focusfield.js) with the done figure over the goal ── */
+function focusNow() { const focus = E.focusMsOn(today()), target = Math.max(0.5, Number(S().settings.targets.hours) || 6), run = E.runningActivity();
+  return { focus, target, run, pct: focus / (target * 3600000) }; }
+const focusFig = f => `${fmtDur(f.focus)}<small>/ ${f.target}h</small>`;
+function focusHtml() {
+  const f = focusNow();
+  return `<div class="card-h"><span class="eyebrow wt">Focus today</span><span class="meta hf-live" id="home-focus-live">${f.run ? esc(E.label(f.run)) + ' running' : ''}</span></div>
+    <div class="hf-fig" id="home-focus-v">${focusFig(f)}</div>
+    ${fieldHtml(f.pct, f.target, !!f.run, `${fmtDur(f.focus)} of your ${f.target} hour focus goal`)}`;
 }
 function todayHtml() {
   return `<div class="card-h"><span class="eyebrow wt">Today</span><span class="meta">against yesterday</span></div>
@@ -282,6 +293,7 @@ export default {
         <div id="home-stats">${monthBlockHtml()}</div>
       </section>
       <section class="card home-main" aria-label="Mission and tasks">${missionHtml()}<div id="home-lock">${lockHtml()}</div></section>
+      <section class="card home-focus" id="home-focus" aria-label="Focus today">${focusHtml()}</section>
       <section class="card home-today" id="home-today" aria-label="Today at a glance">${todayHtml()}</section>
       <div class="home-row">
         <section class="card" aria-label="Logbook">${logbookHtml()}</section>
@@ -298,6 +310,7 @@ export default {
     if (tb) signSlots(tb);
     if (stats) stats.dataset.html = monthBlockHtml();
     rollIn(root, { fromZero: !!ui.entering });
+    wakeField();
     if (ui.dgFocus != null) { const el = root.querySelector(`.dg[data-i="${ui.dgFocus}"]`); ui.dgFocus = null; if (el) el.focus(); }
     const tasks = root.querySelector('.tasks');
     if (tasks) makeSortable(tasks, {
@@ -327,6 +340,10 @@ export default {
     if (combo) { combo.innerHTML = comboHtml(); combo.classList.toggle('up', E.dayScore(today()).combo.mult > 1); }
     const run = root.querySelector('#home-run'), a = E.runningActivity();
     if (run && a) run.textContent = fmtTimer(Date.now() - a.lastStart);
+    const ff = root.querySelector('#home-focus .ff');
+    if (ff) { const f = focusNow(); setField(ff, f.pct, f.target, !!f.run);
+      const v = root.querySelector('#home-focus-v'), fig = focusFig(f); if (v && v.innerHTML !== fig) v.innerHTML = fig;
+      const lv = root.querySelector('#home-focus-live'), lt = f.run ? E.label(f.run) + ' running' : ''; if (lv && lv.textContent !== lt) lv.textContent = lt; }
   }
 };
 

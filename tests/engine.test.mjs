@@ -638,7 +638,8 @@ const measureSeed = st => {
   st.habits.push(habit('a', Y, { [T]: 'done' }), habit('b', Y, {}));
   st.cards.done.push({ id: 'c1', text: 'x', doneAt: T }, { id: 'c2', text: 'y', doneAt: T }, { id: 'c3', text: 'z', doneAt: Y });
   st.settings.targets = { hours: 6, tasks: 5 };
-  st.days[T] = { efficacy: 80 };
+  st.days[T] = { efficacy: 80, sleep: { start: '23:30', end: '07:00', hrs: 7.5 } };
+  st.days[Y] = { sleep: { start: '00:30', end: '07:00', hrs: 6.5 } };
 };
 const finiteAll = ms => ms.forEach(m => {
   assert.ok(m.share >= 0 && m.share <= 1, m.key);
@@ -648,20 +649,23 @@ const finiteAll = ms => ms.forEach(m => {
 test('homeMeasures: six measures in order with everything on', () => {
   fresh(st => { measureSeed(st); st.settings.modules.mission = true; st.settings.modules.rank = true; });
   const ms = E.homeMeasures(T);
-  assert.deepEqual(ms.map(m => m.key), ['habits', 'tasks', 'focus', 'mission', 'level', 'efficacy']);
-  assert.deepEqual(ms.map(m => m.tab), ['habits', 'board', 'track', null, null, null]);
+  assert.deepEqual(ms.map(m => m.key), ['habits', 'tasks', 'sleep', 'mission', 'level', 'efficacy']);
+  assert.deepEqual(ms.map(m => m.tab), ['habits', 'board', null, null, null, null]);
   const by = k => ms.find(m => m.key === k);
   assert.equal(by('habits').shown, '1/2');
   assert.equal(by('tasks').shown, '2/5');
   assert.equal(by('tasks').delta, 1);
   assert.equal(by('efficacy').shown, '80%');
   assert.equal(by('efficacy').share, 0.8);
+  assert.equal(by('sleep').shown, '7.5h');
+  assert.equal(by('sleep').delta, 1);
+  assert.equal(by('sleep').share, 7.5 / 8);
   finiteAll(ms);
 });
 
 test('homeMeasures: mission and rank off drop their axes', () => {
   fresh(st => { measureSeed(st); st.settings.modules.mission = false; st.settings.modules.rank = false; });
-  assert.deepEqual(E.homeMeasures(T).map(m => m.key), ['habits', 'tasks', 'focus', 'efficacy']);
+  assert.deepEqual(E.homeMeasures(T).map(m => m.key), ['habits', 'tasks', 'sleep', 'efficacy']);
 });
 
 test('homeMeasures: empty dashboard gives zeros and dashes, never NaN', () => {

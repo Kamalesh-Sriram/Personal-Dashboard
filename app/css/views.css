@@ -57,7 +57,9 @@ i.v.W { background: var(--good); } i.v.L { background: var(--bad); } i.v.R { bac
 /* ── home ── */
 /* Two tall cards side by side at equal height, so nothing floats above a gap. */
 .home { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr); gap: var(--gap); align-items: stretch; }
-.home > .home-today, .home > .home-goals, .home > .home-row { grid-column: 1 / -1; }
+.home > .home-today, .home > .home-goals, .home > .home-row, .home > .home-focus { grid-column: 1 / -1; }
+.hf-fig { margin: 8px 0 6px; font: 500 38px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.hf-live { color: var(--text-2); }
 .home-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--gap); align-items: stretch; }
 /* the three cards share one bottom edge, and what is inside fills the height */
 .home-row > .card { display: flex; flex-direction: column; }
@@ -352,16 +354,11 @@ html.dragging-on .tier.is-empty { display: block; }
 .focus-lead { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; margin-top: 10px; }
 .fl-k { font-size: 12px; color: var(--text-3); }
 .fl-v { font: 600 34px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.fl-bar { position: relative; justify-self: stretch; width: 100%; height: 72px; margin-top: 4px; }
-.fl-svg { display: block; width: 100%; height: 72px; overflow: visible; }
-.fl-axis { stroke: rgb(255 255 255 / .10); stroke-width: 1; }
-.fl-area-r { fill: rgb(255 255 255 / .04); }
-.fl-wave-r { fill: none; stroke: rgb(255 255 255 / .22); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.fl-drops { fill: none; stroke: color-mix(in srgb, var(--accent) 30%, transparent); stroke-width: 1; }
-.fl-wave { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.fl-hair { stroke: rgb(255 255 255 / .25); stroke-width: 1; }
-.fl-dot { position: absolute; top: 0; left: 0; width: 5px; height: 5px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent); box-shadow: 0 0 var(--glow-r) var(--glow-s) var(--accent); pointer-events: none; }
-.fl-t { font: 500 11.5px var(--font-mono); color: var(--text-3); }
+.fl-v small, .hf-fig small { font: 400 15px var(--font-mono); color: var(--text-3); margin-left: 6px; }
+/* the focus field (focusfield.js): a canvas of points across the window */
+.ff { position: relative; justify-self: stretch; width: 100%; }
+.ff-cv { display: block; width: 100%; height: 170px; }
+@media (max-width: 640px) { .ff-cv { height: 140px; } }
 #track-ring .dial { max-width: 340px; margin: 0 auto; }
 .sess-list { display: flex; flex-direction: column; }
 /* Sessions: one row per session, hairline between rows, the same cells in every row so the columns line up */

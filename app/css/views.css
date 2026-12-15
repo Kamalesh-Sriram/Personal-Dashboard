@@ -1450,3 +1450,9 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .wo-pr { font: 600 10.5px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px; border-radius: 5px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 .wo-sets span.best { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .wo-list { max-height: min(56vh, 520px); overflow: auto; padding-right: 2px; }
+.notice.fin-loose { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); color: var(--text-2); font-size: 13px; }
+.notice.fin-loose > span { flex: 1; min-width: 0; }
+.fin-day { justify-content: flex-start; gap: 12px; }
+.fin-tx select.fin-sel { border-color: color-mix(in srgb, var(--c) 60%, transparent); color: color-mix(in srgb, var(--c) 80%, white); background-color: color-mix(in srgb, var(--c) 8%, transparent); }
+.fin-tx:hover select.fin-sel, .fin-tx select.fin-sel:focus { border-color: color-mix(in srgb, var(--c) 85%, transparent); }
+.fin-tx select.fin-sel.none { border: 1px dashed rgb(255 255 255 / .18); color: var(--text-3); background-color: transparent; }

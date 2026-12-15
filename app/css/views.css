@@ -419,9 +419,9 @@ button.month:hover .month-s { color: var(--text); }
 .hab-ring-in span { font-size: 12px; color: var(--text-3); }
 .hab-ring.all .hab-ring-in span { color: var(--good); }
 .habs { display: flex; flex-direction: column; gap: 10px; }
-.hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; background: rgb(255 255 255 / .015); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); border-radius: var(--r-card); }
-.hab.done { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%); }
-:root[data-bg="on"] .hab { background: color-mix(in srgb, var(--card) var(--glass), transparent); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+.hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), color-mix(in srgb, #000 var(--glass), transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); border-radius: var(--r-card); }
+.hab.done { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%), color-mix(in srgb, #000 var(--glass), transparent); }
+:root[data-bg="on"] .hab { -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 .hab.off:not(.done) { opacity: .62; }
 
 .hab { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -456,6 +456,9 @@ button.month:hover .month-s { color: var(--text); }
 .hs-in b { font: 600 19px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--sc); }
 .hab-streak .hs-l { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--sc) 70%, var(--text-2)); }
 .hs-new { font: 600 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 85%, #fff); }
+/* a new best: the ring glows in the habit colour, the number is lifted towards white and one step larger */
+.hab-streak.best .hs-arc { filter: drop-shadow(0 0 var(--glow-r) color-mix(in srgb, var(--c) 70%, transparent)); }
+.hab-streak.best .hs-in b { color: color-mix(in srgb, var(--c) 85%, #fff); font-size: 22px; }
 /* a new best pulses once when it first draws (habits.js pulsed) */
 .hs-ring.pulse { animation: hs-pulse .9s ease-out 1; }
 @keyframes hs-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
@@ -864,7 +867,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .stat { flex-direction: column; align-items: stretch; gap: 10px; overflow: hidden; }
   .stat > div:first-child { align-self: flex-start; }
   .hab { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 12px; }
-  .hab-streak { grid-column: 1 / 2; grid-row: 2; padding: 5px 4px; } .hs-ring { width: 46px; height: 46px; } .hs-in b { font-size: 16px; } .hs-in svg { width: 12px; height: 12px; } 
+  .hab-streak { grid-column: 1 / 2; grid-row: 2; padding: 5px 4px; } .hs-ring { width: 46px; height: 46px; } .hs-in b { font-size: 16px; } .hab-streak.best .hs-in b { font-size: 19px; } .hs-in svg { width: 12px; height: 12px; } 
   .hab-xp { grid-column: 2 / -1; grid-row: 2; }
   .hab-act { grid-row: 1; grid-column: 3; flex-direction: row; }
   .board { scroll-snap-type: x proximity; margin: 0 calc(-1 * clamp(14px, 3vw, 32px)); padding: 0 clamp(14px, 3vw, 32px) 10px; }

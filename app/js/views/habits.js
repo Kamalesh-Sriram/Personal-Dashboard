@@ -33,11 +33,11 @@ function streakHtml(s, id) {
   const tip = s.frozen ? 'Streak frozen' : tier ? `${tier.name}: ${s.streak} day${s.streak === 1 ? '' : 's'}${next ? `. ${next}-day bonus in ${next - s.streak}` : ''}` : 'No streak yet';
   const best = s.streak > 0 && s.streak >= s.longest, key = `${id}:${s.streak}`, pulse = best && !pulsed.has(key);
   if (pulse) pulsed.add(key);
-  return `<div class="hab-streak ${s.frozen ? 'frozen' : ''} ${s.streak ? '' : 'zero'}" style="--sc:${color};--heat:${(i / STREAK_TIERS.length).toFixed(2)}" title="${esc(tip)}">
+  return `<div class="hab-streak ${s.frozen ? 'frozen' : ''} ${s.streak ? '' : 'zero'} ${best ? 'best' : ''}" style="--sc:${color};--heat:${(i / STREAK_TIERS.length).toFixed(2)}" title="${esc(tip)}">
       <div class="hs-ring ${pulse ? 'pulse' : ''}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="${R}" class="hs-trk"/>
         <circle cx="29" cy="29" r="${R}" class="hs-arc" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - (s.streak ? pct : 0))).toFixed(2)}" transform="rotate(-90 29 29)"/></svg>
         <div class="hs-in">${icon(s.frozen ? 'snow' : 'flame')}<b class="num">${s.streak}</b></div></div>
-      <span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>${best ? '<span class="hs-new">New best</span>' : ''}
+      ${best ? '<span class="hs-new">New best</span>' : ''}<span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>
     </div>`;
 }
 
@@ -185,8 +185,8 @@ function openHabit(h) {
     title: isNew ? 'New habit' : 'Edit habit', submit: isNew ? 'Add habit' : 'Save',
     left: isNew ? '' : `<button type="button" class="btn danger" data-act="habit.delete" data-id="${esc(h.id)}">${icon('trash')} Delete</button>`,
     body: `<div class="act-ed">
-      <div class="form-row" style="grid-template-columns:84px 1fr">
-        <div class="field"><label>Icon (optional)</label><input class="input" name="emoji" value="${esc(cur.emoji || '')}" maxlength="4" style="text-align:center;font-size:20px"></div>
+      <div class="act-id">
+        <div class="field"><label>Icon</label><input class="input" name="emoji" value="${esc(cur.emoji || '')}" maxlength="4" style="text-align:center;font-size:20px"></div>
         <div class="field"><label>Habit</label><input class="input" name="name" value="${esc(cur.name)}" maxlength="60" required autofocus placeholder="e.g. Read 10 pages"></div></div>
       <div id="hab-dyn" class="col" style="gap:16px">${body()}</div>
       <div class="form-row"><div class="field"><label>Counts from</label><input class="input" type="date" name="startDate" value="${esc(cur.startDate || today())}" max="${today()}"></div>

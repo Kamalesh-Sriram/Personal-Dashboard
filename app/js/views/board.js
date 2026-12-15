@@ -8,6 +8,7 @@ import { esc, today, uid, fmtDur, fmtMins, fmtDate, safeColor, daysBetween, addD
 import { ui, refresh } from '../bus.js';
 import { L, lockLabel } from '../flows.js';
 import { makeSortable } from '../drag.js';
+import { RIM_MS } from './home.js';   // used only at render time, so the two modules' cycle is safe
 
 const open = new Set();          // cards whose sub-tasks are expanded on the board
 /* The tag colours of the earlier versions. A new tag takes the next one
@@ -34,8 +35,10 @@ function cardHtml(c, colId) {
   const subs = c.subs || [], sd = subs.filter(s => s.done).length, ms = E.cardMs(c.id);
   const run = E.runningActivity(), live = run && run.runCardId === c.id;
   const dl = c.deadline ? daysBetween(today(), c.deadline) : null;
-  return `<article class="kcard ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" ${tag ? `style="--c:${safeColor(tag.color)}"` : ''} data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
-    <div class="kcard-top">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}" title="${esc(tag.name)}"><i></i><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
+  const style = (tag ? `--c:${safeColor(tag.color)};` : live ? '--c:var(--good);' : '') + (live ? `--ph:-${Date.now() % RIM_MS}ms` : '');   // the rim's phase from the clock: a redraw carries on where it was
+  return `<article class="kcard ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" ${style ? `style="${style}"` : ''} data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
+    ${live ? '<svg class="run-rim" aria-hidden="true"><rect pathLength="1"/><rect class="hd" pathLength="1"/></svg>' : ''}
+    <div class="kcard-top">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}" title="${esc(tag.name)}"><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
         ${colId !== 'done' ? `<button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="${esc(lockLabel())} on this task" aria-label="${esc(lockLabel())} on this task">${icon(live ? 'zap' : 'play')}</button>
         <button class="icon-btn sm" data-act="card.complete" data-id="${esc(c.id)}" title="Mark done" aria-label="Mark done">${icon('check')}</button>` : ''}</div>
     <div class="kcard-t">${esc(c.text)}</div>
@@ -62,7 +65,7 @@ function columnHtml(col) {
   }
   const est = cards.reduce((n, c) => n + (c.est || 0), 0);
   return `<section class="kcol" data-col="${esc(col.id)}" style="--cc:${safeColor(col.color, '#6FB1F0')}" aria-label="${esc(col.name)}">
-    <header class="kcol-h"><span class="dot" style="background:${safeColor(col.color)}"></span><b class="grow ell">${esc(col.name)}</b>
+    <header class="kcol-h"><b class="grow ell">${esc(col.name)}</b>
       <span class="dim tiny">${(st.cards[col.id] || []).length}${est && col.id !== 'done' ? ' · ' + fmtMins(est) : ''}</span>
       ${col.id !== 'done' ? `<button class="icon-btn sm" data-act="card.new" data-col="${esc(col.id)}" title="Add a task here" aria-label="Add task to ${esc(col.name)}">${icon('plus')}</button>`
         : (st.cards.done || []).length ? `<button class="btn sm ghost" data-act="board.clearDone" title="Remove every task from this column. The day each was finished keeps the credit.">Clear</button>` : ''}</header>
@@ -227,7 +230,7 @@ const view = {
     return `<div class="view-h"><h2>Tasks</h2>
         <button class="btn sm ghost" data-act="board.tags">${icon('list')} Tags</button>
         <button class="btn sm ghost" data-act="board.columns">${icon('board')} Columns</button>
-        <button class="btn sm primary" data-act="card.new" data-col="today">${icon('plus')} New task <span class="kbd" style="border-color:currentColor;color:inherit;opacity:.7">N</span></button></div>
+        <button class="btn sm primary" data-act="card.new" data-col="today">${icon('plus')} New task</button></div>
       <div class="board ${st.settings.colTint ? 'tinted' : ''} ${st.settings.priGlow ? 'breathe' : ''}" data-scroll="board">${st.columns.map(columnHtml).join('')}</div>`;
   },
   mount(root) { const b = root.querySelector('.board'); if (b) wireDrag(b); },

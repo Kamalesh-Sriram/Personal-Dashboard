@@ -101,10 +101,11 @@ export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', lef
   back.addEventListener('click', e => { if (e.target === back && downOnBack) closeModal(entry); });
   document.getElementById('modal-root').appendChild(back);
   stack.push(entry);
-  if (mo && firstWin && motionOn && orbRect() && !matchMedia('(max-width: 760px)').matches) flyIn(entry, mo);
-  else if (mo) mo.classList.add('in');
   wireSegs(form); settleSegs(form, true);   // the window's sliding switches (segslide.js)
   if (onMount) onMount(form);
+  // after onMount: it adds the window's classes (lvm, effm, wt) that change its size and header, so the flight lands on the settled orb
+  if (mo && firstWin && motionOn && orbRect() && !matchMedia('(max-width: 760px)').matches) flyIn(entry, mo);
+  else if (mo) mo.classList.add('in');
   const first = form.querySelector('[autofocus]') || form.querySelector('input:not([type=hidden]):not([type=color]), textarea, select');
   if (first && !matchMedia('(pointer: coarse)').matches) { first.focus(); if (first.select && first.type === 'text') first.select(); }
   return { el: form, close: () => closeModal(entry) };

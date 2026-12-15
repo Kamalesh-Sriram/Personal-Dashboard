@@ -627,7 +627,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .gym-week-bar { width: 100%; height: 84px; display: flex; align-items: flex-end; }
 .gym-week-bar { position: relative; }
 /* the goal, drawn across every week: each bar carries a piece, reaching over the gaps */
-.gym-goal-line { position: absolute; left: -3px; right: -3px; bottom: var(--goal); height: 0; border-top: 1.5px dashed color-mix(in srgb, var(--text) 32%, transparent); pointer-events: none; z-index: 1; }
+.gym-goal-line { position: absolute; left: -3px; right: -3px; bottom: var(--goal); height: 1px; border: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent) 8%, color-mix(in srgb, var(--accent) 60%, transparent) 92%, transparent); pointer-events: none; z-index: 1; }
 .gym-week:first-child .gym-goal-line { left: 0; } .gym-week:last-child .gym-goal-line { right: 0; }
 /* opening the tab: the weeks rise one after another from the left, the goal line drawing across just behind */
 :root:not([data-motion="off"]) .gym-weeks.draw .gym-week-bar i { transform-origin: 50% 100%; animation: bar-up .6s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 45ms + 120ms) both; }
@@ -638,10 +638,11 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .gym-week-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 /* each week a glowing column that fades into the card: green when the goal was met,
    rose when it was not (the week under way too, until it is). The same in every theme. */
-.gym-week-bar .gbar { width: min(30px, 72%); transition: opacity .25s ease; }
-.gym-week-bar .gbar.won { --c1: #4ADE80; --c2: #0E9F8E; }
-.gym-week-bar .gbar.lost { --c1: #FF7A85; --c2: #B3245E; opacity: .62; }
-.gym-week-bar:hover .gbar { opacity: 1; }
+.gym-week-bar .gbar { width: min(30px, 72%); border-radius: 4px 4px 0 0; filter: none; opacity: 1;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wc) 55%, #fff) 0, color-mix(in srgb, var(--wc) 35%, transparent) 55%, transparent 100%);
+  box-shadow: 0 -6px 14px -6px color-mix(in srgb, var(--wc) 70%, transparent); transition: opacity .25s ease; }
+.gym-week-bar .gbar.won { --wc: var(--good); }
+.gym-week-bar .gbar.lost { --wc: #FF3B4E; background: linear-gradient(180deg, #FF3B4E 0, color-mix(in srgb, #FF3B4E 35%, transparent) 55%, transparent 100%); }
 .gym-weeks.picking .gym-week-bar:not(.sel) .gbar { opacity: .3; }
 .gym-week-val { position: absolute; left: 50%; z-index: 3; margin-bottom: 9px; padding: 6px 10px; border-radius: 10px; white-space: nowrap; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font: 500 11.5px/1.1 var(--font-sans); color: var(--text-2); background: var(--card); border: 1px solid var(--line-2, var(--line)); box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); opacity: 0; transform: translate(-50%, 6px) scale(.88); transform-origin: 50% 100%; transition: opacity .18s ease, transform .3s cubic-bezier(.2, 1.2, .3, 1); }
 .gym-week-val b { font-weight: 650; color: var(--text); font-size: 12.5px; }
@@ -703,11 +704,12 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .lt-plot:has(.lt-hit:hover) .lt-hit.sel:not(:hover) .lt-tip, .lt-plot:has(.lt-hit:hover) .lt-hit.sel:not(:hover) .lt-dot { opacity: 0; }
 .gym-wk-h { display: inline-flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-right: auto; }
 .gym-won { font-size: 12.5px; color: var(--text-3); }
-.gym-won b { font: 700 15px/1 var(--font-display); color: rgb(52, 211, 153); margin-right: 3px; font-variant-numeric: tabular-nums; }
+.gym-won b { font: 700 15px/1 var(--font-mono); color: rgb(52, 211, 153); margin-right: 3px; font-variant-numeric: tabular-nums; }
 .gym-goal { display: inline-flex; align-items: center; gap: 6px; }
 .gym-goal b { min-width: 16px; text-align: center; font-size: 15px; }
 .gym-goal .icon-btn { width: 26px; height: 26px; font-size: 15px; line-height: 1; }
-.gym-week b { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.gym-week > b { font: 500 12px var(--font-mono); color: var(--text-2); }
+.gym-week > b.L { color: #FF3B4E; }
 .line-chart { display: block; width: 100%; height: auto; }
 .notice.good { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
 .share { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--card-3); gap: 2px; }

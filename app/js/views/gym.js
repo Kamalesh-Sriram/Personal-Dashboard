@@ -231,7 +231,7 @@ function weeksHtml(wk) {
   return `<div class="gym-weeks ${ui.entering ? 'draw' : ''}" style="--goal:${pct(g)}%">${wk.map((w, i) => `<div class="gym-week" style="--i:${i}" title="Week of ${fmtDay(w.start)}: ${w.count} workout${w.count === 1 ? '' : 's'}, ${tonnes(w.vol)}${w.count >= g ? ', goal met' : i === wk.length - 1 ? ', under way' : ', below your goal'}">
       <button type="button" class="gym-week-bar" data-act="gym.pickWeek" aria-label="Week of ${fmtDay(w.start)}: ${w.count} workout${w.count === 1 ? '' : 's'}"><i class="gbar ${tone(w, i)}" style="height:${w.count ? pct(w.count) : 0}%"></i><u class="gym-goal-line" aria-hidden="true"></u>
         <span class="gym-week-val" style="bottom:${pct(w.count)}%"><b>${w.count} workout${w.count === 1 ? '' : 's'}</b><small>${w.vol ? `${tonnes(w.vol)} · ` : ''}week of ${fmtDay(w.start)}</small></span></button>
-      <b>${w.count || '·'}</b></div>`).join('')}</div>`;
+      <b class="${w.count < g ? 'L' : ''}">${w.count}</b></div>`).join('')}</div>`;
 }
 
 function exercisesHtml(all, templates) {

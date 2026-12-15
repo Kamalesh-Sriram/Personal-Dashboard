@@ -136,9 +136,12 @@ export function speak(words, wordMs, tail = 220) {
 export const setMood = m => { mood = m; };
 export const pulse = () => { if (!animated) return; const fx = document.querySelector('#orb .orb-fx'); if (!fx) return;
   const r = document.createElement('i'); r.className = 'orb-pulse'; fx.append(r); r.addEventListener('animationend', () => r.remove(), { once: true }); };
+/* shortcut: phones draw at 30 fps, not the display's 60 to 120 (battery), desktop unchanged; lastNow moves only on drawn frames */
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function frame(now) {
   raf = requestAnimationFrame(frame);
-  const t = (now - t0) / 1000 + 2, dt = Math.min(100, now - lastNow || 16); lastNow = now;
+  if (coarse && now - lastNow < 33) return;
+  const t =(now - t0) / 1000 + 2, dt = Math.min(100, now - lastNow || 16); lastNow = now;
   const talking = !!sp && now < sp.end, ease = (v, to, up, down) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), dt / (to > v ? up : down));
   lvl = ease(lvl, talking ? 1 : 0, 150, 500); breath = ease(breath, mood === 'run' && !talking ? 1 : 0, 500, 500);
   ph += dt / 1000 * (1 + 1.5 * lvl);

@@ -83,9 +83,9 @@ function moveArcs(root) {
     const was = arcFrom[el.dataset.arc], now = parseFloat(el.style.getPropertyValue('--v'));
     delete arcFrom[el.dataset.arc];
     if (was == null || Math.abs(was - now) < 0.0005 || fx.motion() === 'off') return;
-    el.style.setProperty('--v', was);
-    void el.getBoundingClientRect();
-    el.style.setProperty('--v', now);
+    // A web animation, not a transition: the node was drawn at its new value and a style flush (the switches settling, the
+    // layout reads) may already have run, so a transition from 'was' would start from 'now' and go nowhere.
+    el.animate([{ strokeDasharray: `${was} 1` }, { strokeDasharray: `${now} 1` }], { duration: 600, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   });
 }
 /** Remember what each slot was drawn from (before a rolling figure rewrites its inside). */

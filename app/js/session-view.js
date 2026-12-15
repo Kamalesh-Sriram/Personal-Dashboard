@@ -346,7 +346,7 @@ export function renderSession(el) {
   const s = (ph.k === 'f' ? focusScreen : breakScreen)(p, c, ph, now);
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
-        <span class="eyebrow ss-eye">${s.eye}</span>
+        <span class="eyebrow ss-eye wt">${s.eye}</span>
         <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your session keeps running." aria-label="Hide the session screen">${icon('down')}</button>
       </div>
       <div class="ss-top"><div class="ss-ring" style="color:${s.color}">

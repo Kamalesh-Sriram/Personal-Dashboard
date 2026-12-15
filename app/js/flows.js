@@ -89,7 +89,7 @@ function renderFocus() {
     `<button class="focus-sub ${s.done ? 'done' : ''}" data-act="focus.sub" data-id="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : '';
   // the one multiplier in this window: the task's pace beside its estimate,
   el.innerHTML = `<div class="focus-in">
-      <div class="ss-head"><span class="eyebrow ss-eye">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</span>
+      <div class="ss-head"><span class="eyebrow ss-eye wt">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</span>
         <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your timer keeps running." aria-label="Hide the timer window">${icon('down')}</button></div>
       <div class="focus-task">${title ? esc(title) : 'No task picked. Just work.'}</div>
       ${gt ? `<div class="muted" style="margin-top:-10px">${esc(gt.g.name)}${gt.t === gt.m ? '' : ' · ' + esc(gt.m.name)}</div>` : ''}
@@ -361,7 +361,7 @@ function openEfficacy(date = today()) {
         ${effDial(start, 'eff')}<div class="eff-n"><input id="eff-n" type="text" inputmode="numeric" maxlength="3" value="${start}" aria-label="Efficacy, type a number from 0 to 100" autocomplete="off"><i>%</i></div></div>
         <input type="hidden" name="eff" value="${start}">
         ${own ? `<div class="eff-tools"><button type="button" class="icon-btn" data-act="log.effAuto" data-date="${date}" aria-label="Use the worked-out value" title="Use the worked-out value">${icon('refresh')}</button></div>` : ''}</div>`,
-    onMount: form => { form.classList.add('lvm', 'effm'); wireEffDial(form); },
+    onMount: form => { form.classList.add('lvm', 'effm'); form.querySelector('.modal-h h3').classList.add('wt'); wireEffDial(form); },
     onClose: () => { const e = document.getElementById('debrief-eff'); if (e) e.innerHTML = effLineHtml(date); },
     onSubmit: d => {
       const dd = S().days[date] || (S().days[date] = {});      // looked up now: the state may have been replaced while this was open
@@ -572,7 +572,7 @@ export function openLevel() {
   const rows = partRows(lv.today.parts, LV_PARTS), road = roadModel(st.settings.ranks, lv.level, E.LEVEL_MAX), top = lv.level >= E.LEVEL_MAX;
   const m = openModal({
     title: `Level ${lv.level}`, cancel: '', footer: '', wide: true,
-    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns level XP</button>`); rollIn(f, { fromZero: true }); },
+    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h h3').classList.add('wt'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns level XP</button>`); rollIn(f, { fromZero: true }); },
     body: `<div class="lw-g" style="--rk:${cur};--rk2:${gr.c2}">
         <div><div class="lw-gauge">${lvGauge(lv, cur, gr.c2)}<div class="lw-c"><span class="k">Level</span><b>${rollHtml('lvn' + k, lv.level)}</b><span class="rk">${esc(rk.cur.name)}</span></div></div>
           <div class="lw-two"><div><span class="k">${top ? 'The top level' : `To level ${lv.level + 1}`}</span>${top ? '' : `<b>${rollHtml('lvi' + k, lv.into.toLocaleString('en-GB'))}<small>of ${lv.need.toLocaleString('en-GB')} level XP</small></b>`}</div>

@@ -14,6 +14,9 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", Consolas, monospace;
 
+  /* window titles (.wt): the mono the figures use, so a window reads as an instrument, not a web page */
+  --wt-font: 500 15px/1.2 var(--font-mono);
+
   --accent: #2BD4F0;
   --on-accent: #141414;
 

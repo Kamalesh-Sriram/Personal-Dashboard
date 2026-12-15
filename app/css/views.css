@@ -65,7 +65,7 @@ i.v.W { background: var(--good); } i.v.L { background: var(--bad); } i.v.R { bac
 /* the header keeps its title on one line: on a narrow card, Campaign and Rest day show only their icons */
 .home-duel { container-type: inline-size; }
 .home-duel > .card-h .eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-@container (max-width: 380px) { .home-duel > .card-h .btn .lbl { display: none; } .home-duel > .card-h .btn { padding: 0 8px; } }
+@container (max-width: 420px) { .home-duel > .card-h .btn .lbl { display: none; } .home-duel > .card-h .btn { padding: 0 8px; } }
 .home-duel #home-duel { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
 .dgs { display: flex; gap: 8px; flex: 1; min-width: 0; }
 .goals-row { display: flex; align-items: center; gap: 16px; }
@@ -938,7 +938,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 17%, transparent), 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent), var(--glow-low);
 }
 .home .home-goals { background: linear-gradient(180deg, rgb(255 255 255 / .035), transparent 60%), #000; }
-.home .card-h .eyebrow { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+.home .card-h .eyebrow:where(:not(.wt)) { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
 
 /* ── Home: You vs the Shadow window ── */
 .daybar { display: flex; justify-content: center; align-items: baseline; gap: 8px; }   /* the figure and its words are one centred unit */
@@ -1087,7 +1087,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 @media (min-width: 761px) {
   .home .card { padding: 22px; }
   .home .home-goals { padding: 12px 20px; }
-  .home .goals-row > .eyebrow { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text); margin-right: 0; }
+  .home .goals-row > .eyebrow { margin-right: 0; }
   .home-goals .input.dg { font: 400 14px var(--font-sans); background: rgb(255 255 255 / .035); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; height: auto; }
   .home-goals .goals-row > .pill:not(.good) { height: auto; padding: 0; border: 0; background: none; font: 12px var(--font-mono); color: var(--text-3); }
   .home-main .card-h .pill { height: auto; padding: 0; border: 0; background: none; font: 12px var(--font-mono); }
@@ -1174,7 +1174,6 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 25%, transparent), 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent), var(--glow-low); }
 :root[data-bg="on"] .modal.lvm { background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent), color-mix(in srgb, #000 var(--glass), transparent); }
 .lvm .modal-h { padding: 22px 26px 0; }
-.lvm .modal-h h3 { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; }
 .lvm .modal-b { padding: 18px 26px 26px; gap: 0; }
 .lw-g { --rk: var(--accent); display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 36px; align-items: center; }
 .lw-gauge { position: relative; width: 300px; height: 300px; margin: 0 auto; }
@@ -1254,7 +1253,6 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .eff-tools { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
 .eff-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 13px; }
 :root[data-motion="off"] .eff-fill, :root[data-motion="off"] .eff-tip, :root[data-motion="off"] .eff-ghost { transition: none; }
-.modal.effm .modal-h h3 { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; }
 
 /* the Fallback tier label under Today's mission is yellow (Home only) */
 .home .obj-tier.tone-warn { color: var(--yellow); }

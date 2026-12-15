@@ -37,7 +37,7 @@ function goalsHtml() {
   }
   const earned = E.goalXP(t);
   const filled = cur.filter(g => g.t).length;
-  return `<div class="goals-row"><span class="eyebrow">Main goals<span class="fold-n"> \u00b7 ${filled}</span></span>${foldBtn('goals', '', 'fold-goals')}
+  return `<div class="goals-row"><span class="eyebrow wt">Main goals<span class="fold-n"> \u00b7 ${filled}</span></span>${foldBtn('goals', '', 'fold-goals')}
     <div class="dgs">${rows}</div>
     <span class="pill ${earned ? 'good' : ''}" title="Writing your goals out each day earns ${x.goal} XP each, for up to ${x.goalCap} goals.">${earned ? `+${earned} XP` : `+${x.goal} XP each`}</span>
     <button class="btn sm ghost" data-act="home.goalAdd" data-n="${n}" title="Add another goal">${icon('plus')} Add goal</button></div>`;
@@ -116,7 +116,7 @@ function missionHtml() {
   const st = S(), t = today();
   if (!st.settings.modules.mission) return '';
   const m = E.missionFor(t), has = E.hasMission(t), ex = E.execScoreFor(t);
-  return `<div class="card-h"><span class="eyebrow">${esc(L().mission)}</span>
+  return `<div class="card-h"><span class="eyebrow wt">${esc(L().mission)}</span>
       ${has ? `<span class="pill ${ex >= 60 ? 'good' : ex >= 40 ? 'warn' : 'bad'}">${ex}% done</span>` : ''}
       <button class="icon-btn sm" data-act="brief.open" title="${has ? 'Edit the mission' : 'Set the mission'}" aria-label="${has ? 'Edit the mission' : 'Set the mission'}">${icon('edit')}</button></div>
     ${has ? `<div class="objs">${objectiveRows(m)}</div>`
@@ -170,7 +170,7 @@ function lockHtml() {
 function logbookHtml() {
   const lb = E.logStatus(), day = S().days[today()] || {};
   const item = (ok, label, act, ico, hint, val = '') => `<button class="log ${ok ? 'ok' : ''}" data-act="${act}" title="${esc(hint)}">${icon(ok ? 'check' : ico)}<span>${label}</span>${val ? `<i>${esc(val)}</i>` : ''}</button>`;
-  return `<div class="card-h"><span class="eyebrow">Logbook</span></div>
+  return `<div class="card-h"><span class="eyebrow wt">Logbook</span></div>
     <div class="logbook">
       ${item(lb.sleep, 'Sleep', 'log.sleep', 'bed', "Log last night's sleep", lb.sleep && day.sleep && day.sleep.hrs ? day.sleep.hrs + 'h' : '')}
       ${item(lb.rated, lb.unrated ? `${lb.unrated} to rate` : 'Sessions rated', 'home.rate', 'gauge', 'Rate how focused each deep work session was')}
@@ -200,7 +200,7 @@ function todayBodyHtml() {
     }).join('')}</div>`;
 }
 function todayHtml() {
-  return `<div class="card-h"><span class="eyebrow">Today</span><span class="meta">against yesterday</span></div>
+  return `<div class="card-h"><span class="eyebrow wt">Today</span><span class="meta">against yesterday</span></div>
     <div class="today-b" id="home-today-b">${todayBodyHtml()}</div>`;
 }
 
@@ -209,7 +209,7 @@ function weekHtml() {
   const g = S().game, t = today(), shadow = S().settings.modules.shadow, rows = [];
   for (let i = 6; i >= 1; i--) { const d = addDays(t, -i), r = g.days[d] || {}; rows.push({ d, x: r.x || 0, s: r.s || 0, v: r.v || '' }); }
   rows.push({ d: t, x: E.dayXP(t), s: E.shadowXP(t), v: E.isRest(t) ? 'R' : 'T' });
-  return `<div class="card-h"><span class="eyebrow">Last 7 days</span>${shadow ? `<span class="meta"><i class="rv-key"></i>${esc(L().shadow)}</span>` : ''}</div>
+  return `<div class="card-h"><span class="eyebrow wt">Last 7 days</span>${shadow ? `<span class="meta"><i class="rv-key"></i>${esc(L().shadow)}</span>` : ''}</div>
     ${weekColumns(rows, { showShadow: shadow })}`;
 }
 
@@ -222,7 +222,7 @@ function deadlinesHtml() {
     const when = n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : n === 0 ? 'Today' : `${n} day${n === 1 ? '' : 's'}`;
     return `<div class="li"><span class="dot" style="background:${safeColor(it.color, '#888888')}"></span><span class="grow ell">${esc(it.name)}</span>
       <span class="dd ${n < 0 ? 'late' : n === 0 ? 'soon' : ''}">${when}</span></div>`; };
-  return `<div class="card-h"><span class="eyebrow">Deadlines</span></div>
+  return `<div class="card-h"><span class="eyebrow wt">Deadlines</span></div>
     <div class="list">${items.slice(0, 5).map(row).join('') || '<div class="empty">No deadlines coming up.</div>'}</div>`;
 }
 /* The Lock in / Pomodoro switch and the preset row are mounted once (segslide.js). A redraw of Home swaps its fresh copy for
@@ -248,7 +248,7 @@ export default {
     return `<div class="home">
       <section class="card home-goals${foldOpen('goals') ? ' fold-open' : ''}" aria-label="Main goals">${goalsHtml()}</section>
       <section class="card home-duel${foldOpen('duel') ? ' fold-open' : ''}" aria-label="Today's score">
-        <div class="card-h"><span class="eyebrow">${st.settings.modules.shadow ? `You vs ${esc(L().shadow)}` : 'Today'}</span>
+        <div class="card-h"><span class="eyebrow wt">${st.settings.modules.shadow ? `You vs ${esc(L().shadow)}` : 'Today'}</span>
           <button class="btn sm ghost" data-act="home.campaign" aria-label="${st.game.campaign.on ? 'End campaign' : 'Start a campaign'}" title="${st.game.campaign.on ? `End ${esc(st.game.campaign.name)}` : 'Start a campaign'}">${icon('crosshair')}<span class="lbl">${st.game.campaign.on ? 'End campaign' : 'Campaign'}</span></button>
           <button class="btn sm ${rest ? 'primary' : 'ghost'}" data-act="rest.toggle" aria-label="${rest ? 'Rest day on' : 'Rest day'}" title="A rest day is not scored. You have ${b.left} of ${b.allowed} left this week.">${icon('moon')}<span class="lbl">${rest ? 'Rest day on' : 'Rest day'}</span></button>
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>

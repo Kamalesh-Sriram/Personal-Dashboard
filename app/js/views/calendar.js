@@ -136,6 +136,15 @@ registerActions({
   },
   'cal.day': d => openDay(d.date),
   'cal.sleep': d => { closeModal(); runAction('log.sleep', { date: d.date }); },
-  'cal.rest': d => { closeModal(); runAction('rest.toggle', { date: d.date }); },
+  'cal.rest': async d => {
+    await runAction('rest.toggle', { date: d.date });   // asks first if it must; the day window stays open
+    const sw = document.querySelector(`.modal-back .cal-rest .switch[data-date="${d.date}"]`);
+    if (sw) {   // the switch and its line follow the saved state (read fresh, after the confirm)
+      const b = E.restBudget(d.date), t = today(), can = d.date <= t && d.date >= S().game.start;
+      sw.setAttribute('aria-checked', String(E.isRest(d.date)));
+      sw.closest('.cal-rest').querySelector('span').textContent = can ? `${b.left} of ${b.allowed} rest days left in this 7-day window` : 'Not available for this day';
+    }
+    refresh();
+  },
   'cal.track': d => { closeModal(); ui.trackDate = d.date; location.hash = '#/track'; }
 });

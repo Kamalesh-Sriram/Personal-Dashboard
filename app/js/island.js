@@ -34,6 +34,8 @@ const running = () => E.runningActivity();
 const onHome = () => ui.tab === 'home';
 const onTrack = () => ui.tab === 'track';   // Track: the running activity opens the island by itself (no ribbon); messages still wait for the orb
 const mode = () => (onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : onTrack() && running() ? 'run' : '');
+/* on Track the island shows the running timer only while no message is dropped down: then the top-bar time is hidden, otherwise it shows */
+const timerInIsland = () => onTrack() && mode() === 'run';
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
@@ -120,7 +122,7 @@ export function follow(ms) {
 export function tick() {
   const a = running();
   document.querySelectorAll('#isl .isl-c, #top .orb-time b').forEach(c => { if (a) c.textContent = fmtTimer(Date.now() - a.lastStart); });
-  if ((!!a && !onHome() && !onTrack()) !== !!document.querySelector('#top .orb-time')) readout();
+  if ((!!a && !onHome() && !timerInIsland()) !== !!document.querySelector('#top .orb-time')) readout();
   if (mode() !== ($('islw')?.dataset.mode || '')) sync();                 // a timer started or stopped without a redraw
 }
 const animates = () => fx.motion() !== 'off';
@@ -129,7 +131,7 @@ const animates = () => fx.motion() !== 'off';
 export function readout() {
   const slot = document.querySelector('#top .orb-slot'); if (!slot) return;
   const a = running(), t = slot.querySelector('.orb-time');
-  if (!a || onHome() || onTrack()) { t?.remove(); return; }   // on Track the island carries the time
+  if (!a || onHome() || timerInIsland()) { t?.remove(); return; }   // on Track the island carries the time, but only while it shows the running timer
   const task = E.runningTaskName(a), label = `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`;
   if (!t) slot.insertAdjacentHTML('beforeend', `<button type="button" class="orb-time" data-act="focus.show" aria-label="${esc(label)}"><b>${fmtTimer(Date.now() - a.lastStart)}</b></button>`);
   else if (t.getAttribute('aria-label') !== label) t.setAttribute('aria-label', label);

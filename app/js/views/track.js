@@ -299,10 +299,9 @@ const findSession = d => {
 export default {
   render() {
     const date = viewDate(), isToday = date === today();
-    return `<div class="view-h"><h2>Track</h2>
-        <button class="btn sm ghost" data-act="session.new">${icon('clock')} Log time by hand</button></div>
+    return `<div class="view-h"><h2>Track</h2></div>
       <div class="track">
-        <section class="card" id="track-tiles"><div class="card-h"><button class="btn sm primary" style="margin-left:auto" data-act="activity.new">${icon('plus')} Activity</button></div>${tilesHtml()}</section>
+        <section class="card" id="track-tiles"><div class="card-h"><span class="eyebrow">Activities</span><div style="display:flex;gap:8px"><button class="btn sm ghost" data-act="session.new">${icon('clock')} Log time by hand</button><button class="btn sm primary" data-act="activity.new">${icon('plus')} Activity</button></div></div>${tilesHtml()}</section>
         <section class="card"><div class="card-h"><span class="eyebrow">${isToday ? 'Today' : fmtDate(date)} · 24 hours</span>
             <button class="icon-btn sm" data-act="track.day" data-d="-1" aria-label="Previous day">${icon('left')}</button>
             <button class="btn sm ghost" data-act="track.day" data-d="0" ${isToday ? 'disabled' : ''}>Today</button>

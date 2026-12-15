@@ -324,9 +324,10 @@ button.month:hover .month-s { color: var(--text); }
 .tier-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .view .tier-h .eyebrow { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
-.tile { position: relative; border-radius: var(--r-ctl); background: rgb(255 255 255 / .015); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); overflow: visible; transition: border-color 120ms, background-color 120ms; }
-.tile:hover { background: rgb(255 255 255 / .03); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
-.tile.run { border-color: color-mix(in srgb, var(--c) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) color-mix(in srgb, var(--c) 70%, transparent); }
+/* tinted like a task (the Top 3 task surface), in the activity's colour; the shared .tint class is 13% and 50%, so the values are set here */
+.tile { position: relative; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--c) 11%, #0b0d10); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 18%, transparent); overflow: visible; transition: border-color 120ms, background-color 120ms; }
+.tile:hover { background: color-mix(in srgb, var(--c) 15%, #0b0d10); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.tile.run { border-color: color-mix(in srgb, var(--c) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), color-mix(in srgb, var(--c) 11%, #0b0d10); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) color-mix(in srgb, var(--c) 70%, transparent); }
 .tile-main { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "e n" "e t"; column-gap: 10px; row-gap: 2px; align-items: center; width: 100%; padding: 11px 34px 11px 14px; border: 0; background: transparent; color: inherit; text-align: left; }
 .tile-e { grid-area: e; font-size: 22px; line-height: 1; }
 .tile-n { grid-area: n; font: 500 13.5px/1.3 var(--font-sans); color: var(--text); }
@@ -369,11 +370,6 @@ button.month:hover .month-s { color: var(--text); }
 .fl-bar { width: min(260px, 80%); height: 4px; border-radius: 2px; background: #0b0d10; overflow: hidden; }
 .fl-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, oklch(from var(--accent) .68 .24 calc(h + 85)), var(--accent)); box-shadow: 0 0 var(--glow-r) var(--glow-s) var(--accent); }
 .fl-t { font: 500 11.5px var(--font-mono); color: var(--text-3); }
-.ring-stats { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; text-align: center; }
-.ring-stats > div + div { border-left: 1px solid var(--line); }
-.ring-stats span { display: block; font-size: 12px; color: var(--text-3); }
-.ring-stats b { display: block; font: 600 18px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
-.ring-stats i { display: block; font-style: normal; font-size: 11px; color: var(--text-3); }
 #track-ring .dial { max-width: 340px; margin: 0 auto; }
 .sess-list { display: flex; flex-direction: column; }
 .sess { display: flex; align-items: center; gap: 12px; padding: 10px 0 10px 12px; border-top: 1px solid var(--line); border-left: 3px solid var(--c); margin-left: 0; min-width: 0; }

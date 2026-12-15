@@ -67,7 +67,7 @@ function dayData(date) {
 }
 function ringHtmlFor(date, draw = false) {
   const { w, rows } = dayData(date);
-  const focus = E.focusMsOn(date), target = Math.max(0.5, Number(S().settings.targets.hours) || 6), pct = Math.min(1, focus / (target * 3600000)), ttfb = E.ttfbFor(date), longest = rows.filter(({ a }) => E.tierOf(a) === 'deep').reduce((m, { s }) => Math.max(m, s.dur || 0), 0);
+  const focus = E.focusMsOn(date), target = Math.max(0.5, Number(S().settings.targets.hours) || 6), pct = Math.min(1, focus / (target * 3600000));
   const sessions = rows.map(({ a, s }) => {
     const m0 = minOf(s.start, date), m1 = Math.min(dayLen(), m0 + s.dur / 60000), tier = E.tierOf(a);
     const range = `${fmtMinOfDay(m0, h24())} to ${s.live ? 'now' : fmtMinOfDay(m1, h24())}`;
@@ -83,10 +83,6 @@ function ringHtmlFor(date, draw = false) {
       <b class="fl-v">${fmtDur(focus)}</b>
       <div class="fl-bar" role="img" aria-label="${Math.round(pct * 100)}% of your ${target} hour focus target"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
       <span class="fl-t">${Math.round(pct * 100)}% of ${target}h</span>
-    </div>
-    <div class="ring-stats">
-      <div><span>First deep block</span><b>${ttfb === null ? '-' : '+' + fmtMins(ttfb)}</b><i>after your day starts</i></div>
-      <div><span>Longest focus block</span><b>${longest ? fmtDur(longest) : '-'}</b><i>in one go</i></div>
     </div>`;
 }
 /** The middle of the ring: the day's total, or the block pointed at or

@@ -97,7 +97,7 @@ function habitHtml(h, dueToday) {
   }
   const gained = s.doneToday ? Math.round(diff.gain * s.bonus) : 0;
   const toNext = s.milestone ? s.milestone - s.streak : null;
-  const openMap = ui.habOpen.has(h.id), openNotes = ui.habNotes.has(h.id), hasNotes = !!(h.notes || '').trim();
+  const openMap = ui.habOpen.has(h.id), openNotes = ui.habNotes.has(h.id), hasNotes = !!(h.notes || '').trim(), more = ui.habMore.has(h.id);
   return `<article class="hab ${s.doneToday ? 'done' : ''} ${dueToday && !iced ? '' : 'off'} ${iced ? 'iced' : ''}" data-id="${esc(h.id)}" data-flip="h-${esc(h.id)}" style="--c:${safeColor(h.color)}">
     <button class="check lg ${s.doneToday ? 'on' : ''}" data-act="habit.toggle" data-id="${esc(h.id)}" ${dueToday ? '' : 'title="Not due today, but doing it still earns XP"'} aria-pressed="${s.doneToday}" aria-label="${esc(h.name)}">${icon('check')}</button>
     <div class="hab-main">
@@ -109,16 +109,19 @@ function habitHtml(h, dueToday) {
     <div class="hab-xp">
       <div class="row between"><span><b>${s.lv.name}</b> <span class="dim">Lv ${s.lv.level}</span></span>
         <span class="${gained ? 'xp-gain' : 'dim'}">${gained ? `+${gained} XP today` : `+${s.nextGain} XP when done`}</span></div>
-      <div class="bar"><i style="width:${s.pct}%;background:var(--c)"></i></div>
+      <div class="bar"><i style="width:${s.pct}%"></i></div>
       <div class="row between tiny dim"><span><b style="color:var(--text)">${s.xp}</b>${s.next ? ` / ${s.next.min} XP` : ' XP · mastered'}</span>
         <span>${toNext ? `${s.milestone}-day bonus in ${toNext} day${toNext === 1 ? '' : 's'}` : 'all streak bonuses unlocked'}</span></div>
     </div>
     <div class="hab-act">
-      <button class="icon-btn sm ${openNotes ? 'on' : ''} ${hasNotes ? 'has' : ''}" data-act="habit.notes" data-id="${esc(h.id)}" title="${hasNotes ? 'Notes' : 'Add notes'}" aria-expanded="${openNotes}" aria-label="Notes">${icon('note')}</button>
-      ${iced || (dueToday && !s.doneToday && !E.isRest(t)) ? `<button class="icon-btn sm ${iced ? 'on frz' : ''}" data-act="habit.freeze" data-id="${esc(h.id)}" title="${iced ? 'Unfreeze' : 'Freeze for today'}" aria-pressed="${iced}" aria-label="${iced ? 'Unfreeze' : 'Freeze for today'}">${icon('snow')}</button>` : ''}
-      <button class="icon-btn sm ${openMap ? 'on' : ''}" data-act="habit.map" data-id="${esc(h.id)}" title="Habit map" aria-expanded="${openMap}" aria-label="Show map">${icon('calendar')}</button>
-      <button class="icon-btn sm" data-act="habit.edit" data-id="${esc(h.id)}" title="Edit" aria-label="Edit habit">${icon('edit')}</button>
+      <button class="icon-btn sm ${more ? 'on' : ''}" data-act="habit.more" data-id="${esc(h.id)}" title="More" aria-expanded="${more}" aria-label="More for ${esc(h.name)}">${icon('menu')}</button>
     </div>
+    ${more ? `<div class="hab-more">
+      <button class="btn sm ghost ${openNotes ? 'on' : ''} ${hasNotes ? 'has' : ''}" data-act="habit.notes" data-id="${esc(h.id)}" title="${hasNotes ? 'Notes' : 'Add notes'}" aria-expanded="${openNotes}">${icon('note')} Notes</button>
+      ${iced || (dueToday && !s.doneToday && !E.isRest(t)) ? `<button class="btn sm ghost ${iced ? 'on frz' : ''}" data-act="habit.freeze" data-id="${esc(h.id)}" title="${iced ? 'Unfreeze' : 'Freeze for today'}" aria-pressed="${iced}">${icon('snow')} ${iced ? 'Unfreeze' : 'Freeze today'}</button>` : ''}
+      <button class="btn sm ghost ${openMap ? 'on' : ''}" data-act="habit.map" data-id="${esc(h.id)}" title="Habit map" aria-expanded="${openMap}">${icon('calendar')} Habit map</button>
+      <button class="btn sm ghost" data-act="habit.edit" data-id="${esc(h.id)}" title="Edit" aria-label="Edit habit">${icon('edit')} Edit</button>
+    </div>` : ''}
     ${openNotes ? `<div class="hab-notes"><textarea class="input" placeholder="Why this habit matters, how you do it, what makes it easier…" maxlength="4000" data-change="habit.noteSave" data-id="${esc(h.id)}" data-fk="hn-${esc(h.id)}" aria-label="Notes for ${esc(h.name)}">${esc(h.notes || '')}</textarea></div>`
       : ''}
     ${openMap ? `<div class="hab-map">${habitMap(h)}<div class="tiny dim">Click any due day to correct it. ${s.rate !== null ? `${s.rate}% kept overall · ${s.done} done, ${s.missed} missed.` : ''}</div></div>` : ''}
@@ -132,7 +135,7 @@ function todayRing() {
   // drawn from where it last stood (or from empty as the tab comes in), then run to today's share in mount()
   const from = ui.entering || ringWas == null ? 0 : ringWas;
   return `<div class="hab-ring ${all ? 'all' : ''}" role="img" aria-label="${done} of ${due.length} habits done today">
-      <svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="58" class="ring-track" stroke-width="10"/>
+      <svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="hrg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="oklch(from var(--accent) .68 .24 calc(h + 85))"/><stop offset=".45" stop-color="var(--accent)"/><stop offset="1" stop-color="oklch(from var(--accent) calc(l + .05) c h)"/></linearGradient></defs><circle cx="64" cy="64" r="58" class="ring-track" stroke-width="8"/>
         <circle cx="64" cy="64" r="58" class="hr-arc ${!p && !from ? 'empty' : ''}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - from).toFixed(4)}" data-to="${(1 - p).toFixed(4)}" data-p="${p}" transform="rotate(-90 64 64)"/></svg>
       <div class="hab-ring-in"><b class="num">${done}<small>/${due.length}</small></b><span>${rest ? 'rest day' : !due.length ? 'none due' : all ? 'all done' : `${left} left`}</span></div>
     </div>`;
@@ -260,6 +263,7 @@ registerActions({
       }
     });
   },
+  'habit.more': d => { ui.habMore.has(d.id) ? ui.habMore.delete(d.id) : ui.habMore.add(d.id); refresh(); },
   'habit.map': d => { ui.habOpen.has(d.id) ? ui.habOpen.delete(d.id) : ui.habOpen.add(d.id); refresh(); },
   'habit.delete': async d => {
     const h = S().habits.find(x => x.id === d.id); if (!h) return;

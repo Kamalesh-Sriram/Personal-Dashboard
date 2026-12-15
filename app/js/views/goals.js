@@ -126,7 +126,7 @@ function goalHtml(g) {
       <b class="num" style="font-size:20px">${u.pct}%</b>
       <button class="icon-btn sm" data-act="goal.edit" data-id="${esc(g.id)}" aria-label="Edit goal">${icon('edit')}</button>
     </div>
-    <div class="bar" style="margin-top:12px"><i style="width:${u.pct}%;background:var(--c)"></i></div>
+    <div class="bar" style="margin-top:12px"><i style="width:${u.pct}%"></i></div>
     <div class="goal-meta"><span>${u.done} of ${u.tot} done</span><span>${n} milestone${n === 1 ? '' : 's'}</span>${g.deadline ? `<span>due ${fmtDate(g.deadline, { day: 'numeric', month: 'short', year: 'numeric' })}</span>` : ''}${timeEl('g:' + g.id, 'goal-spent')}</div>
     ${brief ? linkChips(g.links) : ''}
     ${open ? `<div class="goal-body" data-goal="${esc(g.id)}">${ms || '<div class="empty" style="padding:8px 0">No milestones yet.</div>'}
@@ -164,7 +164,7 @@ function sideHtml() {
       <div class="card-h"><span class="eyebrow">Time spent</span></div>
       ${any ? `<div class="gs-times">${times.map(({ g, ms }) => `<div class="gs-time" style="--c:${safeColor(g.color)}">
           <div class="row"><span class="dot" style="background:var(--c)"></span><span class="grow ell">${esc(g.name)}</span><b data-tm="g:${esc(g.id)}">${spent(ms) || '-'}</b></div>
-          <div class="bar thin"><i data-tw="${esc(g.id)}" style="width:${(ms / top * 100).toFixed(1)}%;background:var(--c)"></i></div></div>`).join('')}</div>`
+          <div class="bar thin"><i data-tw="${esc(g.id)}" style="width:${(ms / top * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>`
         : `<div class="empty" style="padding:6px 0 2px">Nothing timed yet. Press play on a task and its time adds up here.</div>`}
     </section>
     ${next.length ? `<section class="card" aria-label="Next up">

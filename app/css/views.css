@@ -377,36 +377,40 @@ button.month:hover .month-s { color: var(--text); }
 .hab-today { grid-row: 2; display: flex; align-items: flex-end; justify-content: center; }
 .hab-ring { position: relative; width: 128px; height: 128px; }
 .hab-ring svg { display: block; width: 100%; height: 100%; }
-.hr-arc { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .95s cubic-bezier(.22, 1, .36, 1), stroke .3s; }
-.hab-ring.all .hr-arc { stroke: var(--good); }
+.hr-arc { fill: none; stroke: url(#hrg); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent)); transition: stroke-dashoffset .95s cubic-bezier(.22, 1, .36, 1), stroke .3s; }
+.hab-ring .ring-track { stroke: #0b0d10; }
+.hab-ring.all .hr-arc { stroke: var(--good); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--good) 60%, transparent)); }
 .hr-arc.empty { stroke-opacity: 0; }
 .entering .hr-arc { transition-delay: .28s; }
 :root[data-motion="off"] .hr-arc { transition: none; }
 .hab-ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.hab-ring-in b { font-size: 30px; line-height: 1; }
+.hab-ring-in b { font: 600 30px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .hab-ring-in b small { font: 500 15px/1 var(--font-sans); color: var(--text-3); letter-spacing: 0; }
 .hab-ring-in span { font-size: 12px; color: var(--text-3); }
 .hab-ring.all .hab-ring-in span { color: var(--good); }
 .habs { display: flex; flex-direction: column; gap: 10px; }
-.hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; background: var(--card-grad, var(--card)); border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: var(--r-card); box-shadow: var(--shadow); }
+.hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; background: rgb(255 255 255 / .015); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); border-radius: var(--r-card); }
+.hab.done { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent 60%); }
 :root[data-bg="on"] .hab { background: color-mix(in srgb, var(--card) var(--glass), transparent); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 .hab.off:not(.done) { opacity: .62; }
 
 .hab { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hab-sec { margin: 22px 0 10px; }
+.eyebrow.hab-sec { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .hab-clear { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--good); padding: 18px; }
 .hab-clear svg { width: 18px; height: 18px; }
 .check.lg { width: 38px; height: 38px; border-width: 2.5px; }
 .check.lg svg { width: 20px; height: 20px; }
 .hab .check.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--c); box-shadow: 0 0 16px -2px var(--c); }
 .hab-n { font: 500 14.5px/1.35 var(--font-sans); letter-spacing: 0; overflow-wrap: anywhere; }
-.hab-xp b { font-weight: 600; }
+.hab-xp b { font-weight: 600; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hab.done .hab-n { color: var(--text-2); }
 .hab-week { display: flex; gap: 6px; margin-top: 9px; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.wk i { width: 15px; height: 15px; border-radius: 5px; background: var(--card-3); }
+.wk { flex: 1; min-width: 0; }
+.wk i { width: 100%; height: 6px; border-radius: 3px; background: var(--card-3); }
 .wk b { font: 600 9.5px/1 var(--font-sans); color: var(--text-3); }
-.wk.on i { background: var(--c); box-shadow: 0 0 8px -1px var(--c); } .wk.miss i { background: color-mix(in srgb, var(--bad) 45%, var(--card-3)); } .wk.rest i { background: color-mix(in srgb, var(--info) 45%, var(--card-3)); }
+.wk.on i { background: var(--c); box-shadow: 0 0 6px -1px var(--c); } .wk.miss i { background: color-mix(in srgb, var(--bad) 45%, var(--card-3)); } .wk.rest i { background: color-mix(in srgb, var(--info) 45%, var(--card-3)); }
 .wk.nd i { background: transparent; border: 1.5px dashed var(--line-2); }
 .wk.now i { outline: 2px solid var(--text-3); outline-offset: 1px; } .wk.now.on i { outline-color: var(--c); }
 /* the streak: its colour climbs with the streak (--sc), the flame fills in (--heat), the ring runs to the next bonus */
@@ -414,11 +418,11 @@ button.month:hover .month-s { color: var(--text); }
   background: color-mix(in srgb, var(--sc) calc(6% + var(--heat) * 10%), var(--card-2)); color: var(--text-3); text-align: center; }
 .hs-ring { position: relative; width: 58px; height: 58px; }
 .hs-ring svg { display: block; width: 100%; height: 100%; }
-.hs-trk { fill: none; stroke: color-mix(in srgb, var(--sc) 16%, var(--card-3)); stroke-width: 4.5; }
-.hs-arc { fill: none; stroke: var(--sc); stroke-width: 4.5; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.22, 1, .36, 1); }
+.hs-trk { fill: none; stroke: #0b0d10; stroke-width: 4.5; }
+.hs-arc { fill: none; stroke: var(--sc); stroke-width: 4.5; stroke-linecap: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--sc) 70%, transparent)); transition: stroke-dashoffset .6s cubic-bezier(.22, 1, .36, 1); }
 .hs-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .hs-in svg { width: 15px; height: 15px; color: var(--sc); fill: color-mix(in srgb, var(--sc) calc(var(--heat) * 70%), transparent); }
-.hs-in b { font-size: 19px; line-height: 1; color: var(--sc); }
+.hs-in b { font: 600 19px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--sc); }
 .hab-streak .hs-l { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--sc) 70%, var(--text-2)); }
 .hab-streak .hs-best { font-size: 10.5px; color: var(--text-3); }
 .hab-streak.zero .hs-in b { color: var(--text-3); } .hab-streak.zero .hs-l { color: var(--text-3); }
@@ -433,6 +437,7 @@ button.month:hover .month-s { color: var(--text); }
 .hab-xp .bar { height: 8px; border-radius: 4px; }
 .xp-gain { color: var(--good); font-weight: 700; }
 .hab-act { display: flex; flex-direction: column; gap: 2px; }
+.hab-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .hab-map { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .heat { overflow-x: auto; padding-bottom: 2px; }
 .heat-m { display: grid; grid-auto-flow: column; grid-auto-columns: 19px; margin-left: 22px; font-size: 10.5px; color: var(--text-3); height: 16px; }

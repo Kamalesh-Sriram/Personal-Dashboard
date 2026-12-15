@@ -10,6 +10,7 @@ export const ui = {
   trackDate: null,        // Track: day being viewed
   habOpen: new Set(),     // Habits: expanded maps
   habNotes: new Set(),    // Habits: notes open
+  habMore: new Set(),     // Habits: the row's More menu open
   habEdit: false,
   calMonth: null,         // Calendar: 'YYYY-MM'
   goalOpen: new Set(),

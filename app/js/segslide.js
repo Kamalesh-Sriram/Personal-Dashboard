@@ -9,13 +9,19 @@ import * as fx from './fx.js';
 export const swHtml = (html, key, { label = '', later = '' } = {}) =>
   html.replace('class="seg" role="group">', `class="seg" data-sw="${key}" role="group"${label ? ` aria-label="${label}"` : ''}${later ? ` data-later="${later}"` : ''}><span class="ind" aria-hidden="true"></span>`);
 
-const pillAt = seg => { const b = seg.querySelector('button.on'); if (!b) return null;
-  const z = fx.zoom(), s = seg.getBoundingClientRect(), r = b.getBoundingClientRect(); return { x: (r.left - s.left) / z - 1, w: r.width / z }; };
+/* Layout values (offsetLeft/offsetWidth, the seg is its own offsetParent), not getBoundingClientRect: a window's pop-in scale and
+   the page zoom would otherwise leave the pill off by a few pixels until the next click. */
+const pillAt = seg => { const b = seg.querySelector('button.on'); if (!b) return null; return { x: b.offsetLeft, w: b.offsetWidth }; };
+/* Sizes can change after a switch is drawn (fonts arriving, a label or a window's width): re-place without a slide. */
+const sizes = new ResizeObserver(entries => entries.forEach(e => placePill(e.target, false)));
+const watch = seg => { sizes.observe(seg); seg.querySelectorAll('button').forEach(b => sizes.observe(b)); };
+document.fonts && document.fonts.ready.then(() => document.querySelectorAll('[data-sw]').forEach(seg => placePill(seg, false)));
 
 /** Put the pill under the option that is on; `animate` slides it there from where it is now. */
 export function placePill(seg, animate) {
   const ind = seg.querySelector('.ind'), to = pillAt(seg);
   if (!ind || !to) return;
+  watch(seg);
   const cs = getComputedStyle(ind), from = { transform: cs.transform === 'none' ? `translateX(${to.x}px)` : cs.transform, width: cs.width };   // the live value, so a second click retargets from where the pill is
   const end = { transform: `translateX(${to.x.toFixed(2)}px)`, width: `${to.w.toFixed(2)}px` };
   ind.getAnimations().forEach(a => a.cancel());

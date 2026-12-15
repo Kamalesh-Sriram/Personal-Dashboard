@@ -238,7 +238,7 @@ function weekHtml() {
 function deadlinesHtml() {
   const st = S(), t = today(), items = [];
   st.goals.forEach(g => { if (g.deadline) items.push({ name: g.name, d: g.deadline, color: g.color }); });
-  st.columns.forEach(c => { if (c.id !== 'done') (st.cards[c.id] || []).forEach(k => { if (k.deadline) items.push({ name: k.text, d: k.deadline, color: null }); }); });
+  st.columns.forEach(c => { if (c.id !== 'done') (st.cards[c.id] || []).forEach(k => { if (k.deadline) items.push({ name: k.text, d: k.deadline, color: (st.tags.find(t => t.id === k.tagId) || {}).color || null }); }); });
   items.sort((a, b) => (a.d < b.d ? -1 : 1));
   const row = it => { const n = daysBetween(t, it.d);
     const when = n < 0 ? `${-n} day${n === -1 ? '' : 's'} late` : n === 0 ? 'Today' : `${n} day${n === 1 ? '' : 's'}`;

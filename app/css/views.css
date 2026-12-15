@@ -975,7 +975,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .cc.out { opacity: .45; }
 .cc i { width: var(--s); height: var(--s); border-radius: 50%; background: var(--card-3); }
 .cc.W i { background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--dial-day, var(--accent)) 55%, #fff), var(--dial-day, var(--accent)) 65%); box-shadow: 0 0 calc(var(--s) * .9) color-mix(in srgb, var(--dial-day, var(--accent)) 55%, transparent); }
-.cc.L i { background: color-mix(in srgb, var(--bad) 70%, #000); box-shadow: 0 0 calc(var(--s) * .9) color-mix(in srgb, var(--bad) 55%, transparent); }
+.cc.L i { background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--bad) 55%, #fff), color-mix(in srgb, var(--bad) 70%, #000) 65%); box-shadow: 0 0 calc(var(--s) * .45) color-mix(in srgb, var(--bad) 28%, transparent); }
 .cc.R i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-2); }
 .cc.T i { background: transparent; box-shadow: 0 0 12px var(--accent-glow); }
 .cc.T i svg { display: block; fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 1 1; overflow: visible; }
@@ -1310,5 +1310,5 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .eff-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 13px; }
 :root[data-motion="off"] .eff-fill, :root[data-motion="off"] .eff-tip, :root[data-motion="off"] .eff-ghost { transition: none; }
 
-/* the Fallback tier label under Today's mission is yellow (Home only) */
-.home .obj-tier.tone-warn { color: var(--yellow); }
+/* the Fallback tier label under Today's mission is orange (Home only) */
+.home .obj-tier.tone-warn { color: #FF9F43; }

@@ -12,8 +12,11 @@ export function arcPath(cx, cy, r, a0, a1) {
 
 const fin = v => (Number.isFinite(v) ? v : 0);
 const stop = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
-// the mockup's ring: cyan-blue at the start, the accent across the top, hot pink at the end (by hue, so it follows the theme)
-const DIAL_STOPS = stop('0', 'oklch(from var(--accent) .82 .14 calc(h - 80))') + stop('.5', 'var(--accent)') + stop('1', 'oklch(from var(--accent) .70 .25 calc(h + 60))');
+// The ring's colours, the mockup the other way round: the theme colour is the main colour. It starts from a vivid hue 85
+// degrees on (violet when the theme is cyan), is the accent by 40% of the sweep and a touch brighter to the end.
+// from, mid and acc are where the start, 20% and 40% of the sweep fall along each dial's gradient line.
+const dialStops = (from, mid, acc) => stop(from, 'oklch(from var(--accent) .68 .24 calc(h + 85))') + stop(mid, 'oklch(from var(--accent) .68 .22 calc(h + 42))')
+  + stop(acc, 'var(--accent)') + stop('1', 'oklch(from var(--accent) calc(l + .05) c h)');
 /** The efficacy dial: a 180 degree half ring (viewBox 220 wide), the XP dial's gradient, a white tip, ticks every 10%.
  *  --v (0..1) is the set value and --h the hover preview; openEfficacy in flows.js moves them. */
 export function effDial(value, id = 'e') {
@@ -23,7 +26,7 @@ export function effDial(value, id = 'e') {
   return `<svg class="eff-svg" viewBox="0 0 220 118" aria-hidden="true">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="206" y2="0">${DIAL_STOPS}</linearGradient>
+      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="206" y2="0">${dialStops('0', '.095', '.345')}</linearGradient>
     </defs>
     <g stroke="var(--text-3)" stroke-width="1.5" stroke-linecap="round" opacity=".55">${ticks}</g>
     <path d="${d}" stroke="var(--card-2)" stroke-width="12" fill="none" stroke-linecap="round"/>
@@ -60,7 +63,10 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
     const a = A0 + (litEnd - A0) * rnd(), r = 126 + 34 * rnd(), [x, y] = polar(cx, cy, r, a);
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
-  const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;   // the theme gradient, ahead or behind (the vs row says which)
+  const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;
+  // the gradient runs on a diagonal (up and right at 30 degrees) so it climbs steadily along the first 40% of the arc (the
+  // first few degrees dip a hair back along the line, so the first colour holds to .045 and they stay that colour);
+  // past that every point of the arc lies beyond the accent stop, so the rest is the accent getting brighter (charts.test.mjs checks it)   // the theme gradient, ahead or behind (the vs row says which)
   let rival = '';
   if (showShadow) {
     // The arcs are the full sweep with a dash of --v (0..1) and the notch is turned to --v, so a changed value
@@ -73,7 +79,7 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
   return `<svg class="dial" viewBox="0 0 300 250" role="img" aria-label="${esc(`${you} XP today` + (showShadow ? `, rival at ${pace} now and ${shadow} by close` : ''))}">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" x1="0" y1="0" x2="1" y2="0">${DIAL_STOPS}</linearGradient>
+      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="51.3" y1="207" x2="248.7" y2="93">${dialStops('.045', '.13', '.525')}</linearGradient>
     </defs>
     <g stroke="var(--card-3)" stroke-width="4.5" stroke-linecap="round">${off}</g>
     <g class="gt" stroke="var(--dial-day, var(--accent))" stroke-width="4.5" stroke-linecap="round" filter="url(#g${id})">${on}</g>

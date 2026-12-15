@@ -113,11 +113,17 @@ test('roundTop rounds the free end only: top corners for a bar standing up, bott
   assert.match(roundTop(0, 0, 28, 2, 4), /V2Z$/);   // a stub shorter than the radius: the radius shrinks to fit
 });
 
-test('duelDial: the XP gradient is cyan-blue, the accent, then hot pink, by hue from the theme, edge to edge', () => {
-  const m = dial({ id: 'h' }).match(/<linearGradient id="ah" x1="0" y1="0" x2="1" y2="0">(.*?)<\/linearGradient>/);
+test('duelDial: the XP ring starts violet-ward of the theme, is the accent by 40% of the sweep, then a brighter accent', () => {
+  const m = dial({ id: 'h' }).match(/<linearGradient id="ah" gradientUnits="userSpaceOnUse" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)">(.*?)<\/linearGradient>/);
   assert.ok(m);
-  assert.equal((m[1].match(/<stop/g) || []).length, 3);
-  assert.match(m[1], /offset="0" style="stop-color:oklch\(from var\(--accent\) \.82 \.14 calc\(h - 80\)\)"/);
-  assert.match(m[1], /offset="\.5" style="stop-color:var\(--accent\)"/);
-  assert.match(m[1], /offset="1" style="stop-color:oklch\(from var\(--accent\) \.70 \.25 calc\(h \+ 60\)\)"/);
+  const stops = [...m[5].matchAll(/offset="([\d.]+)" style="stop-color:([^"]+)"/g)].map(s => [+s[1], s[2]]);
+  assert.deepEqual(stops.map(s => s[1]), ['oklch(from var(--accent) .68 .24 calc(h + 85))', 'oklch(from var(--accent) .68 .22 calc(h + 42))', 'var(--accent)', 'oklch(from var(--accent) calc(l + .05) c h)']);
+  // where the arc (r 108 round 150,150, from 135 to 405 degrees) falls along the gradient line
+  const [x1, y1, x2, y2] = m.slice(1, 5).map(Number), L2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+  const t = f => { const a = (135 + 270 * f) * Math.PI / 180, x = 150 + 108 * Math.cos(a), y = 150 + 108 * Math.sin(a); return ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2; };
+  assert.ok(Math.abs(t(.2) - stops[1][0]) < .01 && Math.abs(t(.4) - stops[2][0]) < .01, '20% and 40% of the sweep land on their stops');
+  const at = f => Math.max(stops[0][0], t(f));   // before the first stop the colour is the first colour
+  assert.ok(t(0) <= stops[0][0] && stops[0][0] - t(0) < .01, 'the start is the first colour itself');
+  for (let f = .01; f <= .4; f += .01) assert.ok(at(f) >= at(f - .01), 'the colour moves one way up to the accent');
+  for (let f = .4; f <= 1; f += .01) assert.ok(t(f) >= stops[2][0] - .001, 'past 40% the ring never falls back before the accent');
 });

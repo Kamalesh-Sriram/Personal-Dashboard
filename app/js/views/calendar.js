@@ -21,13 +21,15 @@ function dayInfo(date) {
 
 function cellHtml(date, inMonth) {
   const i = dayInfo(date), t = today(), d = parseYmd(date).getDate();
-  const dueH = E.habitsDue(date).length, doneH = E.habitsDoneOn(date);
+  const eff = i.log.efficacy != null ? i.log.efficacy : date === t ? E.autoEfficacy(S(), date) : null;
   const v = i.rest ? 'R' : i.v === 'W' || i.v === 'L' ? i.v : '';
   const word = { W: 'Won', L: 'Lost', R: 'Rest' }[v] || '';
   return `<button class="cal-c ${inMonth ? '' : 'out'} ${date === t ? 'now' : ''} ${i.future ? 'future' : ''} ${i.rest ? 'rest' : ''} ${v === 'R' ? '' : v}" data-act="cal.day" data-date="${date}" aria-label="${esc(fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' }))}${word ? ', ' + word.toLowerCase() : ''}">
-    <span class="cal-n">${d}${word ? `<span class="cal-v ${v}">${word}</span>` : ''}</span>
-    ${!i.future && (i.x || i.hours) ? `<span class="cal-x"><b>${i.x}</b> xp</span><span class="cal-s">${i.hours ? i.hours.toFixed(1) + 'h' : ''}${dueH ? ` · ${doneH}/${dueH}` : ''}</span>` : '<span class="cal-x"></span>'}
-    <span class="cal-e">${i.sleep ? `<small title="Sleep">${icon('moon')}${i.sleep}h</small>` : ''}${(i.log.emojis || []).slice(0, 4).map(esc).join('')}</span>
+    <span class="cal-n">${d}<span class="cal-e">${(i.log.emojis || []).slice(0, 4).map(esc).join('')}</span>${word ? `<span class="cal-v ${v}">${word}</span>` : ''}</span>
+    ${i.future ? '' : `<span class="cal-f">
+      <span><i>Focus</i><b class="f">${i.hours ? i.hours.toFixed(1) + 'h' : '-'}</b></span>
+      <span><i>Efficacy</i><b class="e">${eff != null ? eff + '%' : '-'}</b></span>
+      <span><i>Sleep</i><b class="s">${i.sleep ? i.sleep + 'h' : '-'}</b></span></span>`}
   </button>`;
 }
 
@@ -83,19 +85,19 @@ export default {
     let grid = '';
     for (let i = 0; i < cells; i++) { const d = addDays(start, i); grid += cellHtml(d, d.slice(0, 7) === m); }
     // month totals from settled days + today
-    let xp = 0, hrs = 0;
+    let hrs = 0;
     for (let d = 1; d <= daysIn; d++) {
       const date = `${m}-${pad(d)}`; if (date > t) break;
       const i = dayInfo(date);
-      xp += i.x; hrs += i.hours;
+      hrs += i.hours;
     }
     return `<div class="view-h"><h2>${esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</h2>
-        <span class="pill">${xp} XP</span><span class="pill">${hrs.toFixed(1)}h focus</span>
+        <span class="pill">${hrs.toFixed(1)}h focus</span>
         <button class="icon-btn" data-act="cal.nav" data-d="-1" aria-label="Previous month">${icon('left')}</button>
         <button class="btn sm ghost" data-act="cal.nav" data-d="0" ${m === t.slice(0, 7) ? 'disabled' : ''}>Today</button>
         <button class="icon-btn" data-act="cal.nav" data-d="1" aria-label="Next month">${icon('right')}</button></div>
       ${S().settings.modules.shadow && m <= t.slice(0, 7) ? `<section class="card month-card" aria-label="The month's record">${monthHtml(m)}</section>` : ''}
-      <div class="card flush cal"><div class="cal-h">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
+      <div class="card flush cal-month"><div class="cal-h">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
         <div class="cal-g">${grid}</div></div>`;
   }
 };

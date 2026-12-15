@@ -12,12 +12,7 @@ export function arcPath(cx, cy, r, a0, a1) {
 
 const fin = v => (Number.isFinite(v) ? v : 0);
 const stop = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
-// The ring's colours, the mockup the other way round: the theme colour is the main colour. It starts from a vivid hue 85
-// degrees on (violet when the theme is cyan), is the accent by 40% of the sweep and a touch brighter to the end.
-// from, mid and acc are where the start, 20% and 40% of the sweep fall along each dial's gradient line.
-const dialStops = (from, mid, acc) => stop(from, 'oklch(from var(--accent) .68 .24 calc(h + 85))') + stop(mid, 'oklch(from var(--accent) .68 .22 calc(h + 42))')
-  + stop(acc, 'var(--accent)') + stop('1', 'oklch(from var(--accent) calc(l + .05) c h)');
-/** The efficacy dial: a 180 degree half ring (viewBox 220 wide), the XP dial's gradient, a white tip, ticks every 10%.
+/** The efficacy dial: a 180 degree half ring (viewBox 220 wide), the accent from its start into the shifted hue at the end (as the XP ring), a white tip, ticks every 10%.
  *  --v (0..1) is the set value and --h the hover preview; openEfficacy in flows.js moves them. */
 export function effDial(value, id = 'e') {
   const cx = 110, cy = 110, r = 96, d = arcPath(cx, cy, r, 180, 360), v = clamp(fin(value), 0, 100) / 100;
@@ -26,7 +21,7 @@ export function effDial(value, id = 'e') {
   return `<svg class="eff-svg" viewBox="0 0 220 118" aria-hidden="true">
     <defs>
       <filter id="g${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="206" y2="0">${dialStops('0', '.095', '.345')}</linearGradient>
+      <linearGradient id="a${id}" gradientUnits="userSpaceOnUse" x1="14" y1="0" x2="206" y2="0">${stop('0', 'var(--accent)')}${stop('.65', 'var(--accent)')}${stop('1', 'oklch(from var(--accent) .68 .24 calc(h + 85))')}</linearGradient>
     </defs>
     <g stroke="var(--text-3)" stroke-width="1.5" stroke-linecap="round" opacity=".55">${ticks}</g>
     <path d="${d}" stroke="var(--card-2)" stroke-width="12" fill="none" stroke-linecap="round"/>

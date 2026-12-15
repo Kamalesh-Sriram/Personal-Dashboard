@@ -348,7 +348,7 @@ registerActions({
   'goal.toBoard': d => {
     const { g, t } = find(d); if (!t) return;
     // the card remembers where it came from, so time on it counts toward this task
-    S().cards.today.push(touch({ id: uid(), text: t.name, tagId: null, subs: [], notes: `From goal: ${g.name}`, goalTask: t.id }));
+    S().cards.today.push(touch({ id: uid(), text: t.name, tagId: null, subs: (t.subs || []).map(x => ({ ...x })), notes: `From goal: ${g.name}`, goalTask: t.id }));
     save();
     toast('Added to Today', t.name, { kind: 'good', ms: 3500 });
   }

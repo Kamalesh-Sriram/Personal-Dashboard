@@ -97,7 +97,7 @@ function renderTop() {
   Island.readout();                     // the redrawn bar lost the time beside the orb
   Island.place();                       // the orb's slot may have moved
 }
-/** The war row tucks up into the bar past 64px of scroll and returns below 16px (the island's compact mode uses the same dead band, island.js).
+/** The war row tucks up into the bar past 64px of scroll and returns below 16px (the island folds on its own band, 24 and 16px, island.js).
  *  It slides and fades inside the space it always takes, so tucking never changes the page's height: that is what made the stack flicker at the threshold.
  *  --tuck is how far the island below it rises to take its place. */
 function stripSync() {

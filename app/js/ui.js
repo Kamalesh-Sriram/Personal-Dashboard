@@ -166,7 +166,7 @@ export function closeModal(entry) {
     fly(flyer(src), src, dst, .3, () => document.getElementById('orb')?.classList.remove('orb-away'));
   } else {
     if (e.flight) { e.flight.cancel(); e.flyer.remove(); e.flyer = e.flight = null; if (e.mo) e.mo.style.visibility = ''; }
-    document.getElementById('orb')?.classList.remove('orb-away');
+    if (!stack.some(x => x.travel)) document.getElementById('orb')?.classList.remove('orb-away');
     if (fx.motion() === 'off') e.back.remove();
     else { e.back.classList.add('out'); e.back.style.pointerEvents = 'none'; setTimeout(() => e.back.remove(), 140); }
   }

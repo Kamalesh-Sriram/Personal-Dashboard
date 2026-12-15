@@ -191,7 +191,7 @@ a { color: var(--accent-text); }
 .eyebrow { font: 600 11px/1.2 var(--font-sans); letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
 :root[data-campaign="on"] .eyebrow:where(:not(.wt)),
 :root[data-font="classic"] .eyebrow:where(:not(.wt)) { font-family: var(--font-mono); font-weight: 500; font-size: 10px; letter-spacing: .14em; }
-:root[data-font="classic"] .view-h h2, :root[data-font="classic"] .modal-h h3:where(:not(.wt)) { font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+:root[data-font="classic"] .view-h h2 { font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 /* Window titles, one face for every black neon window (Home, Level, efficacy, the timers, Browse): the instruments' mono, in sentence case */
 .wt, .modal-h .wt { font: var(--wt-font); letter-spacing: 0; text-transform: none; color: var(--text); }
 .h3 { font: 600 15px/1.3 var(--font-display); }
@@ -765,16 +765,14 @@ html:has(#focus.open) { overflow: hidden; }
 .isl-nt.good { color: var(--good); } .isl-nt.bad { color: var(--bad); }
 /* the neon ring that runs round the island while a notice is up: the Lock in hover's conic light (2.6s a lap), hugging the edge; it fades out with the notice */
 .isl-ring { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 400ms ease-out;
-  filter: drop-shadow(0 0 3px var(--accent-glow)); animation: lk-spin 2.6s linear infinite; }
-.isl.note .isl-ring { opacity: 1; }
+  filter: drop-shadow(0 0 3px var(--accent-glow)); animation: lk-spin 2.6s linear infinite; animation-play-state: paused; }
+.isl.note .isl-ring { opacity: 1; animation-play-state: running; }
 .isl-ring::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px;
   background: conic-gradient(from var(--lk), transparent 0 22%, var(--accent) 36%, #FF4FD8 50%, #fff 58%, var(--accent) 68%, transparent 82%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 /* motion off: no travel, a static accent border instead */
 :root[data-motion="off"] .isl-ring { animation: none; }
 :root[data-motion="off"] .isl-ring::before { background: none; padding: 0; -webkit-mask: none; mask: none; border: 1px solid var(--accent); }
-
-/* a small voice: five bars that move like speech while a message arrives, breathe slowly after it, and keep a calm rhythm while a timer runs */
 
 /* the timer window grows out of the island and springs back into it: the layer is clipped to the island's rectangle (see island.js) */
 #focus > * { opacity: 0; transform: translateY(6px) scale(.98); transition: opacity 140ms ease-out, transform 280ms cubic-bezier(0.22, 1, 0.36, 1); }

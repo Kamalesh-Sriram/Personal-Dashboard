@@ -13,7 +13,10 @@ export const swHtml = (html, key, { label = '', later = '' } = {}) =>
    the page zoom would otherwise leave the pill off by a few pixels until the next click. */
 const pillAt = seg => { const b = seg.querySelector('button.on'); if (!b) return null; return { x: b.offsetLeft, w: b.offsetWidth }; };
 /* Sizes can change after a switch is drawn (fonts arriving, a label or a window's width): re-place without a slide. */
-const sizes = new ResizeObserver(entries => entries.forEach(e => placePill(e.target, false)));
+const sizes = new ResizeObserver(entries => entries.forEach(e => {
+  if (!e.target.isConnected) { sizes.unobserve(e.target); return; }   // a switch swapped out whole: stop holding it
+  placePill(e.target, false);
+}));
 const watch = seg => { sizes.observe(seg); seg.querySelectorAll('button').forEach(b => sizes.observe(b)); };
 document.fonts && document.fonts.ready.then(() => document.querySelectorAll('[data-sw]').forEach(seg => placePill(seg, false)));
 

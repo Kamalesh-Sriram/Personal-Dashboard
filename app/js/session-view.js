@@ -165,7 +165,6 @@ function openPicker() {
     body: '<input class="input" name="q" placeholder="Filter" maxlength="80" autocomplete="off" aria-label="Filter your tasks"><div class="pk-list"></div>',
     onMount: el => {
       el.classList.add('lvm', 'pk');   // the Home black neon window
-      el.querySelector('.modal-h h3').classList.add('wt');
       drawPicker(el);
       el.addEventListener('input', e => { if (e.target.name === 'q') { pk.q = e.target.value; drawPicker(el); } });
       el.querySelector('[name=q]').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });   // Enter filters, it does not add

@@ -274,7 +274,7 @@ export function hideWindow(L, fade = false) {
   Orb.apply();
   clearTimeout(hideT);
   const end = () => { L.classList.remove('open'); L.style.clipPath = ''; L.style.opacity = ''; L.style.transition = ''; };
-  if (fx.motion() === 'off') { end(); return; }
+  if (fx.motion() === 'off') { origin()?.focus({ preventScroll: true }); end(); return; }
   if (fade || !islandOn()) { L.style.transition = 'opacity 160ms ease-out'; L.style.opacity = '0'; hideT = setTimeout(end, 170); $('view')?.focus({ preventScroll: true }); return; }
   L.style.transition = `clip-path ${HIDE.ms}ms ${HIDE.ease}`;
   L.style.clipPath = islInset(L);                             // measured now, wherever the page is scrolled

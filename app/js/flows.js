@@ -92,7 +92,6 @@ function renderFocus() {
   const title = card ? card.text : gt ? gt.t.name : '';
   const subs = card && card.subs && card.subs.length ? `<div class="focus-subs">${card.subs.map(s =>
     `<button class="focus-sub ${s.done ? 'done' : ''}" data-act="focus.sub" data-id="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : '';
-  // the one multiplier in this window: the task's pace beside its estimate,
   el.innerHTML = `<div class="focus-in">
       <div class="ss-head"><span class="eyebrow ss-eye wt">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</span>
         ${hideBtn('timer', focusLeft())}</div>
@@ -362,7 +361,7 @@ function openEfficacy(date = today()) {
         ${effDial(start, 'eff')}<div class="eff-n"><input id="eff-n" type="text" inputmode="numeric" maxlength="3" value="${start}" aria-label="Efficacy, type a number from 0 to 100" autocomplete="off"><i>%</i></div></div>
         <input type="hidden" name="eff" value="${start}">
         ${own ? `<div class="eff-tools"><button type="button" class="icon-btn" data-act="log.effAuto" data-date="${date}" aria-label="Use the worked-out value" title="Use the worked-out value">${icon('refresh')}</button></div>` : ''}</div>`,
-    onMount: form => { form.classList.add('lvm', 'effm'); form.querySelector('.modal-h h3').classList.add('wt'); wireEffDial(form); },
+    onMount: form => { form.classList.add('lvm', 'effm'); wireEffDial(form); },
     onClose: () => { const e = document.getElementById('debrief-eff'); if (e) e.innerHTML = effLineHtml(date); },
     onSubmit: d => {
       const dd = S().days[date] || (S().days[date] = {});      // looked up now: the state may have been replaced while this was open
@@ -577,7 +576,7 @@ export function openLevel() {
   const eta = top ? '' : level100Line(E.levelStart(E.LEVEL_MAX) - lv.xp, got.length ? got.reduce((a, b) => a + b, 0) / got.length : 0);
   const m = openModal({
     title: `Level ${lv.level}`, cancel: '', footer: '', wide: true,
-    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h h3').classList.add('wt'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns level XP</button>`); rollIn(f, { fromZero: true }); },
+    onMount: f => { f.classList.add('lvm'); f.querySelector('.modal-h .icon-btn').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" data-act="level.settings">${icon('settings')} What earns level XP</button>`); rollIn(f, { fromZero: true }); },
     body: `<div class="lw-g" style="--rk:${cur};--rk2:${gr.c2}">
         <div><div class="lw-gauge">${lvGauge(lv, cur, gr.c2)}<div class="lw-c"><span class="k">Level</span><b>${rollHtml('lvn' + k, lv.level)}</b><span class="rk">${esc(rk.cur.name)}</span></div></div>
           <div class="lw-two"><div><span class="k">${top ? 'The top level' : `To level ${lv.level + 1}`}</span>${top ? '' : `<b>${rollHtml('lvi' + k, lv.into.toLocaleString('en-GB'))}<small>of ${lv.need.toLocaleString('en-GB')} level XP</small></b>`}</div>

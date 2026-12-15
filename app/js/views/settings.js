@@ -71,8 +71,8 @@ function lookHtml() {
       ${hasBgImage() ? `
         ${row('Show it', '', toggle('settings.bg.on', s.bg.on))}
         ${row('Dim', 'How strongly the background is darkened or lightened toward your theme. Kept at 35% or more so text always stays readable.', range('settings.bg.dim', s.bg.dim, 35, 95, '%'))}
-        ${row('Blur', 'A little blur keeps a busy picture from fighting the content.', range('settings.bg.blur', s.bg.blur, 0, 30, 'px'))}
-        ${row('Panel opacity', 'How solid the cards are over the background. Never below 55%.', range('settings.bg.glass', s.bg.glass, 55, 100, '%'))}` : ''}
+        ${row('Blur', 'A little blur keeps a busy picture from fighting the content.', range('settings.bg.blur', s.bg.blur, 0, 30, 'px'))}` : ''}
+        ${row('Panel opacity', 'How solid every window is, on the background or on plain black. Never below 55%.', range('settings.bg.glass', s.bg.glass, 55, 100, '%'))}
     </section>`;
 }
 function layoutHtml() {

@@ -745,7 +745,10 @@ html:has(#focus.open) { overflow: hidden; }
 .isl-x svg { width: 14px; height: 14px; }
 @media (hover: hover) { .isl-go:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); } .isl-x:hover { background: rgb(255 255 255 / .12); color: var(--text); } .isl.run:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); } }
 .isl.run { cursor: pointer; }
-.isl-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px var(--font-sans); color: var(--text); transition: opacity 120ms ease-out; }
+.isl-n { flex: 1 0 auto; min-width: 0; max-width: 26ch; display: grid; gap: 1px; transition: opacity 120ms ease-out; }
+.isl-n b, .isl-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isl-n b { font: 600 15px/1.2 var(--font-sans); color: var(--text); letter-spacing: -.005em; }
+.isl-n small { font: 400 11px/1.2 var(--font-mono); color: color-mix(in srgb, var(--c, var(--accent)) 70%, var(--text-3)); }
 .isl.name-off .isl-n { opacity: 0; }
 .isl.compact .isl-n { display: none; }
 /* folded by scroll, a message or notice is one truncated line; its dismiss goes, and its action only when the line fits (island.js fit) */
@@ -755,8 +758,7 @@ html:has(#focus.open) { overflow: hidden; }
 .isl.compact .isl-nt { margin-right: 6px; }
 .isl.compact .isl-x { display: none; }
 .isl.compact.nogo .isl-go { display: none; }
-.isl-n.act { color: color-mix(in srgb, var(--c) 82%, #fff); }   /* the activity's colour, as the tint's name (.tint-tag) */
-.isl-c { margin-left: auto; font: 600 20px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 16px var(--accent-glow); }
+.isl-c { margin-left: auto; font: 500 22px/1 var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-shadow: 0 0 12px color-mix(in srgb, var(--c, var(--accent)) 35%, transparent); }
 /* a notification: its title over the line the orb says (ui.js toast() lands here) */
 .isl-note { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .isl-nt { font: 600 14px/1.3 var(--font-sans); color: var(--text); }

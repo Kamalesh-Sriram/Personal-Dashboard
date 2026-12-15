@@ -931,7 +931,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .esc-meta b { color: var(--text); font-weight: 600; }
 
 /* Home windows: black glass with an accent edge and glow. */
-.home .card {
+.home .card, .view:not([data-tab="review"]):not([data-tab="home"]) .card {
   background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 5%, transparent), transparent), #000;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / .04));
   border-top-color: color-mix(in srgb, var(--accent) 35%, rgb(255 255 255 / .32));
@@ -939,6 +939,8 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 }
 .home .home-goals { background: linear-gradient(180deg, rgb(255 255 255 / .035), transparent 60%), #000; }
 .home .card-h .eyebrow:where(:not(.wt)) { font: 600 17px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+/* the other tabs' window titles take the shared window-title font, as Home's do through .wt */
+.view:not([data-tab="review"]):not([data-tab="home"]) .card-h .eyebrow:where(:not(.wt)) { font: var(--wt-font); letter-spacing: 0; text-transform: none; color: var(--text); }
 
 /* ── Home: You vs the Shadow window ── */
 .daybar { display: flex; justify-content: center; align-items: baseline; gap: 8px; }   /* the figure and its words are one centred unit */

@@ -139,6 +139,7 @@ function renderView(entering = false) {
   const keep = !fk && ae && root.contains(ae) && ae.dataset && ae.dataset.act && !/del|remove|clear/i.test(ae.dataset.act) ? { ...ae.dataset } : null;
   const before = entering ? null : fx.snapshot(root);
   root.className = 'view' + (view.wide ? ' wide' : '');
+  root.dataset.tab = ui.tab;
   // charts read this to draw themselves in, with their own class that outlasts
   // the short entrance: otherwise a ring with many parts was cut off part-way
   ui.entering = entering;

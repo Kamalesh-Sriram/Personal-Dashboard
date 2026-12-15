@@ -8,6 +8,7 @@
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import * as fx from './fx.js';
+import * as Orb from './orb.js';
 
 const actions = {};
 /** Register handlers: { 'habit.toggle': (dataset, event, element) => … } */
@@ -68,19 +69,34 @@ export const modalOpen = () => stack.length > 0;
  * `body` is an HTML string. If onSubmit is given the modal is a <form> and
  * gets Cancel / submit buttons; returning false from onSubmit keeps it open.
  */
-export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', left = '', wide = false, onSubmit, onMount, onClose, footer }) {
+export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', left = '', wide = false, onSubmit, onMount, onClose, footer, say = '', orb = true }) {
   const back = document.createElement('div');
   back.className = 'modal-back';
   const foot = footer !== undefined ? footer
     : `<div class="left">${left}</div>${cancel ? `<button type="button" class="btn ghost" data-act="modal.close">${esc(cancel)}</button>` : ''}` +
       (onSubmit ? `<button type="submit" class="btn primary">${esc(submit)}</button>` : '');
   back.innerHTML = `<form class="modal ${wide ? 'wide' : ''}" novalidate role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <div class="modal-h"><h3>${esc(title)}</h3><button type="button" class="icon-btn sm" data-act="modal.close" aria-label="Close">${icon('x')}</button></div>
+      <div class="modal-h">${orb ? '<span class="m-orb" aria-hidden="true"><canvas class="orb-cv"></canvas></span>' : ''}<div class="m-say"><h3 class="wt">${esc(title)}</h3>${say ? `<p class="m-line">${esc(say)}</p>` : ''}</div><button type="button" class="icon-btn sm" data-act="modal.close" aria-label="Close">${icon('x')}</button></div>
       <div class="modal-b">${body}</div>
       ${foot ? `<div class="modal-f">${foot}</div>` : ''}
     </form>`;
   const form = back.firstElementChild;
-  const entry = { back, onClose, restore: document.activeElement };
+  const entry = { back, onClose, restore: document.activeElement, travel: false };
+  const firstWin = !stack.length;
+  const mo = form.querySelector('.m-orb');
+  if (mo) Orb.draw(mo.querySelector('canvas'), 2);      // a still frame at once; the loop takes over when it runs
+  const motionOn = fx.motion() !== 'off';
+  if (mo && firstWin && motionOn && orbRect() && !matchMedia('(max-width: 760px)').matches) {
+    // the top bar's orb flies into the window: from its rect to the header's
+    entry.travel = true;
+    document.getElementById('orb').classList.add('orb-away');
+    const a = centreOf(orbRect()), b = centreOf(mo.getBoundingClientRect());
+    mo.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.s / b.s})` }, { transform: 'none' }], { duration: 460, easing: Orb.springEase(.46).ease });
+  } else if (mo) mo.classList.add('in');
+  if (mo && motionOn) {
+    const t = typeIn(form);
+    Orb.speak(t.words, t.ms / Math.max(1, t.words));    // the orb speaks while the title and line arrive
+  }
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (!onSubmit) return;
@@ -100,12 +116,37 @@ export function closeModal(entry) {
   const e = entry && stack.includes(entry) ? entry : stack[stack.length - 1];
   if (!e) return;
   stack.splice(stack.indexOf(e), 1);
-  if (fx.motion() === 'off') e.back.remove();
-  else { e.back.classList.add('out'); e.back.style.pointerEvents = 'none'; setTimeout(() => e.back.remove(), 140); }
+  const mo = e.back.querySelector('.m-orb'), dst = orbRect();
+  if (e.travel && mo && dst && fx.motion() !== 'off') {
+    // the orb flies back to the top bar; the window dissolves while it goes, and the backdrop goes when it lands
+    const a = centreOf(mo.getBoundingClientRect()), b = centreOf(dst);
+    e.back.classList.add('out-slow'); e.back.style.pointerEvents = 'none';
+    mo.animate([{ transform: 'none' }, { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${b.s / a.s})` }], { duration: 300, easing: Orb.springEase(.3).ease, fill: 'forwards' });
+    setTimeout(() => { e.back.remove(); document.getElementById('orb')?.classList.remove('orb-away'); }, 300);
+  } else {
+    document.getElementById('orb')?.classList.remove('orb-away');
+    if (fx.motion() === 'off') e.back.remove();
+    else { e.back.classList.add('out'); e.back.style.pointerEvents = 'none'; setTimeout(() => e.back.remove(), 140); }
+  }
   if (e.onClose) e.onClose();
   if (e.restore && e.restore.focus && document.contains(e.restore)) e.restore.focus();
 }
 registerActions({ 'modal.close': () => closeModal() });
+
+/* the top bar's orb, where it rests (null when hidden) */
+const orbRect = () => { const r = document.querySelector('#orb canvas')?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
+const centreOf = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2, s: r.width });
+/* the title and the line type in, one character at a time, on the window's orb. Each line takes at most 700ms; the text stays whole in the DOM for screen readers */
+function typeIn(form) {
+  let t = 0, words = 0;
+  form.querySelectorAll('.m-say > h3, .m-say > .m-line').forEach(el => {
+    const txt = el.textContent, chars = [...txt], gap = Math.min(18, 700 / Math.max(1, chars.length));
+    words += txt.split(/\s+/).filter(Boolean).length;
+    el.textContent = '';
+    chars.forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; el.append(s); setTimeout(() => s.classList.add('on'), t); t += gap; });
+  });
+  return { words, ms: t };
+}
 
 /** Named form fields → plain object. Checkboxes become booleans. */
 export function readForm(form) {

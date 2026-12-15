@@ -139,8 +139,8 @@ function openTags() {
   const st = S();
   const tags = st.tags.map(t => ({ ...t }));
   const removed = [];
-  const rows = () => tags.map((t, i) => `<div class="row tag-row">
-      <input type="color" class="input" value="${safeColor(t.color)}" data-k="color" data-i="${i}" aria-label="Colour">
+  const rows = () => tags.map((t, i) => `<div class="wrow tag-row">
+      <input type="color" class="sw" value="${safeColor(t.color)}" data-k="color" data-i="${i}" aria-label="Colour">
       <button type="button" class="icon-btn sm" data-cycle="${i}" title="Next colour" aria-label="Next colour">${icon('refresh')}</button>
       <input class="input" value="${esc(t.name)}" data-k="name" data-i="${i}" maxlength="40" aria-label="Tag name">
       <select class="input" data-k="activityId" data-i="${i}" aria-label="Logs time under"><option value="">Default focus activity</option>
@@ -150,7 +150,7 @@ function openTags() {
     title: 'Tags', wide: true,
     body: `<p class="hint">A tag groups tasks and decides where their time goes: when you ${esc(L().lockIn.toLowerCase())} on a tagged task, the timer runs under the linked activity instead of the default.</p>
       <div class="row tiny dim" style="padding:0 2px"><span style="width:92px">Colour</span><span class="grow">Name</span><span class="grow">Logs time under</span><span style="width:28px"></span></div>
-      <div id="tag-rows" class="col" style="gap:8px">${rows()}</div>
+      <div id="tag-rows" class="wrows">${rows()}</div>
       <button type="button" class="btn sm" id="tag-add" style="align-self:flex-start">${icon('plus')} Add tag</button>`,
     onMount: el => {
       const box = el.querySelector('#tag-rows');
@@ -176,8 +176,8 @@ function openColumns() {
   const st = S();
   const cols = st.columns.map(c => ({ ...c }));
   const fixed = id => id === 'today' || id === 'done';
-  const rows = () => cols.map((c, i) => `<div class="row">
-      <input type="color" class="input" value="${safeColor(c.color)}" data-k="color" data-i="${i}" aria-label="Colour">
+  const rows = () => cols.map((c, i) => `<div class="wrow">
+      <input type="color" class="sw" value="${safeColor(c.color)}" data-k="color" data-i="${i}" aria-label="Colour">
       <input class="input" value="${esc(c.name)}" data-k="name" data-i="${i}" maxlength="30" aria-label="Column name">
       <button type="button" class="icon-btn sm" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move left">${icon('up')}</button>
       <button type="button" class="icon-btn sm" data-down="${i}" ${i === cols.length - 1 ? 'disabled' : ''} aria-label="Move right">${icon('down')}</button>
@@ -185,7 +185,7 @@ function openColumns() {
   openModal({
     title: 'Columns',
     body: `<p class="hint">Rename, recolour, reorder, add or remove columns. “Today” feeds the Home tab and “Done” is what scores completed tasks, so those two stay (rename them freely). Tasks in a removed column move to the first column.</p>
-      <div id="col-rows" class="col" style="gap:8px">${rows()}</div>
+      <div id="col-rows" class="wrows">${rows()}</div>
       <button type="button" class="btn sm" id="col-add" style="align-self:flex-start">${icon('plus')} Add column</button>`,
     onMount: el => {
       const box = el.querySelector('#col-rows');

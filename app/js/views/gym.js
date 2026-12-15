@@ -11,6 +11,7 @@ import * as Gym from '../gym.js';
 import * as G from '../gymcalc.js';
 import * as Sync from '../sync.js';
 import * as fx from '../fx.js';
+import { swHtml } from '../segslide.js';
 
 const FILES = '.csv,.json,text/csv,text/plain,application/json';
 const cfg = () => S().gym;
@@ -144,7 +145,7 @@ function trackCard(e, ti, i, count, exs, draw) {
         ${count > 1 ? `<button class="icon-btn sm" data-act="gym.trackDel" data-i="${i}" title="Stop following ${esc(e.name)}" aria-label="Stop following ${esc(e.name)}">${icon('x')}</button>` : ''}
         ${i === count - 1 ? `<button class="btn sm ghost" data-act="gym.trackAdd" ${count >= exs.length ? 'disabled' : ''}>${icon('plus')} Add exercise</button>` : ''}
       </div>
-      ${ms.length > 1 ? `<div class="lt-ms" role="group" aria-label="What to plot">${ms.map(k => `<button type="button" class="${k === mk ? 'on' : ''}" data-act="gym.trackMetric" data-i="${i}" data-m="${k}" aria-pressed="${k === mk}">${METRICS[k].name}</button>`).join('')}</div>` : ''}
+      ${ms.length > 1 ? `<div class="lt-ms">${swHtml(`<div class="seg" role="group" aria-label="What to plot">${ms.map(k => `<button type="button" class="${k === mk ? 'on' : ''}" data-act="gym.trackMetric" data-i="${i}" data-m="${k}" aria-pressed="${k === mk}">${METRICS[k].name}</button>`).join('')}</div>`, 'lt-ms-' + i, { label: 'What to plot' })}</div>` : ''}
       <div class="lt-chart" style="--lc:${rgb(col[last])}">
         <div class="lt-y" aria-hidden="true"><span class="lt-unit">${unit}</span>${ticks.map(v => `<span style="bottom:${pctY(v)}%">${axis(v)}</span>`).join('')}</div>
         <div class="lt-plot">

@@ -9,6 +9,7 @@ import { ui, refresh } from '../bus.js';
 import { L, lockLabel } from '../flows.js';
 import { makeSortable } from '../drag.js';
 import { RIM_MS } from './home.js';   // used only at render time, so the two modules' cycle is safe
+import { swHtml } from '../segslide.js';
 
 const open = new Set();          // cards whose sub-tasks are expanded on the board
 /* The tag colours of the earlier versions. A new tag takes the next one
@@ -97,7 +98,7 @@ function openCard({ card = null, col = 'today', draft = null }) {
         <div class="field"><label>Estimate (min)</label><input class="input" type="number" name="est" min="0" max="6000" step="5" value="${c.est || ''}"></div>
         <div class="field"><label>Deadline</label><input class="input" type="date" name="deadline" value="${esc(c.deadline || '')}"></div>
       </div>
-      <div class="field"><label>Priority</label><div class="seg pri-seg" id="card-pri">${priUi()}</div></div>
+      <div class="field"><label>Priority</label><div class="pri-seg">${swHtml(`<div class="seg" role="group">${priUi()}</div>`, 'card-pri', { label: 'Priority' })}</div></div>
       <div class="hint" id="card-logs"></div>
       <div class="field"><label>Steps</label><div id="subs" class="col" style="gap:6px">${subsHtml()}</div>
         <div class="row"><input class="input" id="sub-new" placeholder="Add a step and press Enter" maxlength="200"><button type="button" class="btn" id="sub-add" aria-label="Add step">${icon('plus')}</button></div></div>
@@ -105,8 +106,8 @@ function openCard({ card = null, col = 'today', draft = null }) {
     onMount: el => {
       const box = el.querySelector('#subs'), inp = el.querySelector('#sub-new'), tagSel = el.elements.tagId, logs = el.querySelector('#card-logs');
       const redraw = () => { box.innerHTML = subsHtml(); };
-      const actSel = el.elements.activityId, priBox = el.querySelector('#card-pri');
-      priBox.addEventListener('click', e => { const b = e.target.closest('[data-pri]'); if (b) { pri = b.dataset.pri; priBox.innerHTML = priUi(); } });
+      const actSel = el.elements.activityId, priBox = el.querySelector('[data-sw="card-pri"]');
+      priBox.addEventListener('click', e => { const b = e.target.closest('[data-pri]'); if (b) pri = b.dataset.pri; });   // wireSegs (openModal) moves the pill
       const logHint = () => {
         const own = st.activities.find(x => x.id === actSel.value), tag = st.tags.find(t => t.id === tagSel.value);
         const linked = tag && st.activities.find(x => x.id === tag.activityId);

@@ -64,7 +64,7 @@ function editBtn(e) {
 function rowHtml(e, title) {
   const x = entryInfo(e);
   return `<div class="ss-row">
-      <button type="button" class="ss-pick${x.color ? ' tagged' : ''}" style="${x.color ? `--c:${x.color}` : ''}" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><span class="ss-pk-t">${x.meta ? `<span class="ss-pk-tag">${esc(x.meta)}</span>` : ''}<span class="ell">${esc(e.text)}</span></span></button>
+      <button type="button" class="ss-pick${x.color ? ' tint' : ''}" style="${x.color ? `--c:${x.color}` : ''}" data-act="pomo.select" data-id="${esc(e.id)}" title="${title}"><span class="ss-pk-t">${x.meta ? `<span class="tint-tag ss-pk-tag">${esc(x.meta)}</span>` : ''}<span class="ell">${esc(e.text)}</span></span></button>
       ${editBtn(e)}
       <button type="button" class="check sq" data-act="pomo.done" data-id="${esc(e.id)}" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>
       <button type="button" class="icon-btn sm ss-x" data-act="pomo.remove" data-id="${esc(e.id)}" title="Take it off this session" aria-label="Take ${esc(e.text)} off this session">${icon('x')}</button>
@@ -130,12 +130,12 @@ function wireAdd(form) {
 let pk = null;   // { ticked: Set of 'c:id' / 't:id', open: Set of group keys, q }
 function pickRow(key, text, listed, { color = '', meta = '', cls = '' } = {}) {
   const on = listed || pk.ticked.has(key);
-  return `<label class="pk-row ${cls}"${color ? ` style="--c:${safeColor(color)}"` : ''}><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} ${listed ? 'disabled' : ''}><span class="ell">${esc(text)}</span>${
+  return `<label class="pk-row ${color ? 'tint' : ''} ${cls}"${color ? ` style="--c:${safeColor(color)}"` : ''}><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} ${listed ? 'disabled' : ''}><span class="ell">${esc(text)}</span>${
     listed ? '<span class="ss-meta">In session</span>' : meta ? `<span class="ss-meta">${meta}</span>` : ''}</label>`;
 }
 function pickGroup(key, head, body, count = '', color = '') {
   const f = !!pk.q.trim(), o = f || pk.open.has(key);
-  return `<button type="button" class="pk-grp${color ? ' tagged' : ''}" style="${color ? `--c:${color}` : ''}" data-pk-open="${esc(key)}" aria-expanded="${o}" ${f ? 'disabled' : ''}>${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
+  return `<button type="button" class="pk-grp${color ? ' tint' : ''}" style="${color ? `--c:${color}` : ''}" data-pk-open="${esc(key)}" aria-expanded="${o}" ${f ? 'disabled' : ''}>${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
     <div class="pk-in" ${o ? '' : 'hidden'}>${body}</div>`;
 }
 function pickerHtml() {
@@ -207,10 +207,11 @@ function nowHtml(e, n) {
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
   // a milestone shows the tasks under it; ticking the last one finishes the milestone (pomo.done), so the session moves on
   const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];
-  return `<div class="ss-now" style="--c:${blkVar(n)}">
+  return `<div class="ss-now tint" style="--c:${x.color || 'var(--accent)'}">
       <div class="grow">
+        ${x.meta ? `<span class="tint-tag">${esc(x.meta)}</span>` : ''}
         <h4>${esc(e.text)}</h4>
-        <div class="ss-meta">${x.meta ? `${esc(x.meta)} · ` : ''}<span id="ss-spent">${fmtDur(x.ms)}</span></div>
+        <div class="ss-meta"><span id="ss-spent">${fmtDur(x.ms)}</span></div>
         ${est ? `<div class="focus-pace ss-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(est)}</span>${multHtml(x.card)}</div>` : ''}
         ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
         ${ms.length ? `<div class="ss-steps">${ms.map(t => `<button type="button" class="focus-sub ${t.done ? 'done' : ''}" data-act="${!t.done && ms.filter(y => !y.done).length === 1 ? 'pomo.done' : 'goal.taskToggle'}" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}"><span class="check sq ${t.done ? 'on' : ''}">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}</div>` : ''}

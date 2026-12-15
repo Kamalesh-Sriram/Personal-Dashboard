@@ -468,7 +468,11 @@ button.month:hover .month-s { color: var(--text); }
 .hab-why { color: var(--info); }
 .hab.iced { border-left-color: color-mix(in srgb, var(--info) 70%, transparent); }
 .hab-act .icon-btn.frz { color: var(--info); }
-.frz-chips { gap: 6px; margin-top: 10px; }
+.frz-chips { gap: 8px; }
+/* weekday chips: even round 32px buttons, the chosen days tinted in the habit's colour (--hc) */
+.dow { display: flex; flex-wrap: wrap; gap: 8px; }
+.dow button { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; color: var(--text-2); font: 600 12px/1 var(--font-mono); letter-spacing: 0; }
+.dow button.on { background: color-mix(in srgb, var(--hc) 22%, transparent); border-color: var(--hc); color: var(--hc); }
 .frz-chips .pill { cursor: pointer; }
 .frz-chips .pill:hover { color: var(--text); border-color: var(--line-2); }
 .hab-xp { display: flex; flex-direction: column; gap: 6px; font-size: 13px; min-width: 0; }

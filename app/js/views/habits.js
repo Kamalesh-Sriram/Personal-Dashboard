@@ -179,18 +179,19 @@ function openHabit(h) {
       <div class="hint">${E.HABIT_DIFF[diff].label}: +${E.HABIT_DIFF[diff].gain} XP per check-off, -${E.HABIT_DIFF[diff].loss} for a miss. Harder habits take longer to master: about ${E.HABIT_DIFF[diff].days} days at this setting.</div></div>
     <div class="field"><label>Schedule</label><div data-g="sch">${swHtml(segHtml('habit.sch', [['daily', 'Every day'], ['interval', 'Every N days'], ['weekdays', 'Chosen weekdays']], sch.type), 'habit-sch')}</div>
       ${sch.type === 'interval' ? `<div class="row" style="margin-top:8px"><span>Every</span><input class="input" type="number" min="2" max="60" id="hab-every" value="${sch.every || 2}" style="width:84px"><span>days, counted from the start date</span></div>` : ''}
-      ${sch.type === 'weekdays' ? `<div class="seg" data-g="dow" style="margin-top:8px">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${(sch.days || []).includes(d) ? 'on' : ''}" data-v="${d}">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][d]}</button>`).join('')}</div>` : ''}</div>
-    <div class="field"><label>Colour</label><div class="swatches" data-g="color">${COLORS.map(c => `<button type="button" class="swatch sm ${c === color ? 'on' : ''}" style="background:${c}" data-v="${c}" aria-label="${c}"></button>`).join('')}</div></div>`;
+      ${sch.type === 'weekdays' ? `<div class="dow" data-g="dow" style="--hc:${safeColor(color)}">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${(sch.days || []).includes(d) ? 'on' : ''}" data-v="${d}" aria-pressed="${(sch.days || []).includes(d)}">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][d]}</button>`).join('')}</div>` : ''}</div>
+    <div class="field"><label>Colour</label><div class="swatches" data-g="color">${COLORS.map(c => `<button type="button" class="swatch sm ${c === color ? 'on' : ''}" style="background:${c};color:${c}" data-v="${c}" aria-label="${c}"></button>`).join('')}</div></div>`;
   openModal({
     title: isNew ? 'New habit' : 'Edit habit', submit: isNew ? 'Add habit' : 'Save',
     left: isNew ? '' : `<button type="button" class="btn danger" data-act="habit.delete" data-id="${esc(h.id)}">${icon('trash')} Delete</button>`,
-    body: `<div class="form-row" style="grid-template-columns:84px 1fr">
+    body: `<div class="act-ed">
+      <div class="form-row" style="grid-template-columns:84px 1fr">
         <div class="field"><label>Icon (optional)</label><input class="input" name="emoji" value="${esc(cur.emoji || '')}" maxlength="4" style="text-align:center;font-size:20px"></div>
         <div class="field"><label>Habit</label><input class="input" name="name" value="${esc(cur.name)}" maxlength="60" required autofocus placeholder="e.g. Read 10 pages"></div></div>
-      <div id="hab-dyn" class="col" style="gap:14px">${body()}</div>
+      <div id="hab-dyn" class="col" style="gap:16px">${body()}</div>
       <div class="form-row"><div class="field"><label>Counts from</label><input class="input" type="date" name="startDate" value="${esc(cur.startDate || today())}" max="${today()}"></div>
         <div class="field"><label>Level XP when done (at level 1)</label><input class="input" type="number" name="lvXp" min="0" max="500" step="5" value="${cur.lvXp || 0}">
-          <div class="hint">0 means it only counts with the others. Give a habit like the gym its own level XP and it pays that toward your level every time, on top.</div></div></div>`,
+          <div class="hint">0 means it only counts with the others. Give a habit like the gym its own level XP and it pays that toward your level every time, on top.</div></div></div></div>`,
     onMount: el => {
       const dyn = el.querySelector('#hab-dyn');
       dyn.addEventListener('click', e => {
@@ -291,8 +292,8 @@ registerActions({
     if (h.history[today()] === 'rest') { E.unfreezeHabit(h.id); toast('Unfrozen', `${h.name} is due today again.`, { ms: 3000 }); return; }
     openModal({
       title: `Freeze ${E.label(h)} for today`, submit: 'Freeze today',
-      body: `<div class="field"><label for="frz-why">Reason</label>
-          <input class="input" id="frz-why" name="reason" maxlength="200" required autofocus placeholder="e.g. Down with a cold">
+      body: `<div class="act-ed"><div class="field"><label for="frz-why">Reason</label>
+          <input class="input" id="frz-why" name="reason" maxlength="200" required autofocus placeholder="e.g. Down with a cold"></div>
           <div class="row wrap frz-chips">${FREEZE_WHY.map(w => `<button type="button" class="pill" data-why="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`,
       onMount: el => el.querySelector('.frz-chips').addEventListener('click', e => {
         const b = e.target.closest('[data-why]'); if (!b) return;

@@ -20,7 +20,6 @@ const tonnes = kg => (kg >= 10000 ? (kg / 1000).toFixed(1) + ' t' : Math.round(k
 const setText = s => (s.kg > 0 ? `${G.fmtKg(s.kg)} kg × ${s.reps || 0}` : s.reps ? `${s.reps} reps` : s.sec ? `${s.sec}s` : '-');
 const ago = ts => { const d = Math.floor((Date.now() - ts) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : d < 70 ? `${Math.round(d / 7)} weeks ago` : `${Math.round(d / 30)} months ago`; };
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-const kindPill = k => `<span class="pill tiny-pill ${k === 'add' ? 'good' : k === 'deload' ? 'warn' : ''}">${k === 'add' ? 'Add weight' : k === 'deload' ? 'Back off' : k === 'time' ? 'Longer' : k === 'same' ? 'Repeat' : 'More reps'}</span>`;
 
 let wired = false, asked = false;
 function ensure() {
@@ -74,11 +73,11 @@ function coachHtml(workouts) {
   if (!n || !n.title) return `${head()}<div class="empty">Tell the dashboard your split and it will line up your next session from the last time you did it.</div>`;
   return `${head(`<span class="tiny dim">${n.slot + 1} of ${n.of} in your split</span>`)}
     <div class="coach-h"><b class="coach-t">${esc(n.title)}</b>
-      <span class="muted">${n.lastDone ? `last done ${ago(n.lastDone)}` : 'not done before'}</span></div>
+      <span class="coach-last">${n.lastDone ? `last done ${ago(n.lastDone)}` : 'not done before'}</span></div>
     <div class="coach-split" role="group" aria-label="Choose the session">${split.map((t, i) => `<button class="${i === n.slot ? 'on' : ''} ${i === n.due && n.due !== n.slot ? 'due' : ''}" data-act="gym.pick" data-i="${i}" aria-pressed="${i === n.slot}" title="${i === n.due ? 'Up next in your split' : ''}">${esc(t)}</button>`).join('')}</div>
     ${n.items.length ? `<div class="list coach-list">${n.items.map(it => `<button class="li coach-row" data-act="gym.exercise" data-key="${esc(it.key)}" ${it.key ? '' : 'disabled'}>
-        <div class="grow"><div class="row"><b class="ell">${esc(it.name)}</b>${kindPill(it.kind)}</div></div>
-        <div class="coach-do">${esc(target(it))}</div></button>`).join('')}</div>
+        <div class="grow"><div class="row"><b class="ell">${esc(it.name)}</b></div></div>
+        <div class="coach-do"><b>${esc(target(it).split(' | ')[0])}</b>${target(it).includes(' | ') ? `<span>${esc(target(it).split(' | ')[1])}</span>` : ''}</div></button>`).join('')}</div>
 `
       : `<div class="empty">No earlier workout called "${esc(n.title)}" was found, so there is nothing to build it from. Check the names in your split.</div>`}`;
 }

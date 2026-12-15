@@ -10,7 +10,7 @@ import { registerActions, runAction, openModal, closeModal, toast, confirmDialog
 import { icon } from './icons.js';
 import { rollHtml, rollIn } from './roll.js';
 import { gaugeModel, partRows, roadModel, weekModel, mixHex, rankGrad, level100Line } from './levelcalc.js';
-import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, hmToMin, clamp, safeColor } from './util.js';
+import { esc, today, addDays, fmtTimer, fmtDur, fmtMins, fmtDate, fmtClock, hmToMin, clamp, safeColor } from './util.js';
 import { ui, refresh } from './bus.js';
 import { notify, pushEvent } from './notify.js';
 import * as fx from './fx.js';
@@ -295,7 +295,7 @@ function refreshDebrief() {
 let escTimer = null;
 function escapeChallenge(a) {
   const g = S().game, wk = E.breakWeek(), until = g.notif.holdUntil || 0, holding = until > Date.now();
-  const at = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const at = ts => fmtClock(ts, S().settings.clock24 !== false);
   openModal({
     title: holding ? 'Your 15 minutes are not up yet' : 'Taking a break already?', cancel: '', say: lineText('escape'),
     body: `<div class="esc-score" style="--won:${wk.holds + wk.folds ? (wk.holds / (wk.holds + wk.folds) * 100).toFixed(1) : 50}%" title="This week, Monday to Sunday">

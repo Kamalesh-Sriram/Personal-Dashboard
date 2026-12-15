@@ -5,7 +5,7 @@ import { S, save, tombstone } from '../store.js';
 import { registerActions, openModal, closeModal, toast, confirmDialog, segHtml } from '../ui.js';
 import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
-import { esc, safeColor, today, uid, pad, fmtDate } from '../util.js';
+import { esc, safeColor, today, uid, pad, fmtDate, fmtClock } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { donut } from '../charts.js';
 import * as Fin from '../fin.js';
@@ -82,7 +82,7 @@ function balanceHtml(cur) {
   if (!b) return `<section class="card fin-bal empty"><span class="eyebrow">Balance</span><b class="fin-bal-n">-</b>
       ${active.length ? `<button class="btn sm" data-act="fin.sync">${icon('refresh')} Sync</button>` : `<button class="btn sm" data-act="fin.link">${icon('link')} Link a bank</button>`}</section>`;
   const at = new Date(b.at), when = at.toDateString() === new Date().toDateString()
-    ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : at.toLocaleDateString([], { day: 'numeric', month: 'short' });
+    ? fmtClock(at, S().settings.clock24 !== false) : at.toLocaleDateString([], { day: 'numeric', month: 'short' });
   const accts = b.accounts.map(a => ({ name: a.name || a.bank, iban: a.iban, v: a.balance.amount }));
   const pos = accts.reduce((n, a) => n + Math.max(0, a.v), 0) || 1;
   return `<section class="card fin-bal" title="Read from your bank at the last sync">

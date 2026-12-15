@@ -4,7 +4,7 @@ import * as E from '../engine.js';
 import { registerActions, runAction, openModal, confirmDialog, toast, switchHtml, segHtml } from '../ui.js';
 import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, uid, safeColor, clamp, deepClone, dayOffsetMin, fmtMinOfDay } from '../util.js';
+import { esc, today, addDays, uid, safeColor, clamp, deepClone, dayOffsetMin, fmtMinOfDay, fmtClock } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { applyTheme, ACCENTS, setBgMedia, clearBgImage, hasBgImage, DIAL_DEFAULTS } from '../theme.js';
 import { TAB_META } from './tabs.js';
@@ -116,9 +116,9 @@ function dayHtml() {
   const xpRow = (k, label, hint, min, max, step = 1) => row(label, hint, num('settings.xp.' + k, x[k], min, max, step));
   return `${focusCard()}
     <section class="card"><div class="card-h"><span class="eyebrow">Your day</span></div>
-      ${row('Productive window', `The hours you intend to be working. The rival paces himself across it, and start delay is measured from its opening. ${dayOffsetMin() ? `These hours run past midnight, so your day does too: a new day starts at ${fmtMinOfDay(dayOffsetMin(), s.clock24)}, and anything before that still counts for the day before.` : 'For a day that runs past midnight, set an end time earlier than the start, for example 07:00 to 01:00.'}`,
+      ${row('Productive window', `The hours you intend to be working. The rival paces himself across it, and start delay is measured from its opening. ${dayOffsetMin() ? `These hours run past midnight, so your day does too: a new day starts at ${fmtMinOfDay(dayOffsetMin(), s.clock24 !== false)}, and anything before that still counts for the day before.` : 'For a day that runs past midnight, set an end time earlier than the start, for example 07:00 to 01:00.'}`,
         `<div class="row"><input class="input" type="time" value="${esc(s.window.start)}" data-change="set.window" data-path="settings.window.start" aria-label="Window start"><span>to</span><input class="input" type="time" value="${esc(s.window.end)}" data-change="set.window" data-path="settings.window.end" aria-label="Window end"></div>`)}
-      ${row('24-hour clock', '', toggle('settings.clock24', s.clock24))}
+      ${row('24-hour clock', '', toggle('settings.clock24', s.clock24 !== false))}
       ${row('Empty the Done column each morning', 'Yesterday\'s finished tasks are removed from the Tasks tab at the start of each day. The day they were finished keeps the credit.', toggle('settings.autoClearDone', s.autoClearDone))}
       ${row('Target focus hours a day', 'A full day at target is what the scale is drawn against. It is a reference, not the bar you are judged by.', num('settings.targets.hours', s.targets.hours, 1, 16, 0.5))}
       ${row('Target tasks a day', '', num('settings.targets.tasks', s.targets.tasks, 0, 30))}
@@ -216,7 +216,7 @@ function notifyHtml() {
       <div class="notice ${stateCopy[0]}">${icon(ps === 'subscribed' || ps === 'granted' ? 'bell' : 'bellOff')} ${stateCopy[1]}</div>
       <div class="row wrap" style="margin-top:12px"><button class="btn primary" data-act="set.notifyEnable">${icon('bell')} ${ps === 'subscribed' ? 'Re-register this device' : 'Enable notifications'}</button>
         <button class="btn" data-act="set.notifyTest">Send a test</button></div>
-      ${ps === 'subscribed' ? (() => { const p = planStatus(), at = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      ${ps === 'subscribed' ? (() => { const p = planStatus(), at = t => fmtClock(t, S().settings.clock24 !== false);
         return `<div class="notice ${p.error ? 'bad' : ''}" style="margin-top:12px">${icon(p.error ? 'help' : 'check')} <span>${p.error ? `The day's reminders could not be scheduled: ${esc(p.error)}`
           : p.at ? `Scheduled at ${at(p.at)}: ${p.count} for the rest of today${p.next ? `, the next one at ${at(p.next)}` : ''}. They arrive with the app closed.` : 'Reminders have not been scheduled yet in this session.'}
           <button class="btn sm" data-act="set.notifyPlan" style="margin-left:6px">Schedule again</button></span></div>`; })() : ''}
@@ -256,7 +256,7 @@ function linesHtml() {
 }
 function syncHtml() {
   const sy = Sync.status(), mc = Sync.manualConfig();
-  const when = sy.lastSync ? new Date(sy.lastSync).toLocaleTimeString() : 'not yet';
+  const when = sy.lastSync ? fmtClock(sy.lastSync, S().settings.clock24 !== false) : 'not yet';
   return `<section class="card"><div class="card-h"><span class="eyebrow">Where your data lives</span></div>
       <div class="notice">${icon('shield')} Everything is stored in this browser, on this device. Nothing is sent anywhere unless you turn on sync below.</div>
       <p class="hint" style="margin-top:10px">Sync is optional. It keeps your phone and computer in step and lets notifications arrive with the app closed. It uses <b>your own</b> free Supabase project, behind your own login: the setup guide walks through it in about ten minutes.</p>
@@ -309,7 +309,7 @@ async function replaceCheck(which) {
     onMount: el => el.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { m.close(); if (b.dataset.pick === 'combine') runAction('sync.combine'); else run(); }))
   });
 }
-const pointWhen = at => new Date(at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const pointWhen = at => `${new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${fmtClock(at, S().settings.clock24 !== false)}`;
 let pointsCache = null;
 function pointsHtml() {
   if (!pointsCache) { Points.list().then(l => { pointsCache = l; refresh(); }); return '<div class="empty" style="padding:8px 0">Loading.</div>'; }

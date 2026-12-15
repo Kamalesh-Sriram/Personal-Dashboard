@@ -1,7 +1,7 @@
 /* OPS CHANNEL: the rival speaks on a secure channel. channelHtml() is a pure
    string builder (tested in Node); startTyping() types lines this page has not
    shown yet. Nothing here touches the DOM at import. */
-import { esc } from './util.js';
+import { esc, fmtClock } from './util.js';
 import { motion } from './fx.js';
 import { S } from './store.js';
 import * as E from './engine.js';
@@ -9,7 +9,7 @@ import * as E from './engine.js';
 const seen = new Set();          // line keys already shown on this page: they never type again
 const open = {};                 // where -> expanded, kept across redraws (the Home tick)
 const key = l => `${l.at}|${l.kind}`;
-const hm = at => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const hm = at => fmtClock(at, S().settings.clock24 !== false);
 
 /** The channel. `lines`: today's lines, oldest first. Collapsed shows only the line for `latestKind`. */
 export function channelHtml({ lines, latestKind, expanded, name, where = '' }) {

@@ -4,7 +4,7 @@
 import { S, save } from '../store.js';
 import { registerActions, openModal, closeModal, toast, confirmDialog, segHtml } from '../ui.js';
 import { icon } from '../icons.js';
-import { esc, fmtDur } from '../util.js';
+import { esc, fmtDur, fmtClock } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { lineChart } from '../charts.js';
 import * as Gym from '../gym.js';
@@ -347,7 +347,7 @@ export default {
     if (!d.workouts.length) return `<div class="view-h"><h2>Gym</h2></div>${setupHtml()}`;
     const exs = G.exercises(d.workouts), sum = G.summary(d.workouts), wk12 = G.weeks(d.workouts, 12), hevy = d.source === 'hevy', og = d.source === 'opengym' && d.syncedAt && d.ogRev != null;
     return `<div class="view-h"><h2>Gym</h2>
-        <span class="tiny dim">${s.busy ? esc(s.progress || 'Syncing') : (hevy || og) && d.syncedAt ? `Synced with ${hevy ? 'Hevy' : 'openGym'} ${ago(d.syncedAt) === 'today' ? 'today at ' + new Date(d.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ago(d.syncedAt)}` : `${sum.total} workouts, latest ${ago(d.workouts[d.workouts.length - 1].start)}`}</span>
+        <span class="tiny dim">${s.busy ? esc(s.progress || 'Syncing') : (hevy || og) && d.syncedAt ? `Synced with ${hevy ? 'Hevy' : 'openGym'} ${ago(d.syncedAt) === 'today' ? 'today at ' + fmtClock(d.syncedAt, S().settings.clock24 !== false) : ago(d.syncedAt)}` : `${sum.total} workouts, latest ${ago(d.workouts[d.workouts.length - 1].start)}`}</span>
         ${Sync.signedIn() && (s.configured || s.opengym) ? `<button class="btn sm ghost" data-act="gym.sync" ${s.busy ? 'disabled' : ''}>${icon('refresh')} Sync</button>` : ''}
         <label class="btn sm ghost">${icon('upload')} Import file<input type="file" accept="${FILES}" data-change="gym.file" hidden></label>
         <button class="icon-btn sm" data-act="gym.manage" title="Manage gym data" aria-label="Manage gym data">${icon('settings')}</button></div>

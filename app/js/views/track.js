@@ -17,7 +17,7 @@ import { RIM_MS } from './home.js';
    can be picked with the last swatch. */
 const COLORS = ['#FF453A', '#F26D63', '#FF6B3D', '#F2793A', '#F5A623', '#E0B25A', '#FFD93D', '#A3C94F', '#5FCB8B', '#2BF0A0', '#56CFB2', '#2BC4E0', '#6FB1F0', '#3D7BFF', '#8B7CF6', '#C58AF9', '#EE5D8C', '#C9A27A', '#9AA0A8'];
 const viewDate = () => ui.trackDate || today();
-const h24 = () => S().settings.clock24;
+const h24 = () => S().settings.clock24 !== false;
 /** Minutes into the day a session belongs to. A late day runs past 1440. */
 const minOf = (ts, date) => minOfDay(ts, date);
 const dayLen = () => 1440 + dayOffsetMin();

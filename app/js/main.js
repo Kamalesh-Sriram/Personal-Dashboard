@@ -11,7 +11,7 @@ import * as E from './engine.js';
 import { applyTheme, loadBgImage, avatarFromFile } from './theme.js';
 import { initDelegation, registerActions, runAction, toast, modalOpen, openModal } from './ui.js';
 import { icon } from './icons.js';
-import { esc, today, addDays, fmtTimer, fmtDate, pad, safeColor, scrolledPast } from './util.js';
+import { esc, today, addDays, fmtTimer, fmtDate, fmtClock, pad, safeColor, scrolledPast } from './util.js';
 import { ui, setRefresh, go } from './bus.js';
 import { VIEWS, TAB_META } from './views/index.js';
 import { focusOpen, stopAndRate } from './flows.js';
@@ -72,7 +72,7 @@ const sideOpen = () => (isDrawer() ? ui.drawer : !!S().settings.sidebarOpen);
 
 function clockText() {
   const d = new Date();
-  if (S().settings.clock24) return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  if (S().settings.clock24 !== false) return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   return `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
 }
 function renderTop() {
@@ -400,7 +400,7 @@ async function boot() {
     let done = false;
     const m = openModal({
       title: 'Which dashboard should this device use?', cancel: '',
-      body: `<p class="muted">This device has “${esc(info.local)}”. Your account already has “${esc(info.remote)}”, last updated ${esc(new Date(info.updated).toLocaleString())}.</p>
+      body: `<p class="muted">This device has “${esc(info.local)}”. Your account already has “${esc(info.remote)}”, last updated ${esc(`${new Date(info.updated).toLocaleDateString()} ${fmtClock(info.updated, S().settings.clock24 !== false)}`)}.</p>
         <p class="hint">Combine both keeps everything from each. Either of the others replaces one copy with the other; a restore point of what is replaced is kept on this device. After this, every device signed in to your account stays the same automatically.</p>`,
       footer: `<button type="button" class="btn" data-pick="local">Keep this device's</button>
         <button type="button" class="btn" data-pick="remote">Use my account's</button>

@@ -81,12 +81,12 @@ export function fmtClock(ts, h24 = true) {
   const d = new Date(ts);
   if (h24) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const h = d.getHours() % 12 || 12;
-  return `${h}:${pad(d.getMinutes())}${d.getHours() < 12 ? 'am' : 'pm'}`;
+  return `${h}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
 }
 export function fmtMinOfDay(mins, h24 = true) {
   const hh = Math.floor(mins / 60) % 24, mm = Math.round(mins % 60);
   if (h24) return `${pad(hh)}:${pad(mm)}`;
-  return `${hh % 12 || 12}:${pad(mm)}${hh < 12 ? 'am' : 'pm'}`;
+  return `${hh % 12 || 12}:${pad(mm)} ${hh < 12 ? 'AM' : 'PM'}`;
 }
 export const hmToMin = hm => { const [h, m] = String(hm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 

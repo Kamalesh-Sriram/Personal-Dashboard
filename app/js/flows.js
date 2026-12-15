@@ -583,7 +583,7 @@ export function openLevel() {
           <div class="lw-sec"><div class="lw-l">Last week<span class="meta"><i></i>7-day average</span></div>${lvWeek(lv)}</div>
         </div>
       </div>
-      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n};--lg:${roadLine(road)}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${rankGrad(r.color).c1};--rk2:${rankGrad(r.color).c2};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level ${lo}` : `levels ${lo} to ${hi}`}</span></div>`).join('')}</div></div></div>`
+      <div class="ranks"><div class="lw-l">Ranks</div><div class="road-s"><div class="road" style="--a:${road.a.toFixed(2)}%;--b:${road.b.toFixed(2)}%;--n:${road.n};--lg:${roadLine(road)}">${road.items.map(({ r, lo, hi, state }, i) => `<div class="rn ${state === 'next' ? '' : state}" style="--rk:${rankGrad(r.color).c1};--rk2:${rankGrad(r.color).c2};--i:${i}"><i></i><b>${esc(r.name)}</b><span>${lo === hi ? `level <em>${lo}</em>` : `levels <em>${lo}</em> to <em>${hi}</em>`}</span></div>`).join('')}</div></div></div>`
   });
   return m;
 }

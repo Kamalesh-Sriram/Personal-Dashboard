@@ -327,17 +327,10 @@ const findSession = d => {
 
 export default {
   render() {
-    const date = viewDate(), isToday = date === today(), run = E.runningActivity();
+    const date = viewDate(), isToday = date === today();
     return `<div class="view-h"><h2>Track</h2>
         <button class="btn sm ghost" data-act="session.new">${icon('clock')} Log time by hand</button>
         <button class="btn sm primary" data-act="activity.new">${icon('plus')} Activity</button></div>
-      ${run ? `<button class="run-bar" data-act="track.stop" style="--c:${safeColor(run.color)}" aria-label="Stop ${esc(run.name)}" title="Press anywhere to stop">
-          <span class="run-pulse" aria-hidden="true"></span>
-          ${run.emoji ? `<span class="tile-e">${esc(run.emoji)}</span>` : ''}
-          <span class="run-main"><span class="run-k">Running</span><b class="run-n ell">${esc(run.name)}</b>
-            <span class="run-s ell">Started ${fmtClock(run.lastStart, h24())}${E.runningTaskName(run) ? ' · ' + esc(E.runningTaskName(run)) : ''}</span></span>
-          <span class="run-side"><b class="num run-t" data-live-run>${fmtTimer(Date.now() - run.lastStart)}</b>
-            <span class="run-hint">Press anywhere to stop</span></span></button>` : ''}
       <div class="track">
         <section class="card" id="track-tiles">${tilesHtml()}</section>
         <section class="card"><div class="card-h"><span class="eyebrow">${isToday ? 'Today' : fmtDate(date)} · 24 hours</span>
@@ -362,8 +355,6 @@ export default {
     const on = viewDate() === today() && !!run;
     root.querySelectorAll('.fl-bar').forEach(b => b.classList.toggle('live', on));
     root.querySelectorAll('[data-live-act]').forEach(el => { const a = S().activities.find(x => x.id === el.dataset.liveAct); if (a) el.textContent = fmtTimer(E.actMsOn(a, today())); });
-    const rb = root.querySelector('[data-live-run]');
-    if (rb && run) rb.textContent = fmtTimer(Date.now() - run.lastStart);
     // the ring is refreshed every 20 seconds, but never while it is still drawing itself in
     if (viewDate() === today() && new Date().getSeconds() % 20 === 0 && Date.now() - ringDrawnAt > 4000) { const r = root.querySelector('#track-ring'); if (r && !r.matches(':hover')) r.innerHTML = ringHtmlFor(today()); }
     paintFocus(root); if (on) flWake();   // after any redraw of the ring above, so a new bar is drawn at once

@@ -165,7 +165,7 @@ export function glide(root, before, { hold = 0, fresh = true } = {}) {
 }
 
 /* ── a tab opening: its panels rise into place one after another ── */
-const BLOCKS = '.card, .hud-cell, .kcol, .hab, .run-bar, .view-h, .set-tabs, .month-card';
+const BLOCKS = '.card, .hud-cell, .kcol, .hab, .view-h, .set-tabs, .month-card';
 let enterTimer = 0, enterUntil = 0;
 /** True while the tab on screen is still making its entrance. */
 export const entering = () => performance.now() < enterUntil;

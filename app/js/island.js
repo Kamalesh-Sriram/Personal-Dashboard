@@ -9,7 +9,7 @@
    beside it (`.orb-time`); the timer window grows from that readout instead. */
 import { S } from './store.js';
 import * as E from './engine.js';
-import { esc, fmtTimer } from './util.js';
+import { esc, fmtTimer, safeColor } from './util.js';
 import { icon } from './icons.js';
 import { registerActions, runAction, modalOpen } from './ui.js';
 import * as fx from './fx.js';
@@ -32,7 +32,8 @@ let opened = false, held = null;
 
 const running = () => E.runningActivity();
 const onHome = () => ui.tab === 'home';
-const mode = () => (onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : '');
+const onTrack = () => ui.tab === 'track';   // Track: the running activity opens the island by itself (no ribbon); messages still wait for the orb
+const mode = () => (onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : onTrack() && running() ? 'run' : '');
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
@@ -42,6 +43,7 @@ function box(m, a) {
       ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
       <button class="isl-x" data-act="island.dismiss" aria-label="Dismiss the message">${icon('x')}</button>`;
   }
+  if (onTrack()) return `<span class="isl-n act" aria-hidden="true" style="--c:${safeColor(a.color)}">${esc(a.name)}</span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b><button class="isl-go" data-act="track.stop">Stop</button>`;
   return `<span class="isl-n" aria-hidden="true">${esc(E.runningTaskName(a) || a.name)}</span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>`;      // the task (or activity) at the top of the page, then the time; Stop is in the timer window
 }
 
@@ -54,7 +56,7 @@ export function sync() {
   Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
   Orb.setAnimated(animates());   // motion can change without the accent changing
   const m = mode(), a = running();
-  const key = m === 'msg' ? 'm' + msg.id : m === 'run' ? `r${a.id}|${a.runCardId || ''}|${a.runTaskId || ''}|${a.runBlk || ''}` : '';
+  const key = m === 'msg' ? 'm' + msg.id : m === 'run' ? `r${a.id}|${a.runCardId || ''}|${a.runTaskId || ''}|${a.runBlk || ''}|${onTrack()}` : '';
   if (key !== w.dataset.key) {
     w.dataset.key = key;
     Orb.setMood('');
@@ -118,7 +120,7 @@ export function follow(ms) {
 export function tick() {
   const a = running();
   document.querySelectorAll('#isl .isl-c, #top .orb-time b').forEach(c => { if (a) c.textContent = fmtTimer(Date.now() - a.lastStart); });
-  if ((!!a && !onHome()) !== !!document.querySelector('#top .orb-time')) readout();
+  if ((!!a && !onHome() && !onTrack()) !== !!document.querySelector('#top .orb-time')) readout();
   if (mode() !== ($('islw')?.dataset.mode || '')) sync();                 // a timer started or stopped without a redraw
 }
 const animates = () => fx.motion() !== 'off';
@@ -127,7 +129,7 @@ const animates = () => fx.motion() !== 'off';
 export function readout() {
   const slot = document.querySelector('#top .orb-slot'); if (!slot) return;
   const a = running(), t = slot.querySelector('.orb-time');
-  if (!a || onHome()) { t?.remove(); return; }
+  if (!a || onHome() || onTrack()) { t?.remove(); return; }   // on Track the island carries the time
   const task = E.runningTaskName(a), label = `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`;
   if (!t) slot.insertAdjacentHTML('beforeend', `<button type="button" class="orb-time" data-act="focus.show" aria-label="${esc(label)}"><b>${fmtTimer(Date.now() - a.lastStart)}</b></button>`);
   else if (t.getAttribute('aria-label') !== label) t.setAttribute('aria-label', label);

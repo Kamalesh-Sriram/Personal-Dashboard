@@ -748,6 +748,7 @@ html:has(#focus.open) { overflow: hidden; }
 .isl-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px var(--font-sans); color: var(--text); transition: opacity 120ms ease-out; }
 .isl.name-off .isl-n { opacity: 0; }
 .isl.compact .isl-n { display: none; }
+.isl-n.act { color: color-mix(in srgb, var(--c) 82%, #fff); }   /* the activity's colour, as the tint's name (.tint-tag) */
 .isl-c { margin-left: auto; font: 600 20px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 16px var(--accent-glow); }
 
 /* a small voice: five bars that move like speech while a message arrives, breathe slowly after it, and keep a calm rhythm while a timer runs */

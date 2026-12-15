@@ -125,6 +125,26 @@ function missionHtml() {
     <div class="sep"></div>`;
 }
 const TOP_TASKS = 3;
+/* Picking a task: a lit frame slides from the row that was picked to the new one (300ms, gone by 340ms, from wherever a frame in flight has got
+   to), and the new row lights as it lands. Only the click starts it, so a redraw never plays it again; a redraw mid-slide simply
+   drops the frame and shows the rows at rest. */
+function glideSel(from, to) {
+  const list = to && to.parentElement;
+  if (!from || from === to || !list || fx.motion() === 'off') return;
+  const z = fx.zoom(), L = list.getBoundingClientRect(), old = list.querySelector('.sel-glide');
+  const at = (old || from).getBoundingClientRect(), color = getComputedStyle(old || from).getPropertyValue(old ? 'color' : '--c').trim();
+  const g = old || document.createElement('i');
+  g.getAnimations().forEach(a => a.cancel());
+  if (!old) { g.className = 'sel-glide'; g.setAttribute('aria-hidden', 'true'); list.append(g); }
+  list.querySelectorAll('.task.land').forEach(t => t.classList.remove('land'));
+  to.classList.add('land');
+  const box = r => ({ transform: `translate(${((r.left - L.left) / z).toFixed(2)}px, ${((r.top - L.top) / z).toFixed(2)}px)`, width: `${(r.width / z).toFixed(2)}px`, height: `${(r.height / z).toFixed(2)}px` });
+  const end = to.getBoundingClientRect();
+  g.style.borderRadius = getComputedStyle(to).borderRadius;
+  g.animate([{ ...box(at), color }, { ...box(end), color: getComputedStyle(to).getPropertyValue('--c').trim() }], { duration: 300, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'forwards' });
+  g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 340, fill: 'forwards' })   // it lands, then hands over to the row
+    .onfinish = () => { g.remove(); to.classList.remove('land'); };
+}
 const selLine = sel => sel ? `${esc(sel.text.slice(0, 60))} · ${esc(E.label(E.activityForCard(sel)))}` : esc(E.label(E.focusActivity()));
 function lockHtml() {
   const st = S(), cards = st.cards.today || [];
@@ -369,7 +389,9 @@ registerActions({
     ui.selCard = d.id; fx.sound('lift');
     const card = (S().cards.today || []).find(c => c.id === d.id), host = document.getElementById('home-lock'), line = host && host.querySelector('.lock-row:not(.running) .lockin-s');
     if (!card || !host) { refresh(); return; }
-    host.querySelectorAll('.task').forEach(t => { const on = t.dataset.id === d.id; t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on); });
+    const was = host.querySelector('.task.sel'), to = host.querySelector(`.task[data-id="${CSS.escape(d.id)}"]`);
+    glideSel(was, to);
+    host.querySelectorAll('.task').forEach(t => { const on = t === to; t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on); });
     if (!line) return;   // a timer is running: the key says so, and the choice only waits
     const old = line.querySelector('.ls:not(.out)'), html = selLine(card);
     if (old && old.innerHTML === html) return;

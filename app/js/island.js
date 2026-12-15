@@ -3,7 +3,10 @@
    One orb, mounted once in index.html (outside the re-rendered view and the re-rendered top bar). It rests on the empty
    `.orb-slot` the top bar leaves for it, and travels into the island's left end when the island opens. The island has two
    modes: the assistant speaking (a sentence, "Start it" when it names a task) and a timer running (what and for how long).
-   The focus window (#focus) is clipped to the island's rectangle and grows to full size; hiding it springs back. */
+   The focus window (#focus) is clipped to the island's rectangle and grows to full size; hiding it springs back.
+
+   The island is Home only. On every other tab the orb stays in the top bar, and while a timer runs a small time readout sits
+   beside it (`.orb-time`); the timer window grows from that readout instead. */
 import { S } from './store.js';
 import * as E from './engine.js';
 import { esc, fmtTimer } from './util.js';
@@ -12,19 +15,22 @@ import { registerActions, runAction, modalOpen } from './ui.js';
 import * as fx from './fx.js';
 import * as Orb from './orb.js';
 import { messages, msgLifeMs } from './assistant.js';
+import { ui } from './bus.js';
+import { scrolledPast } from './util.js';
 
 const $ = id => document.getElementById(id);
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';      // the island opening, and the timer window growing out of it
 const SPR = Orb.springEase();                       // shared with the Home switch (--spring)
 const HIDE = Orb.springEase(0.38, 48, 700, 60);     // the timer window going back: stiffer, still overdamped, settles in 380ms
-const COMPACT_AT = 40, MIN_W = 280, MAX_W = 720;
+const MIN_W = 280, MAX_W = 720;
 const ORB_SCALE = 0.78;           // on the island, so its glow clears the rounded border
 const WORD_MS = 40, WORD_IN = 220;
 
 let msg = null, said = 0, msgId = 0, hideT = 0;
 
 const running = () => E.runningActivity();
-const mode = () => (msg ? 'msg' : running() ? 'run' : '');
+const onHome = () => ui.tab === 'home';
+const mode = () => (!onHome() ? '' : msg ? 'msg' : running() ? 'run' : '');
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
@@ -41,6 +47,7 @@ function box(m, a) {
 export function sync() {
   const w = $('islw'), isl = $('isl');
   if (!w || !isl) return;
+  readout();
   Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
   Orb.setAnimated(animates());   // motion can change without the accent changing
   const m = mode(), a = running();
@@ -58,6 +65,7 @@ export function sync() {
       if (m === 'msg') { const n = msg.text.split(' ').length; Orb.speak(n, WORD_MS, WORD_IN); arm((n - 1) * WORD_MS + WORD_IN); }   // the orb speaks while the words arrive
     }
   }
+  if (!onHome()) Orb.setMood(a ? 'run' : '');                                  // the time sits in the top bar: the orb breathes beside it
   w.dataset.mode = m;
   const run = m === 'run', was = w.classList.contains('open');
   isl.classList.toggle('run', run);
@@ -70,7 +78,7 @@ export function sync() {
 /* ── the island's width: it fits what it holds (280 to 720px) and grows or shrinks to it; a timer alone is compact once the page is scrolled ──
    Measured with the width left to the content, then set as a number so CSS can transition it. */
 let compact = false;
-const wantCompact = () => !!$('isl')?.classList.contains('run') && scrollY > COMPACT_AT;
+const wantCompact = () => !!$('isl')?.classList.contains('run') && scrolledPast(compact, scrollY);   // with a dead band (util.js), so it cannot flap at the threshold
 const NAME_MS = 120;              // the name fades out before the island narrows, and in after it has grown back
 let nameT = 0, faded = false;
 function fit(instant) {
@@ -96,18 +104,29 @@ function fit(instant) {
 }
 /** The orb rides the island's left end while the island changes width (it is drawn from the live slot, so no transition of its own). */
 let followT = 0;
-function follow(ms) {
+export function follow(ms) {
   followT = performance.now() + ms;
   const step = () => { place('snap'); if (performance.now() < followT) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 /** Once a second: only the running time moves. */
 export function tick() {
-  const a = running(), c = document.querySelector('#isl .isl-c');
-  if (c && a) c.textContent = fmtTimer(Date.now() - a.lastStart);
+  const a = running();
+  document.querySelectorAll('#isl .isl-c, #top .orb-time b').forEach(c => { if (a) c.textContent = fmtTimer(Date.now() - a.lastStart); });
+  if ((!!a && !onHome()) !== !!document.querySelector('#top .orb-time')) readout();
   if (mode() !== ($('islw')?.dataset.mode || '')) sync();                 // a timer started or stopped without a redraw
 }
 const animates = () => fx.motion() !== 'off';
+
+/** The time beside the orb in the top bar: there while a timer runs on any tab but Home. The bar is redrawn from scratch, so this puts it back. */
+export function readout() {
+  const slot = document.querySelector('#top .orb-slot'); if (!slot) return;
+  const a = running(), t = slot.querySelector('.orb-time');
+  if (!a || onHome()) { t?.remove(); return; }
+  const task = E.runningTaskName(a), label = `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`;
+  if (!t) slot.insertAdjacentHTML('beforeend', `<button type="button" class="orb-time" data-act="focus.show" aria-label="${esc(label)}"><b>${fmtTimer(Date.now() - a.lastStart)}</b></button>`);
+  else if (t.getAttribute('aria-label') !== label) t.setAttribute('aria-label', label);
+}
 
 /* ── placing the one orb: the top bar's slot when quiet, the island's left end when it speaks ──
    Both rects are measured in screen pixels, and the page is drawn at a CSS zoom, so the offset is divided by it. */
@@ -130,6 +149,7 @@ function say() {
   const list = messages();
   const m = list.length ? list[said++ % list.length] : { text: 'You are all caught up. Nothing needs you right now.', card: null };
   msg = { ...m, id: ++msgId };
+  if (!onHome()) { const n = msg.text.split(' ').length; Orb.speak(n, WORD_MS, WORD_IN); arm((n - 1) * WORD_MS + WORD_IN); }   // elsewhere only the orb speaks; Home shows the words
   sync();
 }
 const dismiss = () => { clearTimeout(lifeT); msg = null; sync(); };
@@ -145,10 +165,12 @@ function arm(lead = 0) {
 const FULL = 'inset(0px 0px 0px 0px round 0px)';
 /** The island's rectangle as a clip-path on the layer (which covers the screen). Screen pixels divided by the zoom. */
 function islInset(L) {
-  const r = $('isl').getBoundingClientRect(), b = L.getBoundingClientRect(), z = fx.zoom(), p = v => (v / z).toFixed(1) + 'px';
-  return `inset(${p(r.top - b.top)} ${p(b.right - r.right)} ${p(b.bottom - r.bottom)} ${p(r.left - b.left)} round 26px)`;
+  const o = origin(), r = o.getBoundingClientRect(), b = L.getBoundingClientRect(), z = fx.zoom(), p = v => (v / z).toFixed(1) + 'px';
+  return `inset(${p(r.top - b.top)} ${p(b.right - r.right)} ${p(b.bottom - r.bottom)} ${p(r.left - b.left)} round ${o.id === 'isl' ? 26 : 14}px)`;
 }
-const islandOn = () => { const r = $('isl')?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0 && !!running(); };
+/** What the timer window grows from: the island on Home, else the time beside the orb in the top bar. */
+const origin = () => { const i = $('isl'), r = i?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 && $('islw').classList.contains('open') ? i : document.querySelector('#top .orb-time'); };
+const islandOn = () => { const r = origin()?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0 && !!running(); };
 export function openWindow(L) {
   sync();                                                     // the island is in timer mode before the window is measured
   clearTimeout(hideT);
@@ -174,11 +196,11 @@ export function hideWindow(L, fade = false) {
   L.style.transition = `clip-path ${HIDE.ms}ms ${HIDE.ease}`;
   L.style.clipPath = islInset(L);                             // measured now, wherever the page is scrolled
   hideT = setTimeout(end, HIDE.ms + 40);
-  $('isl').focus({ preventScroll: true });
+  origin()?.focus({ preventScroll: true });
 }
 
 registerActions({
-  'orb.press': () => say(),
+  'orb.press': () => { if (onHome()) say(); else if (running()) runAction('focus.show'); else say(); },   // off Home the island stays shut: a message only moves the orb (and waits for Home)
   'island.dismiss': dismiss,
   'island.go': () => {
     const id = msg && msg.card, f = id && E.findCard(id);
@@ -203,7 +225,7 @@ export function mount() {
     root.style.setProperty('--topstack-h', $('topstack').offsetHeight + 'px'); place('keep'); };
   new ResizeObserver(measure).observe($('topstack'));
   addEventListener('resize', () => { fit(true); place('keep'); });
-  addEventListener('scroll', () => { const c = wantCompact(); if (faded ? !c : c !== compact) fit(false); }, { passive: true });
+  addEventListener('scroll', () => { const c = wantCompact(); if (faded ? !c : c !== compact) fit(false); }, { passive: true });   // the strip's tuck (main.js) uses the same dead band
   const isl = $('isl');
   isl.addEventListener('pointerenter', () => clearTimeout(lifeT));
   isl.addEventListener('focusin', () => clearTimeout(lifeT));

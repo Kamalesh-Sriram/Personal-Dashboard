@@ -12,7 +12,8 @@ export function arcPath(cx, cy, r, a0, a1) {
 
 const fin = v => (Number.isFinite(v) ? v : 0);
 const stop = (o, c) => `<stop offset="${o}" style="stop-color:${c}"/>`;
-const DIAL_STOPS = stop('.08', 'var(--accent)') + stop('.92', 'oklch(from var(--accent) max(l, .68) max(c, .17) calc(h + 140))');
+// the mockup's ring: cyan-blue at the start, the accent across the top, hot pink at the end (by hue, so it follows the theme)
+const DIAL_STOPS = stop('0', 'oklch(from var(--accent) .82 .14 calc(h - 80))') + stop('.5', 'var(--accent)') + stop('1', 'oklch(from var(--accent) .70 .25 calc(h + 60))');
 /** The efficacy dial: a 180 degree half ring (viewBox 220 wide), the XP dial's gradient, a white tip, ticks every 10%.
  *  --v (0..1) is the set value and --h the hover preview; openEfficacy in flows.js moves them. */
 export function effDial(value, id = 'e') {
@@ -60,7 +61,6 @@ export function duelDial({ you, shadow, pace, dayFrac, showShadow = true, rest =
     parts += `<circle cx="${x}" cy="${y}" r="${(.5 + rnd() * .9).toFixed(2)}" style="--dx:${(rnd() * 6 - 3).toFixed(1)}px;--dy:${(rnd() * 6 - 3).toFixed(1)}px;animation-duration:${(2.5 + rnd() * 3).toFixed(1)}s;animation-delay:-${(rnd() * 5).toFixed(1)}s"/>`;
   }
   const xpStroke = rest ? 'var(--info)' : `url(#a${id})`;   // the theme gradient, ahead or behind (the vs row says which)
-  // two stops, clearly different hues: the accent, then a lifted colour 140 degrees on (cyan to pink at the default theme)
   let rival = '';
   if (showShadow) {
     // The arcs are the full sweep with a dash of --v (0..1) and the notch is turned to --v, so a changed value

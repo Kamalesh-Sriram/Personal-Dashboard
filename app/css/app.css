@@ -55,7 +55,7 @@ a { color: var(--accent-text); }
   background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent), color-mix(in srgb, #000 var(--glass), transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / .04));
   border-top-color: color-mix(in srgb, var(--accent) 35%, rgb(255 255 255 / .32));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 25%, transparent), 0 0 14px -8px color-mix(in srgb, var(--accent) 40%, transparent), 0 24px 48px -24px rgb(0 0 0 / .9);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 25%, transparent), 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent), var(--glow-low);
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
 }
@@ -93,7 +93,7 @@ a { color: var(--accent-text); }
 .nav-item:hover { background: rgb(255 255 255 / .04); color: var(--text); }
 /* the chosen tab: a dark raised pill with a lit rail on the edge, its icon in the accent and glowing */
 .nav-item.on { background: linear-gradient(180deg, var(--card-3), var(--card-2)); color: var(--text); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 1px 2px rgb(0 0 0 / .5); }
-.nav-item.on::before { content: ''; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.nav-item.on::before { content: ''; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: 0 0 4px var(--accent); }
 .nav-item.on .nav-ico { color: var(--accent); }
 .nav-item.on .nav-ico svg { filter: drop-shadow(0 0 6px var(--accent)); }
 .nav-ico { flex: none; width: 22px; height: 22px; display: grid; place-items: center; }
@@ -161,10 +161,9 @@ a { color: var(--accent-text); }
 .top-actions { display: flex; gap: 6px; }
 
 /* the war mode row: a compact tab hanging from the top bar, overlapping the bar's bottom hairline by 1px, hairline on its sides and bottom (the bar's own line runs under it). Sized to its content, 560px at most; the 3px progress line runs just above its bottom edge.
-   Past 40px of scroll it tucks up into the bar (slides up by its own height and fades, the row collapsing in step so the island follows) and comes back the same way. */
-#strip { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 280ms cubic-bezier(0.23, 1, 0.32, 1); }
-#strip.tucked { grid-template-rows: 0fr; transition-duration: 240ms; }
-.strip-clip { min-height: 0; }
+   Past 64px of scroll it tucks up into the bar (slides up by its own height and fades) and comes back below 16px. The row always keeps its height, so the page never changes length as it moves
+   (a changing length moved scrollY, which flipped the state back: the flicker). The island under it rises by --tuck with a transform instead. */
+#strip.tucked ~ .isl-wrap { transform: translateY(calc(-1 * var(--tuck, 0px))); }
 /* the full-width boxes let clicks through to the page scrolled under them; only the pill and tab take them */
 #strip, .isl-wrap { pointer-events: none; }
 .top, .strip, .isl { pointer-events: auto; }
@@ -172,7 +171,7 @@ a { color: var(--accent-text); }
   transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), opacity 280ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
 #strip.tucked .strip { transform: translateY(-100%); opacity: 0; visibility: hidden; transition-duration: 240ms, 240ms, 0s; transition-delay: 0s, 0s, 240ms; }
 #top.stuck + #strip .strip { background: rgb(4 5 7 / .9); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
-@media (prefers-reduced-motion: reduce) { #strip { transition: none !important; } .strip, #strip.tucked .strip { transform: none !important; transition: opacity 150ms linear, visibility 0s !important; } #strip.tucked .strip { transition-delay: 0s, 150ms !important; } }
+@media (prefers-reduced-motion: reduce) { #strip.tucked ~ .isl-wrap { transition: none; } .strip, #strip.tucked .strip { transform: none !important; transition: opacity 150ms linear, visibility 0s !important; } #strip.tucked .strip { transition-delay: 0s, 150ms !important; } }
 .st-n { font: 600 13px/1 var(--font-sans); color: var(--accent); }
 .st-d, .st-m, .st-l { font: 500 12px/1 var(--font-mono); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st-d b, .st-m b, .st-l b { font-weight: 600; color: var(--text); }
@@ -223,8 +222,8 @@ a { color: var(--accent-text); }
 .btn:hover { background: var(--card-3); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 /* Primary actions are tinted glass with a lit edge, never a solid block. */
-.btn.primary { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 16px -6px var(--accent-glow); }
-.btn.primary:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: 0 0 20px -4px var(--accent-glow); }
+.btn.primary { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 var(--glow-r) var(--glow-s) var(--accent-glow); }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
 .btn.ghost:hover { background: var(--card-2); color: var(--text); }
 .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: transparent; }
@@ -303,7 +302,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .modal-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: max(16px, calc(env(safe-area-inset-top) + 8px)) 16px 16px; background: rgba(0, 0, 0, .55); overflow-y: auto; }
 .modal {
   width: min(560px, 100%); max-height: calc(100dvh / var(--zoom) - 32px); display: flex; flex-direction: column;
-  background: var(--card); border: 1px solid var(--line-2); border-radius: var(--r-card); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7);
+  background: var(--card); border: 1px solid var(--line-2); border-radius: var(--r-card); box-shadow: 0 var(--glow-low-y) var(--glow-low-r) var(--glow-low-s) rgba(0, 0, 0, .7);
 }
 .modal.wide { width: min(820px, 100%); }
 .modal-h { display: flex; align-items: center; gap: 12px; padding: 18px 20px 6px; }
@@ -564,7 +563,7 @@ html:has(#focus.open) { overflow: hidden; }
 
 /* dragging: the lifted copy, and the slot it left behind */
 .drag-ghost { position: fixed !important; z-index: 500; margin: 0 !important; pointer-events: none; opacity: .97; will-change: transform; transition: none !important; animation: none !important;
-  box-shadow: 0 24px 52px -14px rgba(0, 0, 0, .7), 0 0 0 1px var(--line-2), 0 0 28px -10px var(--accent-glow) !important; }
+  box-shadow: 0 var(--glow-low-y) var(--glow-low-r) var(--glow-low-s) rgba(0, 0, 0, .7), 0 0 0 1px var(--line-2), 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow) !important; }
 .drag-src { opacity: .3 !important; outline: 1.5px dashed var(--line-2); outline-offset: -1px; box-shadow: none !important; }
 .drag-src > * { visibility: hidden; }
 .dragging-on, .dragging-on * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
@@ -665,7 +664,16 @@ html:has(#focus.open) { overflow: hidden; }
 
 /* ══ the assistant orb and the island (every tab) ══ */
 /* the top bar leaves this empty slot between the name and the clock; the one orb rests on it */
-.orb-slot { flex: none; width: 44px; height: 32px; margin: 0 auto; }
+.orb-slot { position: relative; flex: none; width: 44px; height: 32px; margin: 0 auto; }
+/* off Home, while a timer runs: the time beside the orb, like the island's compact mode; it opens the timer window */
+.orb-time { position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); height: 30px; padding: 0 12px; border-radius: 15px; cursor: pointer; white-space: nowrap; color: var(--text);
+  background: linear-gradient(180deg, rgb(255 255 255 / .05), transparent), #000; border: 1px solid color-mix(in srgb, var(--accent) 38%, rgb(255 255 255 / .05));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 var(--glow-r) var(--glow-s) var(--accent-glow); transition: border-color .15s, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.orb-time b { font: 600 15px var(--font-mono); font-variant-numeric: tabular-nums; text-shadow: 0 0 12px var(--accent-glow); }
+.orb-time:active { transform: translateY(-50%) scale(.97); }
+.orb-time:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) { .orb-time:hover { border-color: color-mix(in srgb, var(--accent) 70%, transparent); } }
+@media (max-width: 760px) { .orb-time { left: auto; right: calc(100% + 8px); } }
 @media (max-width: 760px) { .orb-slot { margin: 0 0 0 auto; } }
 /* on a wide screen it sits on the window's exact middle (the island and campaign strip too), whatever the sidebar, name and clock measure */
 @media (min-width: 1101px) { .isl, .strip { left: calc(-1 * var(--cx, 0px)); } .isl { max-width: min(720px, calc(100% - 2 * var(--cx, 0px))); } .orb-slot { position: absolute; left: calc(50% - var(--cx, 0px)); top: calc(50% + 2px); margin: -16px 0 0 -22px; } }
@@ -684,16 +692,16 @@ html:has(#focus.open) { overflow: hidden; }
 .orb:has(.orb-hit:active) canvas { transform: scale(.95); }
 
 /* the island: a thin bar under the top bar. Opening it pushes the page down. */
-.isl-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+.isl-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 420ms cubic-bezier(0.32, 0.72, 0, 1), transform 280ms cubic-bezier(0.23, 1, 0.32, 1); }
 .isl-wrap.open { grid-template-rows: 1fr; }
-.isl-wrap:not(.open) { transition-duration: 260ms; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+.isl-wrap:not(.open) { transition: grid-template-rows 260ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.23, 1, 0.32, 1); }
 .isl-clip { min-height: 0; overflow: hidden; padding: 0 max(clamp(14px, 3vw, 32px), env(safe-area-inset-right)) 0 max(clamp(14px, 3vw, 32px), env(safe-area-inset-left)); }
-.isl-pad { padding: 18px 0 8px; transition: padding 260ms ease-out; }
-.isl-wrap:has(.isl.compact) .isl-pad { padding: 10px 0 6px; }
+.isl-pad { padding: 18px 0 14px; }   /* the bottom holds the whole halo (about 8px): the clip box above this must not cut it */
 .isl { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; min-width: 0; max-width: min(720px, 100%); margin: 0 auto; padding: 6px 14px; border-radius: 26px;
   background: linear-gradient(180deg, rgb(255 255 255 / .05), transparent), #000; border: 1px solid color-mix(in srgb, var(--accent) 38%, rgb(255 255 255 / .05));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 22px -8px var(--accent-glow); opacity: 0; transition: width 260ms ease-out, min-height 260ms ease-out, padding 260ms ease-out, opacity 180ms ease-out, border-color .15s; }
-.isl.compact { min-height: 44px; padding: 4px 14px 4px 10px; }
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); opacity: 0; transition: width 260ms ease-out, min-height 260ms ease-out, padding 260ms ease-out, opacity 180ms ease-out, border-color .15s, margin-bottom 260ms ease-out, transform 260ms ease-out; }
+/* compact: 4px shorter (the boxes are content-sized: 54 against 50), lifted 8px, with 4px of margin under it, so the box the page is laid out around is the same height either way */
+.isl.compact { min-height: 44px; padding: 4px 14px 4px 10px; margin-bottom: 4px; transform: translateY(-8px); }
 .isl-wrap.open .isl { opacity: 1; }
 .isl:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .isl-orb { flex: none; width: 40px; height: 40px; }

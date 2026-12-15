@@ -31,6 +31,13 @@
   --bg-dim: 0.6;
   --bg-blur: 0px;
   --glass: 78%;
+
+  /* Glows hug the edge: a short blur with the spread pulled in, so no glow reaches more than about 8px past a window, card or row.
+     Outer glow: 0 0 var(--glow-r) var(--glow-s) colour (the -lg pair for the larger windows). Lower glow: the drop under raised things. */
+  --glow-r: 8px; --glow-s: -3px;
+  --glow-r-lg: 12px; --glow-s-lg: -4px;
+  --glow-low-y: 4px; --glow-low-r: 12px; --glow-low-s: -8px;
+  --glow-low: 0 var(--glow-low-y) var(--glow-low-r) var(--glow-low-s) rgb(0 0 0 / .9);
 }
 
 /* Classic: the faces used by versions 1 to 4. These three load from Google
@@ -72,7 +79,7 @@
   --accent-text: var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 50%, transparent);
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.7);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 var(--glow-low-y) var(--glow-low-r) var(--glow-low-s) rgba(0, 0, 0, 0.7);
   --glow: 9%;
   --grid: color-mix(in srgb, var(--accent) 5%, transparent);
   /* translucent, so the backdrop glow shows through every panel */
@@ -100,7 +107,7 @@
   --accent-text: color-mix(in oklab, var(--accent) 58%, #000);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
-  --shadow: 0 1px 2px rgba(20, 20, 15, 0.05), 0 14px 30px -22px rgba(20, 20, 15, 0.35);
+  --shadow: 0 1px 2px rgba(20, 20, 15, 0.05), 0 var(--glow-low-y) var(--glow-low-r) var(--glow-low-s) rgba(20, 20, 15, 0.35);
   --glow: 12%;
   --grid: transparent;
   /* the Pomodoro ring, darkened to hold 3:1 on these pale surfaces */
@@ -131,7 +138,7 @@
   --accent-text: var(--accent);
   --accent-soft: rgba(255, 59, 48, 0.13);
   --accent-glow: rgba(255, 59, 48, 0.5);
-  --shadow: 0 0 0 1px rgba(255, 59, 48, 0.04), 0 14px 34px -20px rgba(0, 0, 0, 0.9);
+  --shadow: 0 0 0 1px rgba(255, 59, 48, 0.04), 0 var(--glow-low-y) var(--glow-low-r) var(--glow-low-s) rgba(0, 0, 0, 0.9);
   --glow: 10%;
   --grid: rgba(255, 59, 48, 0.045);
   --card-grad: linear-gradient(140deg, color-mix(in srgb, var(--card) 88%, transparent), color-mix(in srgb, var(--card) 55%, transparent));

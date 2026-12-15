@@ -86,7 +86,7 @@ export function defaultSettings() {
     sound: { on: true, volume: 40 },
     shopKinds: ['Groceries', 'Products'],   // the lists the Shopping tab is divided into
     haptics: true,              // a short vibration on a tick, where the device has one
-    bg: { on: false, dim: 60, blur: 0, glass: 78 },
+    bg: { on: false, dim: 60, blur: 0, glass: 100 },
     sidebar: 'rail',            // rail | hidden
     sidebarOpen: false,
     tabs: { order: [...ALL_TABS], hidden: [] },

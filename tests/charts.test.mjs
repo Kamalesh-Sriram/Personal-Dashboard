@@ -26,13 +26,6 @@ test('duelDial keeps the theme gradient on the XP arc, behind or not; blue only 
   assert.match(dial({ you: 80, pace: 60, id: 'q' }), /class="xparc"[^>]*stroke="url\(#aq\)"/);
 });
 
-test('duelDial: the XP gradient has two stops, the accent then a lifted colour 140 degrees on, across the arc', () => {
-  const m = dial({ id: 'g' }).match(/<linearGradient id="ag" x1="0" y1="0" x2="1" y2="0">(.*?)<\/linearGradient>/);
-  assert.ok(m);
-  assert.equal((m[1].match(/<stop/g) || []).length, 2);
-  assert.match(m[1], /offset="\.08" style="stop-color:var\(--accent\)"/);
-  assert.match(m[1], /offset="\.92" style="stop-color:oklch\(from var\(--accent\) max\(l, \.68\) max\(c, \.17\) calc\(h \+ 140\)\)"/);
-});
 test('duelDial draws each arc as the full sweep with its value in --v, so a change can transition', () => {
   const s = dial({ you: 59, shadow: 100, pace: 30 });   // scale = 118
   const v = c => +s.match(new RegExp(`class="${c}[^"]*"[^>]*style="--v:([\\d.]+)"`))[1];
@@ -114,4 +107,13 @@ test('roundTop rounds the free end only: top corners for a bar standing up, bott
   assert.equal(roundTop(0, 10, 28, 40, 4), 'M0 50V14Q0 10 4 10H24Q28 10 28 14V50Z');
   assert.equal(roundTop(0, 10, 28, 40, 4, true), 'M0 10H28V46Q28 50 24 50H4Q0 50 0 46Z');
   assert.match(roundTop(0, 0, 28, 2, 4), /V2Z$/);   // a stub shorter than the radius: the radius shrinks to fit
+});
+
+test('duelDial: the XP gradient is cyan-blue, the accent, then hot pink, by hue from the theme, edge to edge', () => {
+  const m = dial({ id: 'h' }).match(/<linearGradient id="ah" x1="0" y1="0" x2="1" y2="0">(.*?)<\/linearGradient>/);
+  assert.ok(m);
+  assert.equal((m[1].match(/<stop/g) || []).length, 3);
+  assert.match(m[1], /offset="0" style="stop-color:oklch\(from var\(--accent\) \.82 \.14 calc\(h - 80\)\)"/);
+  assert.match(m[1], /offset="\.5" style="stop-color:var\(--accent\)"/);
+  assert.match(m[1], /offset="1" style="stop-color:oklch\(from var\(--accent\) \.70 \.25 calc\(h \+ 60\)\)"/);
 });

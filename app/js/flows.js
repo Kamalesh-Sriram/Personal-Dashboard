@@ -352,19 +352,15 @@ function effLineHtml(date) {
 }
 /** The efficacy window: the worked-out figure on a half-ring dial, which he can turn. Saving stores what is on the dial. */
 function openEfficacy(date = today()) {
-  const st = S(), day = st.days[date] || {}, auto = E.autoEfficacy(st, date), { done, open } = E.efficacyCounts(st, date);
+  const st = S(), day = st.days[date] || {}, auto = E.autoEfficacy(st, date);
   const saved = Number.isFinite(day.efficacy), start = saved ? day.efficacy : auto ?? 50;
-  const line = open == null ? "That day's open tasks weren't kept, so set it yourself."
-    : auto == null ? 'Nothing was planned in Today, so set it yourself.'
-    : `Out of everything you planned for today, plus anything you added along the way. It's worked out from your tasks: ${done} of ${done + open} done. Turn the dial if it feels off.`;
   const own = saved && auto != null && day.efficacy !== auto;
   const modal = openModal({
     title: 'How much of today did you get done?',
-    body: `<p class="eff-sub">${esc(line)}</p>
-      <div class="eff-box"><div class="eff" role="slider" tabindex="0" autofocus aria-label="Efficacy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${start}" aria-valuetext="${start} percent">
-        ${effDial(start, 'eff')}<div class="eff-n"><span id="eff-n">${start}</span><i>%</i></div></div>
-        <input type="hidden" name="eff" value="${start}"></div>
-      ${own ? `<div class="eff-own">You set this yourself <button type="button" class="btn sm ghost" data-act="log.effAuto" data-date="${date}">Use the worked-out value</button></div>` : ''}`,
+    body: `<div class="eff-box"><div class="eff" role="slider" tabindex="0" autofocus aria-label="Efficacy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${start}" aria-valuetext="${start} percent">
+        ${effDial(start, 'eff')}<div class="eff-n"><input id="eff-n" type="text" inputmode="numeric" maxlength="3" value="${start}" aria-label="Efficacy, type a number from 0 to 100" autocomplete="off"><i>%</i></div></div>
+        <input type="hidden" name="eff" value="${start}">
+        ${own ? `<div class="eff-tools"><button type="button" class="icon-btn" data-act="log.effAuto" data-date="${date}" aria-label="Use the worked-out value" title="Use the worked-out value">${icon('refresh')}</button></div>` : ''}</div>`,
     onMount: form => { form.classList.add('lvm', 'effm'); wireEffDial(form); },
     onClose: () => { const e = document.getElementById('debrief-eff'); if (e) e.innerHTML = effLineHtml(date); },
     onSubmit: d => {
@@ -379,7 +375,7 @@ function openEfficacy(date = today()) {
 function wireEffDial(form) {
   const el = form.querySelector('.eff'), svg = el.querySelector('svg'), out = form.querySelector('#eff-n'), inp = form.querySelector('input[name=eff]');
   let v = +inp.value, drag = false;
-  const show = (x, hover) => { el.style.setProperty(hover ? '--h' : '--v', x / 100); out.textContent = Math.round(x); };
+  const show = (x, hover) => { el.style.setProperty(hover ? '--h' : '--v', x / 100); if (document.activeElement !== out) out.value = Math.round(x); };
   const set = x => {
     v = clamp(Math.round(x), 0, 100);
     inp.value = v; show(v);
@@ -393,6 +389,11 @@ function wireEffDial(form) {
     return { p: clamp(p, 0, 100), band: h > 68 && h < 118 && y > -14 };
   };
   set(v);
+  // the figure under the ring is typed into: digits only, the dial follows each keystroke, Enter or leaving the field clamps to 0-100
+  out.addEventListener('input', () => { out.value = out.value.replace(/\D/g, '').slice(0, 3); if (out.value !== '') set(+out.value); });
+  out.addEventListener('blur', () => { set(out.value === '' ? v : +out.value); out.value = v; });
+  out.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); out.blur(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(v + (e.key === 'ArrowUp' ? 1 : -1)); out.value = v; } });
+  out.addEventListener('focus', () => out.select());
   el.addEventListener('pointerdown', e => {
     const a = at(e);
     if (!a.band) return;

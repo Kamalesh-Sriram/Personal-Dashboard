@@ -11,7 +11,7 @@ import * as E from './engine.js';
 import { applyTheme, loadBgImage, avatarFromFile } from './theme.js';
 import { initDelegation, registerActions, runAction, toast, modalOpen, openModal } from './ui.js';
 import { icon } from './icons.js';
-import { esc, today, addDays, fmtTimer, fmtDate, pad, safeColor } from './util.js';
+import { esc, today, addDays, fmtTimer, fmtDate, pad, safeColor, scrolledPast } from './util.js';
 import { ui, setRefresh, go } from './bus.js';
 import { VIEWS, TAB_META } from './views/index.js';
 import { focusOpen, stopAndRate } from './flows.js';
@@ -93,10 +93,18 @@ function renderTop() {
         : sy.lost ? `<button class="icon-btn tone-bad sync-lost" data-act="nav.go" data-tab="settings" data-sub="sync" title="Signed out of sync: changes on this device are not reaching your account. Press to sign in." aria-label="Signed out of sync">${icon('cloudOff')}</button>` : ''}
       <button class="icon-btn ${bellOn ? 'on' : ''}" data-act="notify.bell" title="${bellOn ? 'Notifications on: tap to send a test' : 'Turn on notifications'}" aria-label="Notifications">${icon(bellOn ? 'bell' : 'bellOff')}</button>
     </div>`;
+  Island.readout();                     // the redrawn bar lost the time beside the orb
   Island.place();                       // the orb's slot may have moved
 }
-/** The war row tucks up into the bar past the same scroll point the island compacts at (40px). */
-function stripSync() { const w = $('strip'); if (w) w.classList.toggle('tucked', scrollY > 40); }
+/** The war row tucks up into the bar past 64px of scroll and returns below 16px (the island's compact mode uses the same dead band, island.js).
+ *  It slides and fades inside the space it always takes, so tucking never changes the page's height: that is what made the stack flicker at the threshold.
+ *  --tuck is how far the island below it rises to take its place. */
+function stripSync() {
+  const w = $('strip'); if (!w) return;
+  const t = scrolledPast(w.classList.contains('tucked'), scrollY), s = w.querySelector('.strip');
+  w.style.setProperty('--tuck', (s ? Math.max(0, s.offsetHeight - 1) : 0) + 'px');
+  if (t !== w.classList.contains('tucked')) { w.classList.toggle('tucked', t); Island.follow(300); }   // the orb rides the island up
+}
 function renderStrip() {
   const c = S().game.campaign;
   if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; stripSync(); return; }      // not on Settings

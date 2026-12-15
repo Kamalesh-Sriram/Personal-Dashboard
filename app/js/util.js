@@ -109,3 +109,6 @@ export const onColor = hex => (luminance(hex) > 0.42 ? '#141414' : '#FFFFFF');
 
 export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export const deepClone = o => JSON.parse(JSON.stringify(o));
+
+/** Whether the page counts as scrolled, with a dead band so the state never flaps: tuck above 64px, restore only below 16px. */
+export const scrolledPast = (was, y) => (was ? y >= 16 : y > 64);

@@ -4,7 +4,7 @@
    opening, ticks, dragging) is in the MOTION section at the end.
    ══════════════════════════════════════════════════════════════════════ */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; --zoom: 1; scrollbar-gutter: stable; overflow-x: hidden; }
+html { -webkit-text-size-adjust: 100%; --zoom: 1; scrollbar-gutter: stable; overflow-x: hidden; overflow-anchor: none; }   /* no scroll anchoring: the island folding in and out at the top must not move the page under it */
 /* On a computer everything is drawn at 90%: the size the owner chose with browser zoom.
    Viewport heights are divided by --zoom so full-height parts still fill the window,
    and code that places things from pointer positions divides by it too (fx.zoom). */

@@ -41,7 +41,7 @@ const env = x => Math.pow(Math.max(0, Math.sin(Math.PI * x)), .55);
 const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 /* paced clocks: a change of speed never races or rewinds time, so switching rest/running only settles */
-const clk = { sweep: 0, spark: 0 };
+const clk = { sweep: 0, spark: 0, load: 0 };
 const LAY = 16, STEP = 4.2, FADE = 34;
 
 function draw(cv, t, now) {
@@ -86,6 +86,13 @@ function draw(cv, t, now) {
       const hg = g.createRadialGradient(xp, (top + bot) / 2, 0, xp, (top + bot) / 2, 28); hg.addColorStop(0, hsl(C.h2, C.s, .7, .34)); hg.addColorStop(1, hsl(C.h2, C.s, .7, 0));
       g.fillStyle = hg; g.fillRect(xp - 30, top, 60, bot - top);
       g.globalAlpha = 1;
+      // and a slow, quiet spray creeping ahead of it, like a bar still loading
+      for (let i = 0; i < 14; i++) {
+        const life = (clk.load + hash(i * 3.9)) % 1, d = hash(i * 7.1);
+        const x = xp + 2 + life * (10 + 18 * hash(i * 4.4)), y = yOf(Math.min(1, p + (x - xp) / (R - L)), d, Math.round(d * 15)) + (hash(i * 6.2) - .5) * 4 * life;
+        g.fillStyle = hsl(mixH(C.h, C.h2, .5 + d * .5), C.s, .76, Math.sin(Math.PI * life) * .55 * wig);
+        g.beginPath(); g.arc(x, y, 1.3 * (1 - life * .5), 0, 6.2832); g.fill();
+      }
     }
     if (wig < .99) {   // at rest: sparks peel off the front and drift ahead, fading
       for (let i = 0; i < 26; i++) {
@@ -114,7 +121,7 @@ function frame(now) {
   if (now - drawnAt >= 33) {
     const dt = Math.min(.1, (now - (last || now)) / 1000); last = now; drawnAt = now;
     const wig = list[0]._wig || 0;
-    clk.sweep += dt * (.22 + wig * .18); clk.spark += dt * .35;
+    clk.sweep += dt * (.22 + wig * .18); clk.spark += dt * .35; clk.load += dt * .16;
     list.forEach(cv => draw(cv, now / 1000, now));
   }
   raf = requestAnimationFrame(frame);

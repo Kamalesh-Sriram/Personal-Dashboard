@@ -282,16 +282,26 @@ function openExercise(key) {
 function openWorkout(id) {
   const d = Gym.cached(), w = d && d.workouts.find(x => x.id === id);
   if (!w) return;
-  // each exercise's share of the workout's volume sets the width of its bar
+  // each exercise's share of the workout's volume sets the width of its bar; a record is a PR this workout set
   const top = Math.max(1, ...w.ex.map(x => x.sets.filter(s => s.t !== 'warmup').reduce((n, s) => n + (s.kg || 0) * (s.reps || 0), 0)));
+  const prNames = new Set(G.exercises(d.workouts).filter(e => e.prs.some(p => e.sessions.some(s => s.wid === w.id && s.ts === p.ts))).map(e => e.name));
+  const prs = w.ex.filter(x => prNames.has(x.name)).length;
+  const volume = G.volumeOf(w);
   openModal({
     title: w.title, cancel: 'Close', wide: true,
-    body: `<div class="wo-sum"><div><b>${w.end > w.start ? fmtDur(w.end - w.start) : '-'}</b><span>Duration</span></div><div><b>${w.ex.length}</b><span>Exercises</span></div><div><b>${tonnes(G.volumeOf(w))}</b><span>Volume</span></div></div>
-      <div class="tiny dim">${fmtFull(w.start)}</div>
-      <div class="wo-list">${w.ex.map(x => { const v = x.sets.filter(s => s.t !== 'warmup').reduce((n, s) => n + (s.kg || 0) * (s.reps || 0), 0);
-        return `<div class="wo-ex"><div class="wo-h"><b>${esc(x.name)}</b><span>${v ? tonnes(v) : ''}</span></div>
+    body: `<div class="stat-tiles">
+        <div class="stat-tile"><span>Duration</span><b class="${w.end > w.start ? '' : 'none'}">${w.end > w.start ? fmtDur(w.end - w.start) : '-'}</b><i>${fmtFull(w.start)}</i></div>
+        <div class="stat-tile"><span>Volume</span><b class="${volume ? '' : 'none'}">${volume ? tonnes(volume) : '-'}</b></div>
+        <div class="stat-tile"><span>Exercises</span><b>${w.ex.length}</b></div>
+        <div class="stat-tile"><span>Records</span><b class="${prs ? '' : 'none'}">${prs || '-'}</b></div>
+      </div>
+      <div class="wo-list">${w.ex.map(x => {
+        const v = x.sets.filter(s => s.t !== 'warmup').reduce((n, s) => n + (s.kg || 0) * (s.reps || 0), 0);
+        const work = x.sets.filter(s => s.t !== 'warmup' && (s.kg || 0) > 0);
+        const best = work.reduce((b, s) => (!b || (s.kg || 0) > (b.kg || 0) || ((s.kg || 0) === (b.kg || 0) && (s.reps || 0) > (b.reps || 0)) ? s : b), null);
+        return `<div class="wo-ex"><div class="wo-h"><div><b>${esc(x.name)}</b>${prNames.has(x.name) ? '<span class="wo-pr">PR</span>' : ''}</div><span>${v ? tonnes(v) : ''}</span></div>
           <div class="bar thin"><i style="width:${top ? (v / top * 100).toFixed(1) : 0}%"></i></div>
-          <div class="wo-sets">${x.sets.map(s => `<span class="${s.t === 'warmup' ? 'w' : ''}">${esc(setText(s))}</span>`).join('')}</div></div>`; }).join('')}</div>`
+          <div class="wo-sets">${x.sets.map(s => `<span class="${s.t === 'warmup' ? 'w' : ''} ${s === best ? 'best' : ''}">${esc(setText(s))}</span>`).join('')}</div></div>`; }).join('')}</div>`
   });
 }
 /** Your split, in order: each line is the name you give that workout in your gym app. */

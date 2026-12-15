@@ -76,6 +76,16 @@ for (let off = -DAYS; off <= 0; off++) {
     journal[d] = { w: pick(['Started inside the first half hour.', 'Three blocks back to back before lunch.', 'Phone stayed in the other room.']), l: pick(['Lost the afternoon after the meal.', 'Checked messages between blocks.', 'Went to bed late again.']), f: pick(['Lay out the first task tonight.', 'Eat at the desk, walk after.', 'Lights out by 23:15.']), e: pick([3, 4, 4, 5]) };
   }
 }
+// today: six finished sessions (four deep, two upkeep) at about 64% of the 6 hour focus target, laid out back from a Deep Work
+// timer that started 25 minutes ago and is still running (a running timer is not a session yet)
+{
+  const lastStart = Date.now() - 25 * 60000, GAP = 10 * 60000;
+  const plan = [['Deep Work', 70, 0.8], ['Admin', 25, null], ['Thesis', 60, 1], ['Cooking', 20, null], ['Client Project', 55, 0.8], ['Gym', 45, 1]];
+  activities.forEach(a => { a.sessions = a.sessions.filter(s => s.date !== T); });
+  let at = lastStart - plan.reduce((n, [, m]) => n + m * 60000 + GAP, 0);
+  plan.forEach(([name, mins, eff]) => { const end = at + mins * 60000; A[name].sessions.push({ date: T, start: at, end, dur: end - at, eff }); at = end + GAP; });
+  A['Deep Work'].isRunning = true; A['Deep Work'].lastStart = lastStart;
+}
 days[ymd(day(-1))].goals = [{ t: 'Make my first million' }, { t: 'Graduate with distinction' }, { t: 'Bench 100 kg' }, { t: 'Run my own studio' }];
 days[T].goals = [{ t: 'Make my first million' }, { t: 'Graduate with distinction' }];
 missions[T] = { c: { t: 'Results section: first full draft', done: false }, p: [{ t: 'Reply to supervisor comments', done: true }, { t: 'Invoice for October', done: false }], f: { t: 'Two focused hours on the thesis', done: true }, src: 'night', at: Date.now() - 12 * 3600000 };

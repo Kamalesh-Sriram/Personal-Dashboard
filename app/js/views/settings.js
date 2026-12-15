@@ -40,49 +40,49 @@ function setPath(path, value) {
 function lookHtml() {
   const s = set(), st = S(), camp = st.game.campaign.on;
   return `<section class="card"><div class="card-h"><span class="eyebrow">Identity</span></div>
-      ${row('Dashboard name', 'Shown at the top of every page and as the browser tab title.', text('profile.name', st.profile.name, 'maxlength="40"'))}
+      ${row('Dashboard name', 'Shown at the top of every page and in the browser tab.', text('profile.name', st.profile.name, 'maxlength="40"'))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Theme</span></div>
       ${camp ? `<div class="notice">${icon('crosshair')} A campaign is running, so the red campaign theme is in force. Your own theme below returns the moment the campaign ends.</div>` : ''}
-      ${row('Accent colour', 'Used for buttons, progress and highlights. Text on it switches between black and white automatically.',
+      ${row('Accent colour', 'Used for buttons, progress and highlights.',
         `<div class="swatches">${ACCENTS.map(([n, c]) => `<button class="swatch ${s.accent.toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.accent" data-c="${c}" title="${n}" aria-label="${n}"></button>`).join('')}
           <input type="color" class="input" value="${safeColor(s.accent)}" data-change="set.accentCustom" title="Any colour" aria-label="Custom accent colour"></div>`)}
-      ${row('Typeface', 'Classic uses Instrument Sans and IBM Plex Mono and loads from Google Fonts. The other four are already on your device, so nothing is fetched.', seg('settings.font', [['classic', 'Classic'], ['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']], s.font))}
+      ${row('Typeface', 'Classic loads from Google Fonts. The others use fonts already on your device.', seg('settings.font', [['classic', 'Classic'], ['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Mono']], s.font))}
       ${row('Corners', '', seg('settings.corners', [['soft', 'Soft'], ['sharp', 'Sharp']], s.corners))}
       ${row('Density', 'Compact fits more on screen.', seg('settings.density', [['comfortable', 'Comfortable'], ['compact', 'Compact']], s.density))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Home dial</span><button class="btn sm ghost" data-act="set.dialReset">Follow the theme</button></div>
-      <p class="hint" style="margin-bottom:4px">Each of these rings can have its own colour. These stay as you set them during a campaign too.</p>
+      <p class="hint" style="margin-bottom:4px">Give each ring its own colour. They stay the same during a campaign.</p>
       ${[['day', 'Day ring', 'The outer bars: how much of your working day has passed.'], ['rival', 'Rival ring', `The thin arc and the notch: where ${esc(s.labels.shadow)} is now and where he will finish.`]].map(([k, t, h]) =>
         (cur => row(t, h, `<div class="swatches dial-sw"><button class="swatch sm auto ${/^#/.test(cur || '') ? '' : 'on'}" data-act="set.dialPick" data-k="${k}" data-c="" title="Follow the theme" aria-label="Follow the theme">A</button>
           ${RING_COLORS.map(c => `<button class="swatch sm ${(cur || '').toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.dialPick" data-k="${k}" data-c="${c}" aria-label="${c}"></button>`).join('')}
           <input type="color" class="input" value="${safeColor(/^#/.test(cur || '') ? cur : '', safeColor(s.accent))}" data-change="set.dial" data-k="${k}" title="Any colour: the picker takes RGB, HSL or hex" aria-label="${t}: any colour"></div>`))(s.dial[k] ?? DIAL_DEFAULTS[k])).join('')}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Motion and sound</span></div>
-      ${row('Motion', 'Full: panels rise in when a tab opens, ticks draw themselves, things glide to their new place. Subtle keeps the fades and drops the rest. The "reduce motion" setting of your device always wins.', seg('settings.motion', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']], s.reduceMotion ? 'off' : (s.motion || 'full')))}
-      ${row('Sounds', 'A soft tick for a box, two notes for a finished task, a chord for the big moments. Made in the browser: no audio files are loaded.', `<div class="row">${toggle('settings.sound.on', s.sound.on)}<button class="btn sm" data-act="set.soundTry">Try it</button></div>`)}
+      ${row('Motion', 'Full animates panels and ticks. Subtle keeps only the fades. The reduce-motion setting on your device always wins.', seg('settings.motion', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']], s.reduceMotion ? 'off' : (s.motion || 'full')))}
+      ${row('Sounds', 'A soft tick for a box, two notes for a finished task, a chord for big moments.', `<div class="row">${toggle('settings.sound.on', s.sound.on)}<button class="btn sm" data-act="set.soundTry">Try it</button></div>`)}
       ${s.sound.on ? row('Volume', '', range('settings.sound.volume', s.sound.volume, 5, 100, '%')) : ''}
-      ${row('Vibration', 'A short buzz on a tick or a drag. Android only: iPhones do not allow it from a website.', toggle('settings.haptics', s.haptics))}
+      ${row('Vibration', 'A short buzz on a tick or drag. Android only.', toggle('settings.haptics', s.haptics))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Background</span></div>
-      ${row('Image or video', 'Stays on this device only: it is never uploaded or synced. Location data in a photo is stripped. A video plays muted on a loop and pauses when you leave the page.',
+      ${row('Image or video', 'Stays on this device and is never uploaded or synced. Videos play muted on a loop.',
         `<div class="row wrap"><label class="btn sm">${icon('image')} ${hasBgImage() ? 'Replace' : 'Choose file'}<input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm" data-change="set.bgFile" hidden></label>
           ${hasBgImage() ? `<button class="btn sm danger" data-act="set.bgClear">Remove</button>` : ''}</div>`)}
       ${hasBgImage() ? `
         ${row('Show it', '', toggle('settings.bg.on', s.bg.on))}
-        ${row('Dim', 'How strongly the background is darkened or lightened toward your theme. Kept at 35% or more so text always stays readable.', range('settings.bg.dim', s.bg.dim, 35, 95, '%'))}
-        ${row('Blur', 'A little blur keeps a busy picture from fighting the content.', range('settings.bg.blur', s.bg.blur, 0, 30, 'px'))}` : ''}
-        ${row('Panel opacity', 'How solid every window is, on the background or on plain black. Never below 55%.', range('settings.bg.glass', s.bg.glass, 55, 100, '%'))}
+        ${row('Dim', 'How much the background is darkened. At least 35%, so text stays readable.', range('settings.bg.dim', s.bg.dim, 35, 95, '%'))}
+        ${row('Blur', 'Softens a busy picture behind the content.', range('settings.bg.blur', s.bg.blur, 0, 30, 'px'))}` : ''}
+        ${row('Panel opacity', 'How solid windows are. Never below 55%.', range('settings.bg.glass', s.bg.glass, 55, 100, '%'))}
     </section>`;
 }
 function layoutHtml() {
   const s = set();
   return `<section class="card"><div class="card-h"><span class="eyebrow">Sidebar</span></div>
-      ${row('Style', 'Rail keeps a slim strip of icons at the left that expands to show names. Hidden removes it entirely until you press the menu button. Phones always use the hidden style.', seg('settings.sidebar', [['rail', 'Icon rail'], ['hidden', 'Hidden']], s.sidebar))}
+      ${row('Style', 'Rail is a slim strip of icons. Hidden shows it only when you press the menu button. Phones always use Hidden.', seg('settings.sidebar', [['rail', 'Icon rail'], ['hidden', 'Hidden']], s.sidebar))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Tasks</span></div>
-      ${row('High tasks breathe', 'A soft glow in the task\'s tag colour that swells and settles, so High tasks catch your eye. Follows the motion setting.', toggle('settings.priGlow', s.priGlow))}
-      ${row('Colour each column', 'Washes every column on the Tasks tab in its own colour, so Today, Next and the rest are told apart at a glance. Change the colours under Columns on that tab.', toggle('settings.colTint', s.colTint))}
+      ${row('High tasks breathe', 'A soft glow in the tag colour so High tasks catch your eye.', toggle('settings.priGlow', s.priGlow))}
+      ${row('Colour each column', 'Tints each column on the Tasks tab in its own colour. Change the colours under Columns on that tab.', toggle('settings.colTint', s.colTint))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Tabs</span><span class="tiny dim">order sets the 1-9 shortcuts</span></div>
       <div class="list">${s.tabs.order.map((t, i) => `<div class="li"><span class="nav-ico">${icon(TAB_META[t].icon)}</span><span class="grow">${esc(TAB_META[t].label)}</span>
@@ -96,19 +96,19 @@ function focusCard() {
   const s = set(), f = s.focus, pomo = f.mode === 'pomodoro', lad = f.ladder.on;
   const fnum = (k, min, max) => `<input class="input" type="number" value="${f[k]}" min="${min}" max="${max}" data-change="foc.num" data-k="${k}" style="width:96px">`;
   return `<section class="card"><div class="card-h"><span class="eyebrow">Focus timer</span></div>
-      ${row('Timer', 'A session that is open keeps the plan it started with.', swHtml(segHtml('foc.mode', [['open', s.labels.lockIn], ['pomodoro', 'Pomodoro']], f.mode), 'foc-mode'))}
+      ${row('Timer', 'A running session keeps the plan it started with.', swHtml(segHtml('foc.mode', [['open', s.labels.lockIn], ['pomodoro', 'Pomodoro']], f.mode), 'foc-mode'))}
       ${pomo && !lad ? `${row('Preset', '', swHtml(segHtml('foc.preset', [['classic', 'Classic'], ['50-10', '50/10'], ['custom', 'Custom']], ['classic', '50-10'].includes(f.preset) ? f.preset : 'custom'), 'foc-preset'))}
       ${row('Focus minutes', '', fnum('focus', 5, 120))}
       ${row('Break minutes', '', fnum('brk', 1, 60))}
-      ${row('Longer break minutes', 'Set it to 0 and you always get your normal break.', fnum('longBrk', 0, 60))}
-      ${row('Longer break every', 'How many blocks you work before a longer break. Set it to 0 to never have one.', fnum('every', 0, 12))}` : ''}
-      ${pomo ? row('Ladder', 'Blocks step down in length, like 50, 40, 30, 20, 10.', toggle('settings.focus.ladder.on', lad)) : ''}
-      ${pomo && lad ? `${row('Ladder steps', 'Minutes, 5 to 120, up to eight, separated by commas.', `<input class="input" value="${esc(f.ladder.steps.join(', '))}" data-change="foc.steps" aria-label="Ladder steps" style="width:160px">`)}
+      ${row('Longer break minutes', 'Set to 0 to always take the normal break.', fnum('longBrk', 0, 60))}
+      ${row('Longer break every', 'Blocks between longer breaks. 0 means never.', fnum('every', 0, 12))}` : ''}
+      ${pomo ? row('Ladder', 'Each block is shorter than the last, like 50, 40, 30, 20, 10.', toggle('settings.focus.ladder.on', lad)) : ''}
+      ${pomo && lad ? `${row('Ladder steps', 'Up to eight lengths in minutes (5 to 120), separated by commas.', `<input class="input" value="${esc(f.ladder.steps.join(', '))}" data-change="foc.steps" aria-label="Ladder steps" style="width:160px">`)}
       ${row('Ladder break minutes', '', num('settings.focus.ladder.brk', f.ladder.brk, 1, 60))}
       ${row('Ladder long break minutes', '', num('settings.focus.ladder.longBrk', f.ladder.longBrk, 0, 60))}` : ''}
-      ${pomo ? `${row('Grace minutes', 'How long a break can run over before it counts as an escape.', num('settings.focus.grace', f.grace, 0, 15))}
+      ${pomo ? `${row('Grace minutes', 'How far a break can run over before it counts as an escape.', num('settings.focus.grace', f.grace, 0, 15))}
       ${row('Keep the screen on', '', toggle('settings.focus.keepScreenOn', f.keepScreenOn))}` : ''}
-      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before you can hide or stop the focus view. Default 90 (1.5 minutes). 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
+      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before you can hide or stop. Default 90. 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
     </section>`;
 }
 function dayHtml() {
@@ -116,11 +116,11 @@ function dayHtml() {
   const xpRow = (k, label, hint, min, max, step = 1) => row(label, hint, num('settings.xp.' + k, x[k], min, max, step));
   return `${focusCard()}
     <section class="card"><div class="card-h"><span class="eyebrow">Your day</span></div>
-      ${row('Productive window', `The hours you intend to be working. The rival paces himself across it, and start delay is measured from its opening. ${dayOffsetMin() ? `These hours run past midnight, so your day does too: a new day starts at ${fmtMinOfDay(dayOffsetMin(), s.clock24 !== false)}, and anything before that still counts for the day before.` : 'For a day that runs past midnight, set an end time earlier than the start, for example 07:00 to 01:00.'}`,
+      ${row('Productive window', `The hours you plan to work. The rival paces himself across them, and start delay counts from when they open. ${dayOffsetMin() ? `These hours run past midnight, so a new day starts at ${fmtMinOfDay(dayOffsetMin(), s.clock24 !== false)}, and anything earlier counts for the day before.` : 'To run past midnight, set the end earlier than the start, for example 07:00 to 01:00.'}`,
         `<div class="row"><input class="input" type="time" value="${esc(s.window.start)}" data-change="set.window" data-path="settings.window.start" aria-label="Window start"><span>to</span><input class="input" type="time" value="${esc(s.window.end)}" data-change="set.window" data-path="settings.window.end" aria-label="Window end"></div>`)}
       ${row('24-hour clock', '', toggle('settings.clock24', s.clock24 !== false))}
-      ${row('Empty the Done column each morning', 'Yesterday\'s finished tasks are removed from the Tasks tab at the start of each day. The day they were finished keeps the credit.', toggle('settings.autoClearDone', s.autoClearDone))}
-      ${row('Target focus hours a day', 'A full day at target is what the scale is drawn against. It is a reference, not the bar you are judged by.', num('settings.targets.hours', s.targets.hours, 1, 16, 0.5))}
+      ${row('Empty the Done column each morning', 'Clears yesterday\'s finished tasks from the Tasks tab each morning. They still count for the day they were finished.', toggle('settings.autoClearDone', s.autoClearDone))}
+      ${row('Target focus hours a day', 'The reference your day is drawn against, not a bar you are judged by.', num('settings.targets.hours', s.targets.hours, 1, 16, 0.5))}
       ${row('Target tasks a day', '', num('settings.targets.tasks', s.targets.tasks, 0, 30))}
       ${row('Currency', 'Three-letter code, used in Subscriptions.', text('settings.currency', s.currency, 'maxlength="3" style="width:96px;text-transform:uppercase"'))}
     </section>
@@ -139,7 +139,7 @@ function dayHtml() {
       ${xpRow('socialPerMin', 'Social media: XP lost per minute over', '', 0, 5, 0.1)}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Weekly check-in categories</span></div>
-      <div class="field"><textarea class="input" data-change="set.ratings" aria-label="Weekly check-in categories">${esc(s.ratings.join('\n'))}</textarea><div class="hint">One per line. These are the things you rate 1-5 on the Review tab each week.</div></div>
+      <div class="field"><textarea class="input" data-change="set.ratings" aria-label="Weekly check-in categories">${esc(s.ratings.join('\n'))}</textarea><div class="hint">One per line. You rate each from 1 to 5 on the Review tab every week.</div></div>
     </section>`;
 }
 function gameHtml() {
@@ -147,27 +147,27 @@ function gameHtml() {
   const info = E.shadowInfo(today());
   const lvRow = (k, label, hint, min, max) => row(label, hint, num('settings.level.' + k, s.level[k], min, max));
   return `<section class="card"><div class="card-h"><span class="eyebrow">Parts of the game</span></div>
-      ${row(`The rival (${esc(s.labels.shadow)})`, 'A daily target built from your own recent performance, and a win or loss when the day closes.', toggle('settings.modules.shadow', s.modules.shadow))}
-      ${row('Missions and execution', 'Declare what today is for; be scored on how much of it you kept.', toggle('settings.modules.mission', s.modules.mission))}
-      ${row('Level and rank', 'A level from 1 to 100 that only builds up, shown at the top of every page, with your ranks as bands of levels.', toggle('settings.modules.rank', s.modules.rank))}
+      ${row(`The rival (${esc(s.labels.shadow)})`, 'A daily target built from your recent performance. Each day ends in a win or a loss.', toggle('settings.modules.shadow', s.modules.shadow))}
+      ${row('Missions and execution', 'Say what today is for, then get scored on how much of it you kept.', toggle('settings.modules.mission', s.modules.mission))}
+      ${row('Level and rank', 'A level from 1 to 100 that only goes up, shown at the top of every page. Ranks are bands of levels.', toggle('settings.modules.rank', s.modules.rank))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Names</span></div>
       ${row('The rival is called', '', text('settings.labels.shadow', s.labels.shadow, 'maxlength="30"'))}
       ${row('The start button says', '', text('settings.labels.lockIn', s.labels.lockIn, 'maxlength="24"'))}
       ${row('The mission panel is titled', '', text('settings.labels.mission', s.labels.mission, 'maxlength="30"'))}
       ${row('Rank is called', '', text('settings.labels.rank', s.labels.rank, 'maxlength="20"'))}
-      <div class="set-row" style="align-items:flex-start"><div class="grow"><div class="set-t">Ranks</div><div class="hint">Each rank is a band of levels: give it a colour, a name and the level it begins at. The first always begins at level 1. You are level ${lv.level}, ${esc(lv.rank.cur.name)}.</div></div>
+      <div class="set-row" style="align-items:flex-start"><div class="grow"><div class="set-t">Ranks</div><div class="hint">Give each rank a colour, a name and the level it starts at. The first always starts at level 1. You are level ${lv.level}, ${esc(lv.rank.cur.name)}.</div></div>
         <div class="set-c col" style="gap:6px">${[...s.ranks].map((r, i) => `<div class="row"><input type="color" class="input" value="${safeColor(r.color, '#9AA7B4')}" data-change="set.rank" data-i="${i}" data-k="color" style="width:42px;flex:none;padding:3px" title="This rank's colour" aria-label="Rank colour"><input class="input" value="${esc(r.name)}" data-change="set.rank" data-i="${i}" data-k="name" maxlength="24" aria-label="Rank name"><span class="tiny dim">from level</span><input class="input" type="number" value="${r.lv}" min="1" max="100" data-change="set.rank" data-i="${i}" data-k="lv" style="width:76px" ${i === 0 ? 'disabled' : ''} aria-label="Begins at level">
             <button class="icon-btn sm" data-act="set.rankDel" data-i="${i}" ${s.ranks.length <= 2 || i === 0 ? 'disabled' : ''} aria-label="Remove rank">${icon('x')}</button></div>`).join('')}
           <div class="row"><button class="btn sm" data-act="set.rankAdd">${icon('plus')} Add rank</button><button class="btn sm ghost" data-act="set.rankReset">Reset</button></div></div></div>
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">What earns level XP</span><button class="btn sm ghost" data-act="set.levelReset">Reset to defaults</button></div>
-      <p class="hint" style="margin-bottom:4px">Your level is worked out from your whole history with these values, so changing one changes the total straight away. Each value is what it pays at level 1; at level ${lv.level} everything pays x${lv.gain.toFixed(2)}. Set anything to 0 to leave it out. Day XP against ${esc(s.labels.shadow)} is separate and has its own values under Day & scoring.</p>
+      <p class="hint" style="margin-bottom:4px">Changing a value recalculates your level from your whole history straight away. Each value is what it pays at level 1; at level ${lv.level} everything pays x${lv.gain.toFixed(2)}. Set anything to 0 to leave it out. Day XP is separate, under Day & scoring.</p>
       ${lvRow('mission', 'A completed mission', 'Shared out by weight: the critical objective is worth half, the primaries 35%, the fallback 15%. Each one pays as you tick it.', 0, 1000)}
       ${lvRow('habits50', 'Half your habits done', 'At least 50% of the habits due that day.', 0, 500)}
       ${lvRow('habits80', 'Most of your habits done', 'At least 80%. This replaces the amount above, it is not added to it.', 0, 500)}
       ${lvRow('habits100', 'Every habit done', 'All of them. Replaces the two above.', 0, 500)}
-      ${row('A habit with its own level XP', 'Open a habit and set "Level XP when done". It pays that every time, on top of the share above.', '<button class="btn sm" data-act="nav.go" data-tab="habits">Open habits</button>')}
+      ${row('A habit with its own level XP', 'Set "Level XP when done" on a habit to pay that every time, on top of the share above.', '<button class="btn sm" data-act="nav.go" data-tab="habits">Open habits</button>')}
       ${lvRow('deepHour', 'Per hour of deep work', 'Deep activities only. Counted to the minute.', 0, 200)}
       ${lvRow('deepCap', 'Deep hours counted a day', 'Hours past this earn nothing more.', 1, 24)}
       ${lvRow('milestone', 'A milestone cleared', 'On the Goals tab. It pays on the day you clear it.', 0, 2000)}
@@ -175,22 +175,22 @@ function gameHtml() {
       ${lvRow('win', 'Winning the day', `Beating ${esc(s.labels.shadow)}.`, 0, 1000)}
       ${lvRow('loss', 'Losing the day', 'Taken away. Rest days cost nothing.', 0, 1000)}
       ${lvRow('task', 'Per task completed', 'Off at 0.', 0, 200)}
-      ${row('Levels are never lost', 'With this on, a lost day costs level XP but cannot drop you below the start of a level you have reached.', toggle('settings.level.keepLevel', s.level.keepLevel))}
-      ${row('Earnings grow as you level', `Levels cost more as you climb: 150 level XP for the first, 3,580 for the last, ${E.levelStart(100).toLocaleString()} in all. So what you earn grows too. At 0% nothing grows and the top takes many years. At 100% every level takes equally long. At 50%, with the values above, an ordinary day gets you to level 100 in about two years.`, range('settings.level.growth', s.level.growth, 0, 100, '%'))}
+      ${row('Levels are never lost', 'A lost day costs level XP but never drops you below a level you have reached.', toggle('settings.level.keepLevel', s.level.keepLevel))}
+      ${row('Earnings grow as you level', `Levels cost more as you climb: 150 level XP for the first, 3,580 for the last, ${E.levelStart(100).toLocaleString()} in all. Earnings grow with them. At 0% nothing grows and the top takes many years. At 100% every level takes equally long. At 50%, an ordinary day gets you to level 100 in about two years.`, range('settings.level.growth', s.level.growth, 0, 100, '%'))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">${esc(s.labels.shadow)}</span><span class="tiny dim">today's bar: ${info.xp} XP</span></div>
-      ${row('His edge', `How far ahead of your recent form he stays. He is rebuilt each morning from 60% of your 7-day average and 40% of your last day, plus this. He never asks for more than your best day of the last 30. <button class="btn sm ghost" data-act="home.shadowInfo" style="height:24px;padding:0 8px">See today's numbers</button>`, range('settings.shadow.edge', s.shadow.edge, 0, 25, '%'))}
-      ${row('Voice', 'Direct is plain and to the point. Ruthless is harsh on purpose, so only pick it if that is what gets you moving. Silent removes his lines.', seg('settings.shadow.voice', [['cold', 'Direct'], ['harsh', 'Ruthless'], ['off', 'Silent']], s.shadow.voice))}
-      <p class="hint" style="margin-top:12px">Every line he and the notifications can say is editable: Settings > Notifications > What they say.</p>
+      ${row('His edge', `How far ahead of your recent form he stays. Each morning he is rebuilt from 60% of your 7-day average and 40% of your last day, plus this, and never asks for more than your best day in the last 30. <button class="btn sm ghost" data-act="home.shadowInfo" style="height:24px;padding:0 8px">See today's numbers</button>`, range('settings.shadow.edge', s.shadow.edge, 0, 25, '%'))}
+      ${row('Voice', 'Direct is plain. Ruthless is deliberately harsh. Silent removes his lines.', seg('settings.shadow.voice', [['cold', 'Direct'], ['harsh', 'Ruthless'], ['off', 'Silent']], s.shadow.voice))}
+      <p class="hint" style="margin-top:12px">Edit every line he and the notifications say under Settings > Notifications > What they say.</p>
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Breaks</span></div>
-      ${row('Challenge a break before it starts', 'Starting a break asks you to work 15 minutes first; either choice is recorded, and the count starts again each week. It does not ask within 30 minutes of a Deep block or a finished task, once your focus target is met, or for 45 minutes after you held the line.', seg('settings.breakCheck', [['always', 'Always'], ['campaign', 'During a campaign'], ['off', 'Off']], s.breakCheck || 'always'))}
+      ${row('Challenge a break before it starts', 'Asks you to work 15 minutes before a break starts. Either answer is recorded, and the count resets weekly. It stays quiet within 30 minutes of a Deep block or finished task, once your focus target is met, and for 45 minutes after you held the line.', seg('settings.breakCheck', [['always', 'Always'], ['campaign', 'During a campaign'], ['off', 'Off']], s.breakCheck || 'always'))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Rest days</span></div>
-      ${row('Allowed in any 7 days', 'A rest day is not scored at all: no win or loss, and habit streaks freeze instead of breaking. The allowance is what stops it becoming an escape hatch.', num('settings.restPerWeek', s.restPerWeek, 0, 7))}
+      ${row('Allowed in any 7 days', 'A rest day is not scored: no win or loss, and habit streaks freeze instead of breaking. The limit stops it becoming an escape.', num('settings.restPerWeek', s.restPerWeek, 0, 7))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Campaign</span>${c.on ? `<span class="pill accent">Day ${Math.max(1, E.campaignDay())} of ${c.len}</span>` : ''}</div>
-      <p class="hint" style="margin-bottom:12px">A campaign is a fixed-length push. While it runs the whole dashboard switches to the red tactical theme, and the win-loss record counts from its first day. Ending it archives the result under Review.</p>
+      <p class="hint" style="margin-bottom:12px">A campaign is a fixed-length push. The dashboard switches to the red tactical theme and the win-loss record counts from day one. Ending it archives the result under Review.</p>
       ${row('Name', '', text('game.campaign.name', c.name, 'maxlength="30"'))}
       ${c.on
         ? `${row('Started', 'Changing this restarts the scoreboard from the new date.', `<input class="input" type="date" value="${c.start}" max="${today()}" data-change="set.campStart" aria-label="Campaign start">`)}
@@ -220,22 +220,22 @@ function notifyHtml() {
         return `<div class="notice ${p.error ? 'bad' : ''}" style="margin-top:12px">${icon(p.error ? 'help' : 'check')} <span>${p.error ? `The day's reminders could not be scheduled: ${esc(p.error)}`
           : p.at ? `Scheduled at ${at(p.at)}: ${p.count} for the rest of today${p.next ? `, the next one at ${at(p.next)}` : ''}. They arrive with the app closed.` : 'Reminders have not been scheduled yet in this session.'}
           <button class="btn sm" data-act="set.notifyPlan" style="margin-left:6px">Schedule again</button></span></div>`; })() : ''}
-      <p class="hint" style="margin-top:10px">Each device is enabled separately. Works in Chrome, Edge and Firefox on Windows, macOS and Android; in Safari on macOS 13 or later; and on iPhone/iPad (iOS 16.4+) once installed to the home screen.</p>
+      <p class="hint" style="margin-top:10px">Turn this on for each device. Works in Chrome, Edge and Firefox, in Safari on macOS 13 or later, and on iPhone or iPad (iOS 16.4+) once added to the home screen.</p>
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">What to send</span></div>
-      ${row('Nothing is running', `From ${esc(s.labels.shadow)}, when nothing has run for a while inside your window. Further apart as your focus hours add up, none once you reach your target, and at most five a day.`, seg('settings.notify.idle', [['off', 'Off'], ['campaign', 'Campaign only'], ['always', 'Always']], n.idle))}
+      ${row('Nothing is running', `From ${esc(s.labels.shadow)}, when nothing has run for a while in your window. They space out as your focus hours add up, stop once you hit your target, and never exceed five a day.`, seg('settings.notify.idle', [['off', 'Off'], ['campaign', 'Campaign only'], ['always', 'Always']], n.idle))}
       ${row('…when little is done, every (minutes)', '', num('settings.nudgeMins', s.nudgeMins, 20, 240, 5))}
-      ${row('When he passes you', 'Once a day, at the moment his pace overtakes your XP.', toggle('settings.notify.overtake', n.overtake))}
+      ${row('When he passes you', 'Once a day, when his pace passes your XP.', toggle('settings.notify.overtake', n.overtake))}
       ${row('When you pull ahead', 'Once a day, the first time you pass his pace.', toggle('settings.notify.ahead', n.ahead !== false))}
-      ${row('Records, levels and the month', 'A new personal best, a level or rank gained, and how the month ended.', toggle('settings.notify.records', n.records !== false))}
+      ${row('Records, levels and the month', 'New personal bests, levels and ranks gained, and how the month ended.', toggle('settings.notify.records', n.records !== false))}
       ${row('Habits still open', '', `<div class="row">${toggle('settings.notify.habits', n.habits)}<input class="input" type="time" value="${esc(n.habitsAt)}" data-change="set.text" data-path="settings.notify.habitsAt" aria-label="Habit reminder time"></div>`)}
-      ${row('Morning brief', `Opens at this time, or the first time you open the app in the two hours after it. If no mission is set three hours later, you get a reminder. ${n.briefAt ? 'Clear the time to go back to the start of your window.' : 'It follows the start of your window until you pick a time.'}`,
+      ${row('Morning brief', `Opens at this time, or when you first open the app in the two hours after. If no mission is set three hours later, you get a reminder. ${n.briefAt ? 'Clear the time to use the start of your window.' : 'Follows the start of your window until you pick a time.'}`,
         `<div class="row">${toggle('settings.notify.brief', n.brief)}<input class="input" type="time" value="${minToHm(E.briefMin())}" data-change="set.time" data-path="settings.notify.briefAt" aria-label="Morning brief time"></div>`)}
-      ${row('Night debrief', `Opens at this time. ${n.debriefAt ? 'Clear the time to go back to 30 minutes before your window closes.' : 'It stays 30 minutes before your window closes until you pick a time.'}`,
+      ${row('Night debrief', `Opens at this time. ${n.debriefAt ? 'Clear the time to use 30 minutes before your window closes.' : 'Set to 30 minutes before your window closes until you pick a time.'}`,
         `<div class="row">${toggle('settings.notify.debrief', n.debrief)}<input class="input" type="time" value="${minToHm(E.debriefMin())}" data-change="set.time" data-path="settings.notify.debriefAt" aria-label="Night debrief time"></div>`)}
       ${row('Subscription payments', 'The day before, at 10:00.', toggle('settings.notify.subs', n.subs))}
       ${row('Pomodoro alerts', 'When a block or a break ends.', toggle('settings.notify.pomo', n.pomo !== false))}
-      ${row('Running timer', 'Keeps a notification showing what is running and for how long. It refreshes about once a minute and cannot tick live.', toggle('settings.notify.timer', n.timer))}
+      ${row('Running timer', 'Shows what is running and for how long. Updates about once a minute.', toggle('settings.notify.timer', n.timer))}
     </section>
     ${linesHtml()}`;
 }
@@ -244,7 +244,7 @@ function linesHtml() {
   const s = set(), reg = s.shadow.voice === 'harsh' ? 'harsh' : 'cold';
   return `<section class="card"><div class="card-h"><span class="eyebrow">What they say</span>
       <button class="btn sm ghost" data-act="set.linesReset">Use the built-in lines everywhere</button></div>
-    <p class="hint" style="margin-bottom:6px">Every line that ${esc(s.labels.shadow)} and the notifications can say, by situation. One line per row. One is picked at random each time. Edit a box to replace the built-in lines for that situation with your own.${s.shadow.voice === 'off' ? ' The voice is set to Silent in Settings > Game, so none of these are used right now.' : ''}</p>
+    <p class="hint" style="margin-bottom:6px">Every line ${esc(s.labels.shadow)} and the notifications can say, by situation. One line per row, picked at random. Edit a box to replace the built-in lines with your own.${s.shadow.voice === 'off' ? ' The voice is Silent in Settings > Game, so none of these are used.' : ''}</p>
     ${E.VOICE_KINDS.map(([k, title, hint]) => {
       const custom = (s.lines || {})[k], mine = !!(custom && custom.length), lines = mine ? custom : E.voicePreset(reg, k);
       return `<details class="lines" data-k="${k}" ${linesOpen.has(k) ? 'open' : ''}><summary><span class="grow"><b>${title}</b><span class="hint">${hint}</span></span>
@@ -259,7 +259,7 @@ function syncHtml() {
   const when = sy.lastSync ? fmtClock(sy.lastSync, S().settings.clock24 !== false) : 'not yet';
   return `<section class="card"><div class="card-h"><span class="eyebrow">Where your data lives</span></div>
       <div class="notice">${icon('shield')} Everything is stored in this browser, on this device. Nothing is sent anywhere unless you turn on sync below.</div>
-      <p class="hint" style="margin-top:10px">Sync is optional. It keeps your phone and computer in step and lets notifications arrive with the app closed. It uses <b>your own</b> free Supabase project, behind your own login: the setup guide walks through it in about ten minutes.</p>
+      <p class="hint" style="margin-top:10px">Sync is optional. It keeps your devices in step and lets notifications arrive with the app closed. It uses <b>your own</b> free Supabase project; the setup guide takes about ten minutes.</p>
     </section>
     ${sy.signedIn ? `<section class="card"><div class="card-h"><span class="eyebrow">Account</span><span class="pill ${sy.state === 'error' ? 'bad' : sy.state === 'idle' ? 'good' : ''}">${{ idle: 'Synced', syncing: 'Syncing…', error: 'Problem', offline: 'Offline', off: 'Off' }[sy.state]}</span></div>
         ${row('Signed in as', `Last synced: ${when}${sy.error ? ' · ' + esc(sy.error) : ''}`, `<b>${esc(sy.email)}</b>`)}
@@ -267,13 +267,13 @@ function syncHtml() {
         <div class="row wrap" style="margin-top:12px"><button class="btn" data-act="sync.now">${icon('refresh')} Sync now</button><button class="btn" data-act="sync.password">Change password</button><button class="btn danger" data-act="sync.signOut">Sign out</button></div>
         <p class="hint" style="margin-top:10px">Signing out leaves the data on this device untouched.</p></section>
       <section class="card"><div class="card-h"><span class="eyebrow">If your devices show different things</span></div>
-        <p class="hint" style="margin-bottom:12px">Devices signed in to the same account stay the same by themselves. If one ever ends up with the wrong dashboard, pick the right copy here.</p>
-        ${row('This device has the right one', 'Sends this dashboard to your account. Every other device takes it on.', `<button class="btn" data-act="sync.useLocal">Use this device's everywhere</button>`)}
+        <p class="hint" style="margin-bottom:12px">Devices on the same account stay in step. If one ends up with the wrong dashboard, pick the right copy here.</p>
+        ${row('This device has the right one', 'Sends this dashboard to your account. Other devices take it on.', `<button class="btn" data-act="sync.useLocal">Use this device's everywhere</button>`)}
         ${row('Another device has the right one', 'Replaces what is on this device with the dashboard in your account.', `<button class="btn" data-act="sync.useRemote">Load my account's here</button>`)}
       </section>`
     : `${sy.lost ? `<div class="notice bad" style="margin-bottom:var(--gap)">${icon('cloudOff')} <span>You were signed out. Changes made on this device since then are only here, not in your account. Sign in below and they are combined with your account's copy.</span></div>` : ''}
       <section class="card"><div class="card-h"><span class="eyebrow">1 · Your Supabase project</span></div>
-        <p class="hint" style="margin-bottom:10px">If you added <span class="mono">SUPABASE_URL</span> and <span class="mono">SUPABASE_ANON_KEY</span> to your Netlify site, leave these blank: the site already knows them. Otherwise paste them here (per device).</p>
+        <p class="hint" style="margin-bottom:10px">If <span class="mono">SUPABASE_URL</span> and <span class="mono">SUPABASE_ANON_KEY</span> are set on your Netlify site, leave these blank. Otherwise paste them here on each device.</p>
         <form data-synccfg class="form-row"><div class="field"><label>Project URL</label><input class="input" name="url" value="${esc(mc.url)}" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
           <div class="field"><label>Publishable (anon) key</label><input class="input" name="key" value="${esc(mc.key)}" autocomplete="off" placeholder="sb_publishable_… or eyJ…"></div>
           <div class="field" style="justify-content:flex-end"><button class="btn" type="submit">Save</button></div></form>
@@ -282,7 +282,7 @@ function syncHtml() {
         <form data-signin class="form-row"><div class="field"><label>Email</label><input class="input" type="email" name="email" autocomplete="username" required></div>
           <div class="field"><label>Password</label><input class="input" type="password" name="password" autocomplete="current-password" minlength="8" required></div></form>
         <div class="row wrap" style="margin-top:12px"><button class="btn primary" data-act="sync.signIn">Sign in</button><button class="btn" data-act="sync.signUp">Create account</button><button class="btn ghost" data-act="sync.forgot">Forgot password</button></div>
-        <p class="hint" style="margin-top:10px">On first sign-in this device's data is merged with whatever is already in your account: nothing is overwritten.</p></section>`}`;
+        <p class="hint" style="margin-top:10px">On first sign-in, this device's data is merged with your account and nothing is overwritten.</p></section>`}`;
 }
 /* Before one copy replaces the other, say what would be lost and offer to keep both. */
 async function replaceCheck(which) {
@@ -324,12 +324,12 @@ function dataHtml() {
   return `<section class="card"><div class="card-h"><span class="eyebrow">Restore points</span><span class="tiny dim">kept on this device</span></div>
       ${pointsHtml()}</section>
     <section class="card"><div class="card-h"><span class="eyebrow">Backup</span><span class="tiny dim">${(size / 1024).toFixed(0)} KB stored on this device</span></div>
-      ${row('Export', 'Downloads everything as one JSON file, including gym history and transactions stored on this device. Keep it somewhere safe: it is the whole dashboard.', `<button class="btn" data-act="data.export">${icon('download')} Export backup</button>`)}
+      ${row('Export', 'Downloads everything as one JSON file, including gym history and transactions. Keep it safe: it is the whole dashboard.', `<button class="btn" data-act="data.export">${icon('download')} Export backup</button>`)}
       ${row('Import', 'Replaces what is on this device with a backup file.', `<label class="btn">${icon('upload')} Import backup<input type="file" accept="application/json,.json" data-change="data.import" hidden></label>`)}
-      ${hasV4 ? row('Bring over v4 data', 'A version 4 dashboard was found in this browser. Imports its activities and sessions, habits and history, board, goals, subscriptions and journal. The scoreboard starts fresh.', `<button class="btn" data-act="data.importV4">Import from v4</button>`) : ''}
+      ${hasV4 ? row('Bring over v4 data', 'Found a version 4 dashboard in this browser. Brings over its activities, habits, board, goals, subscriptions and journal. The scoreboard starts fresh.', `<button class="btn" data-act="data.importV4">Import from v4</button>`) : ''}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Start over</span></div>
-      ${row('Erase everything on this device', 'Deletes the dashboard from this browser. If sync is on, sign out first or the cloud copy will come straight back.', `<button class="btn danger" data-act="data.erase">${icon('trash')} Erase</button>`)}
+      ${row('Erase everything on this device', 'Deletes the dashboard from this browser. If sync is on, sign out first or the cloud copy returns.', `<button class="btn danger" data-act="data.erase">${icon('trash')} Erase</button>`)}
     </section>`;
 }
 function aboutHtml() {

@@ -468,8 +468,8 @@ button.month:hover .month-s { color: var(--text); }
 .hs-in b { font: 600 19px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--sc); }
 .hab-streak .hs-l { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--sc) 70%, var(--text-2)); }
 .hs-new { font: 600 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 85%, #fff); }
-/* a new best: the ring glows in the habit colour, the number is lifted towards white and one step larger */
-.hab-streak.best .hs-arc { filter: drop-shadow(0 0 var(--glow-r) color-mix(in srgb, var(--c) 70%, transparent)); }
+/* a new best: no glow; the number is lifted towards white and one step larger, the New best tag marks it */
+.hab-streak.best .hs-arc { filter: none; }
 .hab-streak.best .hs-in b { color: color-mix(in srgb, var(--c) 85%, #fff); font-size: 22px; }
 /* a new best pulses once when it first draws (habits.js pulsed) */
 .hs-ring.pulse { animation: hs-pulse .9s ease-out 1; }

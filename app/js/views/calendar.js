@@ -2,11 +2,11 @@
    sleep. Open a day to log sleep, mark a rest day or pin an emoji. */
 import { S, save } from '../store.js';
 import * as E from '../engine.js';
-import { registerActions, runAction, openModal, closeModal } from '../ui.js';
+import { registerActions, runAction, openModal, closeModal, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc, today, addDays, ymd, parseYmd, fmtDate, fmtDur, fmtMins, pad } from '../util.js';
 import { ui, refresh } from '../bus.js';
-import { L, monthHtml } from '../flows.js';
+import { L } from '../flows.js';
 
 const month = () => ui.calMonth || today().slice(0, 7);
 
@@ -17,6 +17,18 @@ function dayInfo(date) {
   const x = settled ? settled.x : future ? 0 : E.dayXP(date);
   const hours = settled ? settled.h : future ? 0 : Math.round(E.focusMsOn(date) / 36000) / 100;
   return { settled, log, x, hours, future, rest: !!log.rest, v: settled ? settled.v : null, sleep: log.sleep && log.sleep.hrs ? log.sleep.hrs : null };
+}
+
+/** The month's record in one mono line: the figures monthHtml showed, as text. */
+function recordLine(m) {
+  const b = E.monthBoard(m), t = today().slice(0, 7);
+  let tail = '';
+  if (m === t && !b.over) {
+    if (b.secured) tail = `Month won, ${b.open} left`;
+    else if (b.outOfReach) tail = `Out of reach, best ${b.w + b.open} won`;
+    else tail = `${b.need} of ${b.open} to win`;
+  } else if (b.w + b.l) tail = b.result === 'won' ? 'Won the month' : b.result === 'lost' ? 'Lost the month' : 'Ended level';
+  return `<b class="tone-good">${b.w} won</b> · <b class="tone-bad">${b.l} lost</b>${b.r ? ` · ${b.r} rest` : ''}${tail ? ` · ${esc(tail)}` : ''}`;
 }
 
 function cellHtml(date, inMonth) {
@@ -33,45 +45,59 @@ function cellHtml(date, inMonth) {
   </button>`;
 }
 
+// his own day marks (user content, allowed here only)
+const QUICK_MARKS = ['🔥', '💪', '😴', '🎉', '✈️', '🤒', '📚', '❤️'];
+
 function openDay(date) {
   const st = S(), i = dayInfo(date), t = today(), log = i.log, j = st.journal[date] || {};
   const sess = E.sessionsOn(date), byAct = new Map();
   sess.forEach(({ a, s }) => byAct.set(a, (byAct.get(a) || 0) + s.dur));
   const canRest = date <= t && date >= st.game.start;
   const b = E.restBudget(date);
+  const habits = E.habitsDue(date);
   const emojis = () => (S().days[date] && S().days[date].emojis) || [];   // S(), not st: sync may replace the state while this stays open
-  const emojiRow = () => `${emojis().map(e => `<button type="button" class="emo on" data-emo="${esc(e)}" title="Remove">${esc(e)}</button>`).join('')}`;
+  const marksHtml = () => {
+    const on = emojis();
+    return `${on.length ? `<div class="cal-chips">${on.map(e => `<button type="button" class="cal-mark" data-emo="${esc(e)}" title="Remove" aria-label="Remove ${esc(e)}">${esc(e)}<span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}
+      <div class="cal-quick">${QUICK_MARKS.map(e => `<button type="button" class="emo ${on.includes(e) ? 'on' : ''}" data-q="${esc(e)}" aria-pressed="${on.includes(e)}" aria-label="${esc(e)}">${e}</button>`).join('')}</div>`;
+  };
+  const tile = (k, v, sub = '') => `<div class="stat-tile"><span>${k}</span><b class="${v ? '' : 'none'}">${v || '-'}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
+  const xSub = i.settled && i.settled.s ? `${esc(L().shadow)} ${i.settled.s} · ${i.v === 'W' ? 'won' : 'lost'}` : i.rest ? 'rest day: not scored' : '';
+  const exec = i.settled && i.settled.ex != null ? i.settled.ex + '%' : date === t && E.execScoreFor(t) !== null ? E.execScoreFor(t) + '%' : '-';
   openModal({
     title: fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), cancel: 'Close', wide: true,
-    body: `<div class="telemetry">
-        <div><span>XP</span><b>${i.x}</b>${i.settled && i.settled.s ? `<i>${esc(L().shadow)} ${i.settled.s} · ${i.v === 'W' ? 'won' : 'lost'}</i>` : i.rest ? '<i>rest day: not scored</i>' : ''}</div>
-        <div><span>Focus</span><b>${i.hours ? i.hours.toFixed(1) + 'h' : '-'}</b></div>
-        <div><span>Tasks done</span><b>${E.tasksDoneOn(date)}</b></div>
-        <div><span>Habits</span><b>${E.habitsDoneOn(date)}/${E.habitsDue(date).length}</b></div>
-        <div><span>Execution</span><b>${i.settled && i.settled.ex != null ? i.settled.ex + '%' : date === t && E.execScoreFor(t) !== null ? E.execScoreFor(t) + '%' : '-'}</b></div>
-        <div><span>Start delay</span><b>${fmtMins(i.settled ? i.settled.tt : E.ttfbFor(date))}</b></div>
-        <div><span>Sleep</span><b>${i.sleep ? i.sleep + 'h' : '-'}</b>${log.sleep && log.sleep.hrs ? `<i>${esc(log.sleep.start)} to ${esc(log.sleep.end)}</i>` : ''}</div>
-        <div><span>Efficacy</span><b>${log.efficacy != null ? log.efficacy + '%' : '-'}</b></div>
-      </div>
-      ${byAct.size ? `<div><div class="label" style="margin-bottom:6px">Time</div><div class="row wrap">${[...byAct.entries()].sort((a, b2) => b2[1] - a[1]).map(([a, ms]) => `<span class="pill">${esc(E.label(a))} · ${fmtDur(ms)}</span>`).join('')}</div></div>` : ''}
-      ${j.w || j.l || j.f ? `<div><div class="label" style="margin-bottom:6px">Journal</div><div class="muted small">${j.w ? `<p><b>Right:</b> ${esc(j.w)}</p>` : ''}${j.l ? `<p><b>Wrong:</b> ${esc(j.l)}</p>` : ''}${j.f ? `<p><b>Fix:</b> ${esc(j.f)}</p>` : ''}</div></div>` : ''}
-      <div><div class="label" style="margin-bottom:6px">Mark the day</div>
-        <div class="row wrap" id="emo-on">${emojiRow()}</div>
-        <div class="row" style="margin-top:8px"><input class="input" id="emo-custom" maxlength="4" placeholder="Type an emoji or a short mark, then press Enter" aria-label="Add a mark to this day"></div></div>`,
+    body: `<div class="cal-day">
+      <div class="stat-tiles">${tile('Focus', i.hours ? i.hours.toFixed(1) + 'h' : '')}${tile('Efficacy', log.efficacy != null ? log.efficacy + '%' : '')}${tile('Sleep', i.sleep ? i.sleep + 'h' : '', log.sleep && log.sleep.hrs ? `${esc(log.sleep.start)} to ${esc(log.sleep.end)}` : '')}${tile('XP', String(i.x), xSub)}</div>
+      <div class="cal-facts"><span>Tasks done <b>${E.tasksDoneOn(date)}</b></span><span>Execution <b>${exec}</b></span><span>Start delay <b>${fmtMins(i.settled ? i.settled.tt : E.ttfbFor(date))}</b></span></div>
+      <div><div class="label" style="margin-bottom:8px">Habits done · ${E.habitsDoneOn(date)}/${habits.length}</div>
+        <div class="cal-chips">${habits.map(h => `<span class="cal-chip ${h.history[date] === 'done' ? 'on' : ''}">${esc(h.name)}</span>`).join('') || '<span class="tiny dim">No habits due</span>'}</div></div>
+      ${byAct.size ? `<div><div class="label" style="margin-bottom:8px">Time</div><div class="row wrap">${[...byAct.entries()].sort((a, b2) => b2[1] - a[1]).map(([a, ms]) => `<span class="pill">${esc(E.label(a))} · ${fmtDur(ms)}</span>`).join('')}</div></div>` : ''}
+      ${j.w || j.l || j.f ? `<div><div class="label" style="margin-bottom:8px">Journal</div><div class="muted small">${j.w ? `<p><b>Right:</b> ${esc(j.w)}</p>` : ''}${j.l ? `<p><b>Wrong:</b> ${esc(j.l)}</p>` : ''}${j.f ? `<p><b>Fix:</b> ${esc(j.f)}</p>` : ''}</div></div>` : ''}
+      <div><div class="label" style="margin-bottom:8px">Marks</div><div id="emo-box">${marksHtml()}</div>
+        <div class="emo-add"><input class="input" id="emo-custom" maxlength="4" placeholder="Type or paste an emoji" aria-label="Add a mark to this day"><button type="button" class="btn" id="emo-go">Add</button></div></div>
+      <div class="cal-rest"><div><b>Rest day</b><span>${canRest ? `${b.left} of ${b.allowed} rest days left in this 7-day window` : 'Not available for this day'}</span></div>
+        <button type="button" class="switch" role="switch" aria-checked="${!!i.rest}" data-act="cal.rest" data-date="${date}" ${canRest ? '' : 'disabled'} aria-label="Rest day"></button></div>
+    </div>`,
     footer: `<div class="left">
         ${date <= t ? `<button type="button" class="btn" data-act="cal.sleep" data-date="${date}">${icon('bed')} ${i.sleep ? 'Edit sleep' : 'Log sleep'}</button>` : ''}
-        ${canRest ? `<button type="button" class="btn ${i.rest ? 'primary' : ''}" data-act="cal.rest" data-date="${date}" title="${b.left} of ${b.allowed} rest days left in this 7-day window">${icon('moon')} ${i.rest ? 'Rest day on' : 'Make it a rest day'}</button>` : ''}
         ${date < t ? `<button type="button" class="btn ghost" data-act="cal.track" data-date="${date}">${icon('track')} Sessions</button>` : ''}
       </div><button type="button" class="btn ghost" data-act="modal.close">Close</button>`,
     onMount: el => {
-      const on = el.querySelector('#emo-on');
-      const set = list => { const days = S().days, d = days[date] || (days[date] = {}); d.emojis = list.slice(0, 6); save(); on.innerHTML = emojiRow(); };
+      const box = el.querySelector('#emo-box'), field = el.querySelector('#emo-custom');
+      const set = list => { const days = S().days, d = days[date] || (days[date] = {}); d.emojis = list.slice(0, 6); save(); box.innerHTML = marksHtml(); };
+      const toggle = v => {
+        if (emojis().includes(v)) return set(emojis().filter(x => x !== v));
+        if (emojis().length >= 6) return toast('Six marks a day', 'Take one off to add another.', { ms: 3000 });
+        set([...emojis(), v]);
+      };
+      const add = () => { const v = field.value.trim(); if (v) toggle(v); field.value = ''; field.focus(); };
       el.addEventListener('click', e => {
-        const rm = e.target.closest('[data-emo]');
+        const rm = e.target.closest('[data-emo]'), q = e.target.closest('[data-q]');
         if (rm) set(emojis().filter(x => x !== rm.dataset.emo));
+        else if (q) toggle(q.dataset.q);
+        else if (e.target.closest('#emo-go')) add();
       });
-      el.querySelector('#emo-custom').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change')); } });
-      el.querySelector('#emo-custom').addEventListener('change', e => { const v = e.target.value.trim(); if (v && !emojis().includes(v)) set([...emojis(), v]); e.target.value = ''; });
+      field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
     }
   });
 }
@@ -96,8 +122,7 @@ export default {
         <button class="icon-btn" data-act="cal.nav" data-d="-1" aria-label="Previous month">${icon('left')}</button>
         <button class="btn sm ghost" data-act="cal.nav" data-d="0" ${m === t.slice(0, 7) ? 'disabled' : ''}>Today</button>
         <button class="icon-btn" data-act="cal.nav" data-d="1" aria-label="Next month">${icon('right')}</button></div>
-      ${S().settings.modules.shadow && m <= t.slice(0, 7) ? `<section class="card month-card" aria-label="The month's record">${monthHtml(m)}</section>` : ''}
-      <div class="card flush cal-month"><div class="cal-h">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
+      <div class="card flush cal-month">${S().settings.modules.shadow && m <= t.slice(0, 7) ? `<div class="cal-rec">${recordLine(m)}</div>` : ''}<div class="cal-h">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
         <div class="cal-g">${grid}</div></div>`;
   }
 };

@@ -723,3 +723,11 @@ test('lock: Stop and Hide stay locked until the minimum has passed since the run
   assert.equal(E.lockLeftMs(1000, 1000 + 90000, 90000), 0);
   assert.equal(E.lockLeftMs(1000, 1000 + 500000, 90000), 0);
 });
+
+test('calendar marks: the saved list has no duplicates and holds at most 16', () => {
+  assert.deepEqual(E.marksAdd(['a'], 'b'), ['a', 'b']);
+  assert.deepEqual(E.marksAdd(['a'], 'a'), ['a']);
+  const full = Array.from({ length: E.MARKS_MAX }, (_, i) => `m${i}`);
+  assert.equal(E.marksAdd(full, 'x'), full);
+  assert.deepEqual(E.marksRemove(['a', 'b', 'a'], 'a'), ['b']);
+});

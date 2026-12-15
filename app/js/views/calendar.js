@@ -45,9 +45,6 @@ function cellHtml(date, inMonth) {
   </button>`;
 }
 
-// his own day marks (user content, allowed here only)
-const QUICK_MARKS = ['🔥', '💪', '😴', '🎉', '✈️', '🤒', '📚', '❤️'];
-
 function openDay(date) {
   const st = S(), i = dayInfo(date), t = today(), log = i.log, j = st.journal[date] || {};
   const sess = E.sessionsOn(date), byAct = new Map();
@@ -56,10 +53,14 @@ function openDay(date) {
   const b = E.restBudget(date);
   const habits = E.habitsDue(date);
   const emojis = () => (S().days[date] && S().days[date].emojis) || [];   // S(), not st: sync may replace the state while this stays open
+  // his saved quick marks (settings.calMarks); Edit shows a remove button on each, which takes it off the list only
+  let editing = false;
   const marksHtml = () => {
-    const on = emojis();
+    const on = emojis(), list = S().settings.calMarks || [];
     return `${on.length ? `<div class="cal-chips">${on.map(e => `<button type="button" class="cal-mark" data-emo="${esc(e)}" title="Remove" aria-label="Remove ${esc(e)}">${esc(e)}<span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}
-      <div class="cal-quick">${QUICK_MARKS.map(e => `<button type="button" class="emo ${on.includes(e) ? 'on' : ''}" data-q="${esc(e)}" aria-pressed="${on.includes(e)}" aria-label="${esc(e)}">${e}</button>`).join('')}</div>`;
+      <div class="cal-quick">${list.map(e => `<span class="cal-qw"><button type="button" class="emo ${on.includes(e) ? 'on' : ''}" data-q="${esc(e)}" aria-pressed="${on.includes(e)}" aria-label="${esc(e)}">${esc(e)}</button>${editing ? `<button type="button" class="cal-qx" data-rm="${esc(e)}" aria-label="Remove ${esc(e)} from the saved marks">×</button>` : ''}</span>`).join('')}
+        <button type="button" class="btn sm ghost" data-edit>${editing ? 'Done' : 'Edit'}</button></div>
+      ${list.length ? '' : '<div class="tiny dim">No saved marks. A mark you add below is saved here.</div>'}`;
   };
   const tile = (k, v, sub = '') => `<div class="stat-tile"><span>${k}</span><b class="${v ? '' : 'none'}">${v || '-'}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
   const xSub = i.settled && i.settled.s ? `${esc(L().shadow)} ${i.settled.s} · ${i.v === 'W' ? 'won' : 'lost'}` : i.rest ? 'rest day: not scored' : '';
@@ -84,17 +85,32 @@ function openDay(date) {
       </div><button type="button" class="btn ghost" data-act="modal.close">Close</button>`,
     onMount: el => {
       const box = el.querySelector('#emo-box'), field = el.querySelector('#emo-custom');
-      const set = list => { const days = S().days, d = days[date] || (days[date] = {}); d.emojis = list.slice(0, 6); save(); box.innerHTML = marksHtml(); };
+      const redraw = () => { box.innerHTML = marksHtml(); };
+      const set = list => { const days = S().days, d = days[date] || (days[date] = {}); d.emojis = list.slice(0, 6); save(); redraw(); };
       const toggle = v => {
         if (emojis().includes(v)) return set(emojis().filter(x => x !== v));
         if (emojis().length >= 6) return toast('Six marks a day', 'Take one off to add another.', { ms: 3000 });
         set([...emojis(), v]);
       };
-      const add = () => { const v = field.value.trim(); if (v) toggle(v); field.value = ''; field.focus(); };
+      // read fresh on every use: sync may replace the state while this window stays open
+      const saved = () => S().settings.calMarks || [];
+      const saveList = list => { S().settings.calMarks = list; save(); redraw(); };
+      // the field puts the mark on the day and saves it to the list; a mark already on the day is left on it
+      const add = () => {
+        const v = field.value.trim(); field.value = ''; field.focus();
+        if (!v) return;
+        if (!emojis().includes(v)) { if (emojis().length >= 6) return toast('Six marks a day', 'Take one off to add another.', { ms: 3000 }); set([...emojis(), v]); }
+        const list = saved();
+        if (list.includes(v)) return;
+        if (list.length >= E.MARKS_MAX) return toast(`${E.MARKS_MAX} saved marks`, 'Remove one from the list to save another.', { ms: 3000 });
+        saveList(E.marksAdd(list, v));
+      };
       el.addEventListener('click', e => {
-        const rm = e.target.closest('[data-emo]'), q = e.target.closest('[data-q]');
+        const rm = e.target.closest('[data-emo]'), q = e.target.closest('[data-q]'), del = e.target.closest('[data-rm]');
         if (rm) set(emojis().filter(x => x !== rm.dataset.emo));
         else if (q) toggle(q.dataset.q);
+        else if (del) saveList(E.marksRemove(saved(), del.dataset.rm));
+        else if (e.target.closest('[data-edit]')) { editing = !editing; redraw(); }
         else if (e.target.closest('#emo-go')) add();
       });
       field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });

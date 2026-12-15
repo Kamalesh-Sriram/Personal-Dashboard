@@ -100,6 +100,10 @@ export function nowMinutes() { return minOfDay(Date.now(), today()); }
 
 /** Name with the owner's own icon in front, if they gave it one. */
 export const label = x => (x ? (x.emoji ? x.emoji + ' ' : '') + x.name : '');
+/* Saved calendar marks (calendar.js): one list, no duplicates, at most MARKS_MAX. */
+export const MARKS_MAX = 16;
+export const marksAdd = (list, m) => (list.includes(m) || list.length >= MARKS_MAX ? list : [...list, m]);
+export const marksRemove = (list, m) => list.filter(x => x !== m);
 export const tierOf = a => (a && TIERS[a.weight] ? a.weight : 'upkeep');
 export const isEscape = a => !!(a && a.isEscape);
 export const countsAsFocus = a => TIERS[tierOf(a)].focus && !isEscape(a);

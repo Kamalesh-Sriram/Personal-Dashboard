@@ -75,6 +75,7 @@ export const ALL_TABS = ['home', 'board', 'track', 'habits', 'goals', 'calendar'
 export function defaultSettings() {
   return {
     theme: 'system',            // system | light | dark
+    calMarks: ['🔥', '💪', '😴', '🎉', '✈️', '🤒', '📚', '❤️'],   // the calendar's saved quick marks (his list)
     accent: '#2BD4F0',          // the bluish look of the earlier versions; change it in Settings
     font: 'classic',           // classic | system | rounded | serif | mono
     corners: 'soft',            // soft | sharp

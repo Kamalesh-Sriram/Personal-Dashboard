@@ -1368,9 +1368,9 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .eff.hov .eff-ghost { opacity: .35; }
 .eff-tip { transform-origin: 110px 110px; transform: rotate(calc(var(--v) * 180deg)); transition: transform 180ms ease-out; }
 .eff.live .eff-fill, .eff.live .eff-tip { transition: none; }
-.eff-n { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 600 40px/1 var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: none; }
+.eff-n { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: baseline; font: 600 40px/1 var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: none; }   /* the figure and % centre as one unit */
 .eff-n i { font-style: normal; font-size: 40px; }
-.eff-n input { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; outline: 0; text-align: right; width: 3ch; field-sizing: content; min-width: 1ch; pointer-events: auto; cursor: text; border-radius: 6px; caret-color: var(--accent); }
+.eff-n input { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; outline: 0; text-align: right; field-sizing: content; min-width: 1ch; pointer-events: auto; cursor: text; border-radius: 6px; caret-color: var(--accent); }
 .eff-n input:focus { text-shadow: 0 0 14px var(--accent-glow); }
 .eff-tools { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
 .eff-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: 13px; }

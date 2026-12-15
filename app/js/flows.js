@@ -376,7 +376,9 @@ function openEfficacy(date = today()) {
 function wireEffDial(form) {
   const el = form.querySelector('.eff'), svg = el.querySelector('svg'), out = form.querySelector('#eff-n'), inp = form.querySelector('input[name=eff]');
   let v = +inp.value, drag = false;
-  const show = (x, hover) => { el.style.setProperty(hover ? '--h' : '--v', x / 100); if (document.activeElement !== out) out.value = Math.round(x); };
+  // the typed figure is as wide as its digits (field-sizing: content); browsers without it get the width here
+  const fit = () => { if (!CSS.supports('field-sizing', 'content')) out.style.width = (out.value.length || 1) + 'ch'; };
+  const show = (x, hover) => { el.style.setProperty(hover ? '--h' : '--v', x / 100); if (document.activeElement !== out) out.value = Math.round(x); fit(); };
   const set = x => {
     v = clamp(Math.round(x), 0, 100);
     inp.value = v; show(v);
@@ -391,8 +393,8 @@ function wireEffDial(form) {
   };
   set(v);
   // the figure under the ring is typed into: digits only, the dial follows each keystroke, Enter or leaving the field clamps to 0-100
-  out.addEventListener('input', () => { out.value = out.value.replace(/\D/g, '').slice(0, 3); if (out.value !== '') set(+out.value); });
-  out.addEventListener('blur', () => { set(out.value === '' ? v : +out.value); out.value = v; });
+  out.addEventListener('input', () => { out.value = out.value.replace(/\D/g, '').slice(0, 3); fit(); if (out.value !== '') set(+out.value); });
+  out.addEventListener('blur', () => { set(out.value === '' ? v : +out.value); out.value = v; fit(); });
   out.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); out.blur(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set(v + (e.key === 'ArrowUp' ? 1 : -1)); out.value = v; } });
   out.addEventListener('focus', () => out.select());
   el.addEventListener('pointerdown', e => {

@@ -160,7 +160,7 @@ function sideHtml() {
         <div class="gs-ring" role="img" aria-label="${pct}% of all goal steps done"><svg viewBox="0 0 100 100" aria-hidden="true">
           <defs><linearGradient id="gsg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="oklch(from var(--accent) .68 .24 calc(h + 85))"/><stop offset=".45" stop-color="var(--accent)"/><stop offset="1" stop-color="oklch(from var(--accent) calc(l + .05) c h)"/></linearGradient></defs>
           <circle cx="50" cy="50" r="42" class="gs-trk"/><circle cx="50" cy="50" r="42" class="gs-arc" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 50 50)" ${pct ? '' : 'style="opacity:0"'}/></svg>
-          <b>${pct}<small>%</small></b></div>
+          <b><span>${pct}<small>%</small></span></b></div>
         <div class="gs-figs"><div><b>${done}<small> / ${tot}</small></b><span>steps done</span></div></div>
       </div>
       <div class="mini-stats"><div><b class="num" data-tm="all:">${spent(timeFor('all:')) || '0m'}</b><span>Time spent</span></div>

@@ -273,6 +273,16 @@ button.hud-cell:hover { border-color: var(--line-2); }
 
 /* ── track ── */
 .track { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: var(--gap); align-items: start; }
+/* Edit activity window: one group per step, 16px apart. Icon and Name share a 40px row; the 20 swatches are a 10-wide grid (they cannot fit one row in 560px). */
+.act-ed { display: flex; flex-direction: column; gap: 16px; }
+.act-id { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; }
+.act-id .input { height: 40px; }
+.act-ed .seg { display: flex; width: 100%; }
+.act-ed .seg button { flex: 1; justify-content: center; }
+.act-ed .swatches { display: grid; grid-template-columns: repeat(10, 24px); gap: 8px; }
+.act-ed .swatch { width: 24px; height: 24px; }
+.act-ed .swatch.on { outline: 2px solid currentColor; outline-offset: 2px; }
+.act-esc { display: flex; flex-direction: column; gap: 6px; }
 /* The running timer. Opaque, so it reads the same over any backdrop, and
    filled with a tint of the activity's colour, strongest at the left. */
 .run-bar { position: relative; display: flex; align-items: center; gap: 16px; padding: 14px 18px; margin-bottom: var(--gap); border-radius: var(--r-card); border: 1px solid color-mix(in srgb, var(--c) 32%, var(--line)); background: linear-gradient(105deg, color-mix(in srgb, var(--c) 15%, var(--card)), color-mix(in srgb, var(--c) 8%, var(--card)) 55%, color-mix(in srgb, var(--c) 5%, var(--card))); box-shadow: var(--shadow), inset 0 1px 0 color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; isolation: isolate; }

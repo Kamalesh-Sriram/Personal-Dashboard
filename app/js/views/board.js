@@ -38,7 +38,7 @@ function cardHtml(c, colId) {
   const style = (tag ? `--c:${safeColor(tag.color)};` : '') + (live ? `--ph:-${Date.now() % RIM_MS}ms` : '');   // the rim's phase from the clock: a redraw carries on where it was
   return `<article class="kcard ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" ${style ? `style="${style}"` : ''} data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
     ${live ? '<span class="run-glow" aria-hidden="true"></span>' : ''}
-    <div class="kcard-top">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}" title="${esc(tag.name)}"><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
+    <div class="kcard-top">${tag ? `<span class="tag" title="${esc(tag.name)}"><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
         ${colId !== 'done' ? `<button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="${esc(lockLabel())} on this task" aria-label="${esc(lockLabel())} on this task">${icon(live ? 'zap' : 'play')}</button>
         <button class="icon-btn sm" data-act="card.complete" data-id="${esc(c.id)}" title="Mark done" aria-label="Mark done">${icon('check')}</button>` : ''}</div>
     <div class="kcard-t">${esc(c.text)}</div>

@@ -196,8 +196,9 @@ button.hud-cell:hover { border-color: var(--line-2); }
 /* Colour each column (Settings > Layout): a faint wash of the column's colour,
    a touch stronger under the header, and a faint edge. No glow. Cards keep
    their own surface, so tags still read on top. */
-.board.tinted .kcol { border-color: color-mix(in srgb, var(--cc) 28%, rgb(255 255 255 / .05)); border-top-color: color-mix(in srgb, var(--cc) 50%, rgb(255 255 255 / .2));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--cc) 6%, transparent), transparent 120px), #000; }
+/* a subtle colour of its own: a faint wash from the column's colour (the accent when it has none) and a faint edge */
+.board.tinted .kcol { border: 1px solid color-mix(in srgb, var(--cc, var(--accent)) 24%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cc, var(--accent)) 9%, #050608), color-mix(in srgb, var(--cc, var(--accent)) 4%, #050608)); }
 .board.tinted .kcol-h { border-bottom: 1px solid color-mix(in srgb, var(--cc) 25%, transparent); margin-bottom: 6px; padding-bottom: 10px; }
 .kcards { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 10px; overflow-y: auto; min-height: 60px; flex: 1; }
 .kcard { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 11px 12px 8px; background: rgb(255 255 255 / .015); border: 1px solid color-mix(in srgb, var(--c, var(--text-3)) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c, var(--text-3)) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c, var(--text-3)) 12%, transparent); border-radius: var(--r-ctl); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color .12s; }
@@ -226,6 +227,11 @@ button.hud-cell:hover { border-color: var(--line-2); }
 /* a running task is outlined in green all the way round, over its tag's colour and the High breathing */
 .task.live, .task.tagged.live { border-color: var(--good); }
 .kcard.live { border-color: color-mix(in srgb, var(--c, var(--good)) 45%, transparent); }
+/* a tagged card wears its tag colour, like the old board: tinted card, brighter edge, tag name in colour (no dot) */
+.kcard.tagged { background: color-mix(in srgb, var(--c) 13%, #0b0d10); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 22%, transparent), 0 0 12px color-mix(in srgb, var(--c) 14%, transparent); }
+.kcard.tagged:hover { background: color-mix(in srgb, var(--c) 18%, #0b0d10); border-color: color-mix(in srgb, var(--c) 65%, transparent); }
+.kcard.tagged .tag { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--c) 82%, #fff); }
 .task.tagged.live.sel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 60%, transparent); }
 .board.breathe .kcard.p-high.live { animation: none; }
 .board.breathe .kcard.p-high.dragging { animation: none; }
@@ -238,7 +244,7 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .kcard .tag { font-weight: 500; letter-spacing: .01em; }
 .kcol-h b { font-weight: 600; font-size: 13.5px; }
 .kcol-h b { font: 600 12px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text); }
-.board.tinted .kcol-h b { color: var(--cc); }
+.board.tinted .kcol-h b { color: color-mix(in srgb, var(--cc, var(--accent)) 85%, #fff); }
 .kcard-m { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-3); }
 .kcard-m:empty { display: none; }
 .kcard-m > span { display: inline-flex; align-items: center; gap: 4px; }

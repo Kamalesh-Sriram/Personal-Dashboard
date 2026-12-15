@@ -404,6 +404,7 @@ button.month:hover .month-s { color: var(--text); }
 .hab .check.on { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--c); box-shadow: 0 0 16px -2px var(--c); }
 .hab-n { font: 500 14.5px/1.35 var(--font-sans); letter-spacing: 0; overflow-wrap: anywhere; }
 .hab-xp b { font-weight: 600; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hab-xp > .row:first-child > span:first-child > b { font-family: var(--font-sans); }
 .hab.done .hab-n { color: var(--text-2); }
 .hab-week { display: flex; gap: 6px; margin-top: 9px; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -434,7 +435,6 @@ button.month:hover .month-s { color: var(--text); }
 .frz-chips .pill { cursor: pointer; }
 .frz-chips .pill:hover { color: var(--text); border-color: var(--line-2); }
 .hab-xp { display: flex; flex-direction: column; gap: 6px; font-size: 13px; min-width: 0; }
-.hab-xp .bar { height: 8px; border-radius: 4px; }
 .xp-gain { color: var(--good); font-weight: 700; }
 .hab-act { display: flex; flex-direction: column; gap: 2px; }
 .hab-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }

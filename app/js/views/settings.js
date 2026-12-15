@@ -53,7 +53,7 @@ function lookHtml() {
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Home dial</span><button class="btn sm ghost" data-act="set.dialReset">Follow the theme</button></div>
       <p class="hint" style="margin-bottom:4px">Each of these rings can have its own colour. These stay as you set them during a campaign too.</p>
-      ${[['day', 'Day ring', 'The outer ticks: how much of your working day has passed.'], ['rival', 'Rival ring', `The thin arc and the notch: where ${esc(s.labels.shadow)} is now and where he will finish.`]].map(([k, t, h]) =>
+      ${[['day', 'Day ring', 'The outer bars: how much of your working day has passed.'], ['rival', 'Rival ring', `The thin arc and the notch: where ${esc(s.labels.shadow)} is now and where he will finish.`]].map(([k, t, h]) =>
         (cur => row(t, h, `<div class="swatches dial-sw"><button class="swatch sm auto ${/^#/.test(cur || '') ? '' : 'on'}" data-act="set.dialPick" data-k="${k}" data-c="" title="Follow the theme" aria-label="Follow the theme">A</button>
           ${RING_COLORS.map(c => `<button class="swatch sm ${(cur || '').toLowerCase() === c.toLowerCase() ? 'on' : ''}" style="background:${c}" data-act="set.dialPick" data-k="${k}" data-c="${c}" aria-label="${c}"></button>`).join('')}
           <input type="color" class="input" value="${safeColor(/^#/.test(cur || '') ? cur : '', safeColor(s.accent))}" data-change="set.dial" data-k="${k}" title="Any colour: the picker takes RGB, HSL or hex" aria-label="${t}: any colour"></div>`))(s.dial[k] ?? DIAL_DEFAULTS[k])).join('')}
@@ -446,7 +446,7 @@ registerActions({
   'set.notifyPlan': async () => { await replanNow(); refresh(); },
   'set.dial': (d, e, el) => { if (/^#[0-9a-fA-F]{6}$/.test(el.value)) { S().settings.dial[d.k] = el.value; save(); } },
   'set.dialPick': d => { S().settings.dial[d.k] = /^#[0-9a-fA-F]{6}$/.test(d.c || '') ? d.c : 'theme'; save(); },
-  'set.dialReset': () => { S().settings.dial = { day: 'theme', xp: 'theme', rival: 'theme' }; save(); },
+  'set.dialReset': () => { S().settings.dial = { day: 'theme', rival: 'theme' }; save(); },
   // an optional time: emptied, it goes back to following the window
   'set.time': (d, e, el) => { setPath(d.path, /^\d\d:\d\d$/.test(el.value) ? el.value : null); E.invalidate(); save(); },
   'set.num': (d, e, el) => {

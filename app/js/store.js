@@ -82,7 +82,7 @@ export function defaultSettings() {
     density: 'comfortable',     // comfortable | compact
     reduceMotion: false,        // from before 5.2: true still means motion off
     level: { ...DEFAULT_LEVEL },
-    dial: { day: null, xp: null, rival: null },   // ring colours on Home; null = DIAL_DEFAULTS (theme.js), 'theme' = follow the theme
+    dial: { day: null, rival: null },   // ring colours on Home; null = DIAL_DEFAULTS (theme.js), 'theme' = follow the theme
     motion: 'full',             // full | subtle | off
     sound: { on: true, volume: 40 },
     shopKinds: ['Groceries', 'Products'],   // the lists the Shopping tab is divided into

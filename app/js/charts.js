@@ -115,7 +115,7 @@ export function radarChart(measures, { id = 'd' } = {}) {
       <filter id="rg${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     <g class="rgrid">${[0, 1 / 3, 2 / 3, 1].map(v => `<circle cx="${cx}" cy="${cy}" r="${f1(rad(v))}"/>`).join('')}${spokes}</g>
-    <g class="rad-breathe" style="--ph:-${Math.round(performance.now() % 4500)}ms"><path class="rad-you" d="${d}Z" fill="url(#rf${id})" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" filter="url(#rg${id})"/></g>
+    <g class="rad-breathe" style="--ph:-${RAD_PH}ms"><path class="rad-you" d="${d}Z" fill="url(#rf${id})" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" filter="url(#rg${id})"/></g>
     <circle cx="${cx}" cy="${cy}" r="27" fill="#000" stroke="color-mix(in srgb, var(--accent) 45%, transparent)"/>
     <text class="hub" x="${cx}" y="${cy + 6}" text-anchor="middle">${avg}%</text>
   </svg>`;
@@ -165,6 +165,7 @@ export function roundTop(x, y, w, h, r, down = false) {
     : `M${f(x)} ${f(y + h)}V${f(y + r)}Q${f(x)} ${f(y)} ${f(x + r)} ${f(y)}H${f(x + w - r)}Q${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + r)}V${f(y + h)}Z`;
 }
 /** Degrees a round stroke cap reaches past the end of an arc. */
+const RAD_PH = Math.round(performance.now() % 4500);   // one phase per page load, so an unchanged radar's markup stays the same between redraws
 const capDeg = (sw, r) => (sw / 2) / r * 180 / Math.PI;
 /** Trim an arc so its round caps land inside [a0, a1] with `gap` degrees
  *  spare; one too short for that becomes a dot at its middle. */

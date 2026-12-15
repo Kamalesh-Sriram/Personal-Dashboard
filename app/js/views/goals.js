@@ -9,6 +9,7 @@ import { esc, today, addDays, uid, fmtDate, fmtDur, safeColor, daysBetween } fro
 import { ui, refresh } from '../bus.js';
 import { makeSortable } from '../drag.js';
 import { lockLabel } from '../flows.js';
+import { RIM_MS } from './home.js';
 
 const COLORS = ['#E0B25A', '#F2793A', '#F26D63', '#EE5D8C', '#8B7CF6', '#6FB1F0', '#2BC4E0', '#56CFB2', '#5FCB8B', '#9AA0A8'];
 
@@ -109,7 +110,7 @@ function goalHtml(g) {
         <button class="icon-btn sm" data-act="goal.msDel" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" aria-label="Delete milestone">${icon('x')}</button>
       </div>
       ${linkChips(m.links, 'ms-chips')}
-      ${mo ? `<div class="ms-tasks" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}">${ts.map(t => `<div class="row g-task ${t.done ? 'tdone' : ''} ${liveId === t.id ? 'live' : ''}" data-id="${esc(t.id)}" data-flip="t-${esc(t.id)}">
+      ${mo ? `<div class="ms-tasks" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}">${ts.map(t => `<div class="row g-task ${t.done ? 'tdone' : ''} ${liveId === t.id ? 'live' : ''}" data-id="${esc(t.id)}" data-flip="t-${esc(t.id)}" ${liveId === t.id ? `style="--c:${safeColor(g.color)};--ph:-${Date.now() % RIM_MS}ms"` : ''}>${liveId === t.id ? '<svg class="run-rim" aria-hidden="true"><rect pathLength="1"/><rect class="hd" pathLength="1"/></svg>' : ''}
           <button class="check sq ${t.done ? 'on' : ''}" data-act="goal.taskToggle" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="Toggle task">${icon('check')}</button>
           <span class="grow">${esc(t.name)}</span>
           ${timeEl('t:' + t.id)}
@@ -121,9 +122,9 @@ function goalHtml(g) {
   }).join('');
   return `<article class="card goal ${open ? 'open' : ''}" data-id="${esc(g.id)}" data-flip="g-${esc(g.id)}" style="--c:${safeColor(g.color)}">
     <div class="row">
-      <button class="goal-n grow" data-act="goal.open" data-id="${esc(g.id)}" aria-expanded="${open}"><span class="dot" style="background:var(--c)"></span><span class="goal-name ell">${esc(g.name)}</span><span class="goal-chev">${icon('down')}</span>${brief ? notePeek(g.notes) : ''}</button>
+      <button class="goal-n grow" data-act="goal.open" data-id="${esc(g.id)}" aria-expanded="${open}"><span class="goal-name ell">${esc(g.name)}</span><span class="goal-chev">${icon('down')}</span>${brief ? notePeek(g.notes) : ''}</button>
       ${dl !== null ? `<span class="pill ${dl < 0 ? 'bad' : dl <= 7 ? 'warn' : ''}">${dl < 0 ? Math.abs(dl) + 'd overdue' : dl === 0 ? 'due today' : dl + 'd left'}</span>` : ''}
-      <b class="num" style="font-size:20px">${u.pct}%</b>
+      <b class="goal-pct">${u.pct}%</b>
       <button class="icon-btn sm" data-act="goal.edit" data-id="${esc(g.id)}" aria-label="Edit goal">${icon('edit')}</button>
     </div>
     <div class="bar" style="margin-top:12px"><i style="width:${u.pct}%"></i></div>
@@ -151,26 +152,31 @@ function sideHtml() {
   let tot = 0, done = 0;
   goals.forEach(g => { const u = goalUnits(g); tot += u.tot; done += u.done; });
   const pct = tot ? Math.round(done / tot * 100) : 0;
-  const times = goals.map(g => ({ g, ms: goalMs(g) })), top = Math.max(1, ...times.map(x => x.ms)), any = times.some(x => x.ms >= 1000);
+  const times = goals.map(g => ({ g, ms: goalMs(g) })).sort((a, b) => b.ms - a.ms), top = Math.max(1, ...times.map(x => x.ms)), any = times.some(x => x.ms >= 1000);
   const next = goals.map(g => ({ g, n: nextUp(g) })).filter(x => x.n).slice(0, 5);
   return `<section class="card" aria-label="Overview">
       <div class="card-h"><span class="eyebrow">Overview</span><span class="tiny dim">${goals.length} goal${goals.length === 1 ? '' : 's'}</span></div>
-      <div class="gs-top"><b class="num">${pct}%</b><span>${done} of ${tot} done</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="gs-ov">
+        <div class="gs-ring" role="img" aria-label="${pct}% of all goal steps done"><svg viewBox="0 0 100 100" aria-hidden="true">
+          <defs><linearGradient id="gsg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="oklch(from var(--accent) .68 .24 calc(h + 85))"/><stop offset=".45" stop-color="var(--accent)"/><stop offset="1" stop-color="oklch(from var(--accent) calc(l + .05) c h)"/></linearGradient></defs>
+          <circle cx="50" cy="50" r="42" class="gs-trk"/><circle cx="50" cy="50" r="42" class="gs-arc" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 50 50)" ${pct ? '' : 'style="opacity:0"'}/></svg>
+          <b>${pct}<small>%</small></b></div>
+        <div class="gs-figs"><div><b>${done}<small> / ${tot}</small></b><span>steps done</span></div></div>
+      </div>
       <div class="mini-stats"><div><b class="num" data-tm="all:">${spent(timeFor('all:')) || '0m'}</b><span>Time spent</span></div>
         <div><b class="num" data-tm="week:">${spent(timeFor('week:')) || '0m'}</b><span>Last 7 days</span></div></div>
     </section>
     <section class="card" aria-label="Time spent">
       <div class="card-h"><span class="eyebrow">Time spent</span></div>
       ${any ? `<div class="gs-times">${times.map(({ g, ms }) => `<div class="gs-time" style="--c:${safeColor(g.color)}">
-          <div class="row"><span class="dot" style="background:var(--c)"></span><span class="grow ell">${esc(g.name)}</span><b data-tm="g:${esc(g.id)}">${spent(ms) || '-'}</b></div>
+          <div class="row"><span class="grow ell">${esc(g.name)}</span><b data-tm="g:${esc(g.id)}">${spent(ms) || '-'}</b></div>
           <div class="bar thin"><i data-tw="${esc(g.id)}" style="width:${(ms / top * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>`
         : `<div class="empty" style="padding:6px 0 2px">Nothing timed yet. Press play on a task and its time adds up here.</div>`}
     </section>
     ${next.length ? `<section class="card" aria-label="Next up">
       <div class="card-h"><span class="eyebrow">Next up</span></div>
-      <div class="list">${next.map(({ g, n }) => `<div class="li gs-next"><span class="dot" style="background:${safeColor(g.color)}"></span>
-          <div class="grow"><div class="ell">${esc(n.name)}</div><div class="tiny dim ell">${esc(g.name)}${n.under ? ' · ' + esc(n.under) : ''}</div></div>
+      <div class="list">${next.map(({ g, n }) => `<div class="li gs-next" style="--c:${safeColor(g.color)}">
+          <div class="grow"><div class="ell">${esc(n.name)}</div><div class="tiny dim ell"><span style="color:var(--c)">${esc(g.name)}</span>${n.under ? ' · ' + esc(n.under) : ''}</div></div>
           ${timerBtn(n.id, n.name)}</div>`).join('')}</div>
     </section>` : ''}`;
 }

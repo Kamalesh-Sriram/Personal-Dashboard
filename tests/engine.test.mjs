@@ -731,3 +731,56 @@ test('calendar marks: the saved list has no duplicates and holds at most 16', ()
   assert.equal(E.marksAdd(full, 'x'), full);
   assert.deepEqual(E.marksRemove(['a', 'b', 'a'], 'a'), ['b']);
 });
+
+/* ── track: activity order and drag between kinds ── */
+const ids = list => list.map(x => x.id);
+const kindOf = (layout, id) => layout.find(x => x.id === id).weight;
+const orderedKind = (layout, kind) => layout.filter(x => x.weight === kind).sort((x, y) => x.order - y.order).map(x => x.id);
+function trio() { return [activity('a1', 'deep'), activity('a2', 'deep'), activity('a3', 'tracked')]; }
+
+test('moveActivity: a tile dropped in another kind takes that kind and lands at the index', () => {
+  const list = trio();
+  const out = E.moveActivity(list, 'a1', 'tracked', 0);
+  assert.equal(kindOf(out, 'a1'), 'tracked');
+  assert.deepEqual(orderedKind(out, 'tracked'), ['a1', 'a3']);
+  assert.deepEqual(orderedKind(out, 'deep'), ['a2']);
+});
+test('moveActivity: reorders within a kind and the order is saved as 0..n-1', () => {
+  const out = E.moveActivity(trio(), 'a2', 'deep', 0);
+  assert.deepEqual(orderedKind(out, 'deep'), ['a2', 'a1']);
+  assert.deepEqual(out.filter(x => x.weight === 'deep').map(x => x.order).sort(), [0, 1]);
+});
+test('moveActivity: a drop at the end of a kind appends', () => {
+  const out = E.moveActivity(trio(), 'a1', 'deep', 5);
+  assert.deepEqual(orderedKind(out, 'deep'), ['a2', 'a1']);
+});
+test('moveActivity: a drop into an empty kind starts it', () => {
+  const out = E.moveActivity(trio(), 'a1', 'upkeep', 0);
+  assert.deepEqual(orderedKind(out, 'upkeep'), ['a1']);
+  assert.deepEqual(orderedKind(out, 'deep'), ['a2']);
+});
+test('moveActivity: dropping a tile where it already is changes nothing', () => {
+  const list = trio();
+  const out = E.moveActivity(list, 'a2', 'deep', 1);
+  assert.deepEqual(out.map(x => [x.id, x.weight]), [['a1', 'deep'], ['a2', 'deep'], ['a3', 'tracked']]);
+  assert.deepEqual(orderedKind(out, 'deep'), ['a1', 'a2']);
+});
+test('moveActivity: a break stays Tracked, as the Edit window keeps it', () => {
+  const list = trio(); list[0].isEscape = true; list[0].weight = 'tracked';
+  const out = E.moveActivity(list, 'a1', 'deep', 0);
+  assert.equal(kindOf(out, 'a1'), 'tracked');
+});
+test('activitiesIn: activities without an order keep their list order, and come before ordered ones', () => {
+  const list = [activity('a1', 'deep'), { ...activity('a2', 'deep'), order: 0 }, activity('a3', 'deep')];
+  assert.deepEqual(ids(E.activitiesIn(list, 'deep')), ['a1', 'a3', 'a2']);
+});
+test('merge: a moved activity keeps its kind and order from the newer copy', () => {
+  const [local, remote] = pair();
+  local.activities.push({ ...activity('m', 'deep'), order: 0, _m: 100 });
+  remote.activities.push({ ...activity('m', 'deep'), order: 0, _m: 100 });
+  local.activities[0] = { ...local.activities[0], weight: 'upkeep', order: 3, _m: 200 };
+  const m = mergeStates(local, remote, 'dev');
+  const got = m.activities.find(a => a.id === 'm');
+  assert.equal(got.weight, 'upkeep');
+  assert.equal(got.order, 3);
+});

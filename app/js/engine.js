@@ -464,14 +464,32 @@ export function saveCard(id, col, fields) {
 export function saveActivity(id, fields) {
   const st = S();
   if (id == null) {
-    const a = touch({ id: uid(), ...fields, isRunning: false, lastStart: 0, sessions: [] });
+    const a = touch({ id: uid(), ...fields, order: activitiesIn(st.activities, tierOf(fields)).length, isRunning: false, lastStart: 0, sessions: [] });
     st.activities.push(a); invalidate(); save();
     return a.id;
   }
   const a = st.activities.find(x => x.id === id);
   if (!a) return null;
+  // a new kind puts it at the end of that kind's list
+  if (tierOf(fields) !== tierOf(a)) fields = { ...fields, order: activitiesIn(st.activities, tierOf(fields)).length };
   Object.assign(a, fields); touch(a); invalidate(); save();
   return id;
+}
+/** One kind's activities in the order they are shown. A missing `order` (older data) sorts first, in list order. */
+export const activitiesIn = (list, kind) => list.filter(a => tierOf(a) === kind)
+  .sort((x, y) => (typeof x.order === 'number' ? x.order : -1) - (typeof y.order === 'number' ? y.order : -1));
+/** A drop: the activity goes to kind `toKind` at index `toIndex` of that kind's list (counted without it). Returns
+ *  { id, weight, order } for every activity, in shown order. A break stays Tracked, as the Edit window keeps it. */
+export function moveActivity(list, id, toKind, toIndex) {
+  const groups = Object.fromEntries(Object.keys(TIERS).map(k => [k, activitiesIn(list, k).map(a => a.id)]));
+  const from = Object.keys(groups).find(k => groups[k].some(x => String(x) === String(id)));
+  if (from) {
+    const item = groups[from].find(x => String(x) === String(id));
+    groups[from] = groups[from].filter(x => x !== item);
+    const kind = list.find(a => a.id === item).isEscape ? 'tracked' : (TIERS[toKind] ? toKind : from);
+    groups[kind].splice(clamp(toIndex, 0, groups[kind].length), 0, item);
+  }
+  return Object.entries(groups).flatMap(([k, ids]) => ids.map((x, i) => ({ id: x, weight: k, order: i })));
 }
 /** The tags dialog: its list replaces the tags it knew about. A tag added
  *  elsewhere while it was open stays; removed ones are tombstoned; one deleted

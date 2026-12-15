@@ -780,3 +780,8 @@ html:has(#focus.open) { overflow: hidden; }
 /* the timer window grows out of the island and springs back into it: the layer is clipped to the island's rectangle (see island.js) */
 #focus > * { opacity: 0; transform: translateY(6px) scale(.98); transition: opacity 140ms ease-out, transform 280ms cubic-bezier(0.22, 1, 0.36, 1); }
 #focus.shown > * { opacity: 1; transform: none; transition-delay: 90ms; }
+
+/* picking an Up next task: the flying names (session-view swapPlay) */
+.ss-fly-layer { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
+.ss-fly-layer span { position: fixed; margin: 0; transform-origin: 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; will-change: transform; }
+.ss-fly { opacity: 0; }

@@ -394,8 +394,21 @@ test('selectEntry switches the running task in a focus block and queues it in a 
   assert.equal(run().runBlk, p.id + ':0');
   P.endBlock('break');
   P.selectEntry(1);
-  assert.deepEqual(S().game.pomo.list, [{ c: 'c2' }, { c: 'c1' }]);
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c1' }, { c: 'c2' }]);   // the focus pick swapped them to c2 c1; the break pick brings c1 to the front
   P.nextBlock();
+  assert.equal(run().runCardId, 'c1');
+});
+
+test('selectEntry in a focus block swaps the old task into the chosen one\'s slot', () => {
+  pfresh();
+  P.startSession();
+  S().cards.today.push(card('c3', 'Three'), card('c4', 'Four'));
+  P.addEntry({ c: 'c3' }); P.addEntry({ c: 'c4' });          // list c1 c2 c3 c4, c1 running
+  P.selectEntry(3);
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c4' }, { c: 'c2' }, { c: 'c3' }, { c: 'c1' }]);
+  assert.equal(run().runCardId, 'c4');
+  P.selectEntry(1);
+  assert.deepEqual(S().game.pomo.list, [{ c: 'c2' }, { c: 'c4' }, { c: 'c3' }, { c: 'c1' }]);
   assert.equal(run().runCardId, 'c2');
 });
 

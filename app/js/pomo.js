@@ -76,8 +76,11 @@ export const startSession = one((first = null) => {
 export const selectEntry = one((i) => {
   const p = cur();
   if (!p || !p.list[i]) return;
-  if (inFocus(p)) runEntry(p, i, blkOf(p));
-  else p.list.unshift(...p.list.splice(i, 1));
+  if (inFocus(p)) {
+    const s = selected(p);
+    if (s >= 0 && s !== i) [p.list[s], p.list[i]] = [p.list[i], p.list[s]];   // a true swap: the old task takes the chosen one's place in Up next
+    runEntry(p, s >= 0 && s !== i ? s : i, blkOf(p));
+  } else p.list.unshift(...p.list.splice(i, 1));
   done(p);
 });
 

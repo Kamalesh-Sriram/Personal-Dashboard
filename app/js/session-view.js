@@ -436,7 +436,14 @@ registerActions({
     else if (E.completeGoalTask(p.list[i].t)) save();
     redraw();
   },
-  'pomo.select': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.selectEntry(i); redraw(); } },
+  'pomo.select': d => {
+    const i = indexOf(d.id);
+    if (i < 0) return;
+    const fly = swapStart(d.id);
+    Pomo.selectEntry(i);
+    redraw();
+    if (fly) swapPlay(fly);
+  },
   'pomo.remove': d => { const i = indexOf(d.id); if (i >= 0) { Pomo.removeEntry(i); redraw(); } },
   'pomo.add': (d, e, el) => addFrom(el.closest('form')),
   'pomo.pick': (d, e, el) => pick(el.closest('#ss-res').previousElementSibling, +d.i),
@@ -504,6 +511,49 @@ function wireSwipe(el) {
   el.addEventListener('pointercancel', up);
   // a drag that ends over a button must not also press it
   el.addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+/* ── picking an Up next task: its name flies to the current task while the old one flies back into the slot it left ── */
+let swap = null;   // { layer, anims, hid }: the clones in flight and the real names hidden under them
+function swapCancel() {
+  if (!swap) return;
+  swap.anims.forEach(a => a.cancel());
+  swap.layer.remove();
+  swap.hid.forEach(n => n.classList.remove('ss-fly'));
+  swap = null;
+}
+const nameOf = root => root && root.querySelector('.ss-now h4, .ss-pk-t .ell');
+/** Before the redraw: where the chosen row's name and the current task's name are. null when nothing should move. */
+function swapStart(id) {
+  swapCancel();
+  const p = cur(), root = focusEl() || document;
+  if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const row = [...root.querySelectorAll('.ss-pick')].find(b => b.dataset.id === id), cn = root.querySelector('.ss-now h4'), sel = p && Pomo.entries(p)[Pomo.selected(p)];
+  const rn = row && row.querySelector('.ell');
+  if (!rn || !cn || !sel || sel.id === id) return null;
+  const grab = n => { const r = n.getBoundingClientRect(), c = getComputedStyle(n); return { text: n.textContent, r, font: c.font, color: c.color, fs: parseFloat(c.fontSize) }; };
+  return { to: id, back: sel.id, row: grab(rn), cur: grab(cn) };
+}
+/** After the redraw: both names travel at once, each from where the other started. */
+function swapPlay(f) {
+  const root = focusEl() || document;
+  const nowEl = root.querySelector('.ss-now h4'), backRow = [...root.querySelectorAll('.ss-pick')].find(b => b.dataset.id === f.back), backEl = backRow && backRow.querySelector('.ell');
+  if (!nowEl || !backEl) return;
+  const layer = document.createElement('div');
+  layer.className = 'ss-fly-layer';
+  swap = { layer, anims: [], hid: [nowEl, backEl] };
+  const fly = (from, el) => {
+    const t = el.getBoundingClientRect(), s = parseFloat(getComputedStyle(el).fontSize) / from.fs, c = document.createElement('span');
+    c.textContent = from.text;
+    Object.assign(c.style, { left: from.r.left + 'px', top: from.r.top + 'px', width: from.r.width + 'px', font: from.font, color: from.color });
+    layer.append(c);
+    swap.anims.push(c.animate([{ transform: 'none' }, { transform: `translate(${t.left - from.r.left}px, ${t.top - from.r.top}px) scale(${s})` }],
+      { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
+  };
+  fly(f.row, nowEl); fly(f.cur, backEl);
+  nowEl.classList.add('ss-fly'); backEl.classList.add('ss-fly');
+  document.body.append(layer);
+  Promise.all(swap.anims.map(a => a.finished)).then(() => { if (swap && swap.layer === layer) swapCancel(); }, () => {});
 }
 
 /* ── Screen Wake Lock: held while a focus block is open (Settings > Keep the screen on) ── */

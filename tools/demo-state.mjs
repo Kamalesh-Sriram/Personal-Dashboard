@@ -80,7 +80,7 @@ for (let off = -DAYS; off <= 0; off++) {
 // timer that started 25 minutes ago and is still running (a running timer is not a session yet)
 {
   const lastStart = Date.now() - 25 * 60000, GAP = 10 * 60000;
-  const plan = [['Deep Work', 70, 0.8], ['Admin', 25, null], ['Thesis', 60, 1], ['Cooking', 20, null], ['Client Project', 55, 0.8], ['Gym', 45, 1]];
+  const plan = [['Deep Work', 70, 0.8], ['Admin', 25, null], ['Thesis', 60, 1], ['Cooking', 20, null], ['Client Project', 55, 0.8], ['Gym', 30, 1]];
   activities.forEach(a => { a.sessions = a.sessions.filter(s => s.date !== T); });
   let at = lastStart - plan.reduce((n, [, m]) => n + m * 60000 + GAP, 0);
   plan.forEach(([name, mins, eff]) => { const end = at + mins * 60000; A[name].sessions.push({ date: T, start: at, end, dur: end - at, eff }); at = end + GAP; });

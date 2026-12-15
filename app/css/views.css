@@ -91,8 +91,6 @@ details.lines summary .hint { display: block; }
 details.lines[open] summary { padding-bottom: 8px; }
 details.lines textarea { margin-bottom: 8px; font-size: 13px; }
 /* the outer ring's meaning, written above it in the ring's own colour */
-.xp-parts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 12px; font-size: 12px; color: var(--text-3); }
-.xp-parts b { color: var(--text); font-weight: 650; }
 .mini-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
 .mini-stats b { display: block; font: 600 20px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
 .mini-stats span { display: block; font-size: 11px; line-height: 1.25; color: var(--text-3); }
@@ -182,8 +180,6 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .hud-cell > b { font: 650 22px/1.1 var(--font-display); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-cell > span:last-child { font-size: 12px; color: var(--text-3); }
 .hud-cell > b small { margin-left: 8px; font: 600 13px/1 var(--font-sans); letter-spacing: 0; color: var(--accent-text); }
-.time-row { display: grid; grid-template-columns: minmax(0, 120px) 1fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
-.time-row b { font-weight: 650; font-size: 12.5px; }
 
 /* ── focus overlay ── */
 .focus-done { height: 64px; padding: 0 40px; font-size: 17px; min-width: min(380px, 100%); border-radius: calc(var(--r-ctl) + 4px); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); }
@@ -266,8 +262,6 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .sub-prog { display: flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: transparent; color: var(--text-3); font-size: 11.5px; font-weight: 600; width: 100%; }
 .kcard-subs { display: flex; flex-direction: column; gap: 4px; }
 .kcard-sub { padding: 5px 8px; font-size: 12.5px; border-color: transparent; background: var(--card); }
-.kghost { position: fixed; left: 0; top: 0; z-index: 400; pointer-events: none; opacity: .95; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .6); cursor: grabbing; }
-.drop-line { height: 3px; border-radius: 2px; background: var(--accent); margin: -2px 0; flex: none; }
 /* window rows (Tags, Columns): a round colour swatch, the theme field, icon buttons on the right, 8px apart */
 .wrows { display: flex; flex-direction: column; gap: 8px; }
 .wrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -676,7 +670,6 @@ html.dragging-on .tier.is-empty { display: block; }
 .gym-ways > div { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .gym-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 /* two columns of equal height: the last card of each stretches, so the bottoms line up */
-.gym-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); align-items: stretch; }
 /* the 12 weeks sit in the middle of a full-width card, with the four numbers under them */
 .gym-weeks-in { max-width: 760px; margin: 0 auto; }
 .gym-weeks-card .gym-week-bar { height: 110px; }
@@ -686,8 +679,6 @@ details.fold > summary { display: flex; align-items: center; gap: 12px; cursor: 
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary .eyebrow { margin-right: 4px; } details.fold > summary svg { width: 16px; height: 16px; margin-left: auto; color: var(--text-3); transition: transform .15s; }
 details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[open] > summary { margin-bottom: 8px; }
-.gym-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.gym-col > .card.fill { flex: 1; }
 .coach-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .coach-t { font: 600 22px/1.15 var(--font-sans); color: var(--text); text-shadow: none; }
 .coach-last { font-size: 12.5px; color: var(--text-3); }
@@ -703,21 +694,16 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .gym-ex-row { padding: 0; gap: 4px; }
 .gym-ex-row > .gym-ex { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 6px; border: 0; background: transparent; color: inherit; text-align: left; transition: background-color .12s; }
 .gym-ex-row > .gym-ex:hover { background: var(--card-2); }
-.li.gym-next, .li.gym-ex { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; border-top: 1px solid rgb(255 255 255 / .06); background: transparent; color: inherit; text-align: left; padding: 12px 6px; border-radius: 0; transition: background-color .12s; }
-.li.gym-next:hover { background: var(--card-2); } .li.gym-ex:hover { background: rgb(255 255 255 / .03); }
+.li.gym-ex { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; border-top: 1px solid rgb(255 255 255 / .06); background: transparent; color: inherit; text-align: left; padding: 12px 6px; border-radius: 0; transition: background-color .12s; }
+.li.gym-ex:hover { background: rgb(255 255 255 / .03); }
 .gym-ex .gym-date { font: 500 11.5px var(--font-mono); color: var(--text-3); }
 .gym-pr { margin-left: 8px; font: 500 11.5px var(--font-mono); color: var(--good); }
-.wo-sum { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 6px 0 14px; border-bottom: 1px solid rgb(255 255 255 / .06); margin-bottom: 8px; }
-.wo-sum b { display: block; font: 600 22px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
-.wo-sum span { font-size: 12px; color: var(--text-3); }
 .wo-list { display: grid; gap: 14px; margin-top: 12px; }
 .wo-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .wo-h b { font: 600 14px var(--font-sans); } .wo-h span { font: 500 12px var(--font-mono); color: var(--text-3); }
 .wo-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wo-sets span { font: 500 12px var(--font-mono); padding: 3px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: rgb(255 255 255 / .02); }
 .wo-sets span.w { color: var(--text-3); border-color: var(--line); }
-.gym-tip { margin: 5px 0 4px; font-size: 13.5px; color: var(--text); }
-.gym-spark { flex: none; }
 .gym-num { flex: none; min-width: 92px; text-align: right; display: flex; flex-direction: column; gap: 2px; }
 .gym-num b { font: 600 15px var(--font-mono); font-variant-numeric: tabular-nums; }
 .gym-weeks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; isolation: isolate; }
@@ -777,8 +763,8 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 /* a target: dashed across the chart, gold until reached, then green */
 .lt-target { position: absolute; left: 0; right: 0; height: 0; z-index: 1; border-top: 1.5px dashed rgba(242, 193, 76, .85); pointer-events: none; transform-origin: 0 50%; }
 .lt-target span { position: absolute; left: 0; bottom: 5px; padding: 3px 8px; border-radius: 999px; white-space: nowrap; font: 650 10.5px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: rgb(242, 193, 76); background: color-mix(in srgb, var(--card) 88%, transparent); border: 1px solid rgba(242, 193, 76, .35); }
-.lt-target.hit { border-top-color: rgba(52, 211, 153, .85); }
-.lt-target.hit span { color: rgb(52, 211, 153); border-color: rgba(52, 211, 153, .35); }
+.lt-target.hit { border-top-color: color-mix(in srgb, var(--good) 85%, transparent); }
+.lt-target.hit span { color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
 :root:not([data-motion="off"]) .lt-card.draw .lt-target { animation: goal-draw .6s ease-out .9s both; }
 .lt-tg-btn.on { color: rgb(242, 193, 76); }
 /* every session: hover or tap for its day and set */
@@ -800,7 +786,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .lt-plot:has(.lt-hit:hover) .lt-hit.sel:not(:hover) .lt-tip, .lt-plot:has(.lt-hit:hover) .lt-hit.sel:not(:hover) .lt-dot { opacity: 0; }
 .gym-wk-h { display: inline-flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-right: auto; }
 .gym-won { font-size: 12.5px; color: var(--text-3); }
-.gym-won b { font: 700 15px/1 var(--font-mono); color: rgb(52, 211, 153); margin-right: 3px; font-variant-numeric: tabular-nums; }
+.gym-won b { font: 700 15px/1 var(--font-mono); color: var(--good); margin-right: 3px; font-variant-numeric: tabular-nums; }
 .gym-goal { display: inline-flex; align-items: center; gap: 6px; }
 .gym-goal b { min-width: 16px; text-align: center; font-size: 15px; }
 .gym-goal .icon-btn { width: 26px; height: 26px; font-size: 15px; line-height: 1; }
@@ -814,7 +800,6 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 /* ── finance ── */
 .fin-bar { display: flex; align-items: center; gap: 6px; margin-bottom: var(--gap); }
 .fin-period { font: 650 17px/1 var(--font-display); min-width: 170px; text-align: center; }
-.fin-grid { margin-top: var(--gap); }
 /* the pie beside its list; a slice grows when pointed at, and stays grown while it is the filter */
 .fin-pie { display: grid; grid-template-columns: minmax(220px, 340px) minmax(0, 1fr); gap: 34px; align-items: center; }
 .pie-wrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto; }
@@ -825,8 +810,6 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .pie .seg.dim { opacity: .28; }
 :root:not([data-motion="off"]) .pie.draw .seg, :root:not([data-motion="off"]) .entering .pie .seg { stroke-dasharray: 1 1; animation: seg-draw var(--t) cubic-bezier(.33, .1, .3, 1) calc(var(--d) + 80ms) both; }
 .pie-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; pointer-events: none; text-align: center; padding: 0 27%; }
-.pie-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--card-2); border: 1px solid var(--line); color: var(--text-2); margin-bottom: 4px; }
-.pie-ico svg { width: 16px; height: 16px; }
 .pie-txt { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .pie-mid b { font: 700 clamp(18px, 2.4vw, 26px)/1.1 var(--font-display); }
 .pie-mid span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--text-3); }
@@ -837,13 +820,11 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
 .fin-cat.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
 .fin-cat-n { flex: 1; min-width: 0; font-size: 13.5px; }
 .fin-cat b { min-width: 84px; text-align: right; font-weight: 600; font-size: 13.5px; font-variant-numeric: tabular-nums; }
-.fin-days { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; align-items: end; height: 132px; }
-.fin-days i { display: block; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--accent) 70%, var(--card-3)); }
 .fin-list { display: flex; flex-direction: column; }
 .fin-tx { display: flex; align-items: center; gap: 12px; padding: 9px 4px 9px 6px; border-top: 1px solid rgb(255 255 255 / .05); min-width: 0; }
 .fin-tx:hover { background: rgb(255 255 255 / .025); }
 .fin-tx:first-child { border-top-color: transparent; }
-.fin-day { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 4px 6px; font: 600 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.fin-day { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; padding: 14px 4px 6px; font: 600 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 .fin-day b { font: 600 12px var(--font-mono); letter-spacing: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .fin-day + .fin-tx { border-top-color: transparent; }
 .fin-n { font-size: 13.5px; }
@@ -877,7 +858,7 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .hab-xp { grid-column: 2 / -1; }
 }
 @media (max-width: 1040px) { .goals-wrap { grid-template-columns: minmax(0, 1fr); } .goals-side { position: static; } }
-@media (max-width: 900px) { .track, .gym-grid, .gym-ways, .fin-grid { grid-template-columns: minmax(0, 1fr); } .gym-num { min-width: 64px; } .gym-spark { display: none; } .shop-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .track, .gym-ways { grid-template-columns: minmax(0, 1fr); } .gym-num { min-width: 64px; } .shop-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .home, .home-row { grid-template-columns: minmax(0, 1fr); }
   .goals-row, .dgs { flex-direction: column; align-items: stretch; }
@@ -1488,7 +1469,6 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .cal-rest span { font-size: 12px; color: var(--text-3); }
 .cal-rest .switch[disabled] { opacity: .4; cursor: default; }
 
-.wo-tiles { margin-bottom: 4px; }
 .wo-ex { padding: 12px 14px; border-radius: 10px; background: #000; border: 1px solid var(--line); }
 .wo-h { align-items: center; gap: 8px; }
 .wo-h > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1499,7 +1479,6 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 /* finance: the slim banner for uncategorised transactions, day totals beside the date, category selects in their colour */
 .notice.fin-loose { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); color: var(--text-2); font-size: 13px; }
 .notice.fin-loose > span { flex: 1; min-width: 0; }
-.fin-day { justify-content: flex-start; gap: 12px; }
 .fin-tx select.fin-sel { border-color: color-mix(in srgb, var(--c) 60%, transparent); color: color-mix(in srgb, var(--c) 80%, white); background-color: color-mix(in srgb, var(--c) 8%, transparent); }
 .fin-tx:hover select.fin-sel, .fin-tx select.fin-sel:focus { border-color: color-mix(in srgb, var(--c) 85%, transparent); }
 .fin-tx select.fin-sel.none { border: 1px dashed rgb(255 255 255 / .18); color: var(--text-3); background-color: transparent; }

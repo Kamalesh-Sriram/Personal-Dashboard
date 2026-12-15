@@ -27,10 +27,12 @@ const ORB_SCALE = 0.78;           // on the island, so its glow clears the round
 const WORD_MS = 40, WORD_IN = 220;
 
 let msg = null, said = 0, msgId = 0, hideT = 0;
+/* off Home: the island opens only on the orb's click (`opened`); a message that would pop up by itself waits in `held` */
+let opened = false, held = null;
 
 const running = () => E.runningActivity();
 const onHome = () => ui.tab === 'home';
-const mode = () => (!onHome() ? '' : msg ? 'msg' : running() ? 'run' : '');
+const mode = () => (onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : '');
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
@@ -47,6 +49,7 @@ function box(m, a) {
 export function sync() {
   const w = $('islw'), isl = $('isl');
   if (!w || !isl) return;
+  if (onHome()) opened = false;
   readout();
   Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
   Orb.setAnimated(animates());   // motion can change without the accent changing
@@ -72,6 +75,8 @@ export function sync() {
   if (run) { const task = E.runningTaskName(a); isl.dataset.act = 'focus.show'; isl.tabIndex = 0; isl.setAttribute('aria-label', `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`); }
   else { delete isl.dataset.act; isl.tabIndex = -1; isl.setAttribute('aria-label', 'Assistant'); }
   w.classList.toggle('open', !!m);
+  w.classList.toggle('over', !onHome());                                       // off Home it overlays the page below the bar
+  $('orb')?.setAttribute('aria-expanded', String(!!m));
   fit(was !== !!m || !was);
   if (was !== !!m) place(m ? 'open' : 'close'); else place('keep');
 }
@@ -145,14 +150,25 @@ export function place(how = 'keep') {
 }
 
 /* ── what the assistant says ── */
-function say() {
+function fresh() {
   const list = messages();
   const m = list.length ? list[said++ % list.length] : { text: 'You are all caught up. Nothing needs you right now.', card: null };
-  msg = { ...m, id: ++msgId };
-  if (!onHome()) { const n = msg.text.split(' ').length; Orb.speak(n, WORD_MS, WORD_IN); arm((n - 1) * WORD_MS + WORD_IN); }   // elsewhere only the orb speaks; Home shows the words
+  return { ...m, id: ++msgId };
+}
+/** `auto`: the message would pop up by itself. Off Home it waits for the orb's click, and the orb pulses once. */
+function say(auto = false) {
+  const next = fresh();
+  if (auto && !onHome()) { held = next; Orb.pulse(); return; }
+  msg = next; held = null;
   sync();
 }
-const dismiss = () => { clearTimeout(lifeT); msg = null; sync(); };
+/** Off Home: the island shuts and the orb goes back to the bar. `snap` moves the orb at once, so a window's flight starts from the bar. */
+function collapse(snap = false) {
+  if (!opened) return;
+  opened = false; sync();
+  if (snap) place('snap');
+}
+const dismiss = () => { clearTimeout(lifeT); msg = null; opened = false; sync(); };
 /** A message with no Start it button fades after msgLifeMs once its last word is in; hovering or focusing it holds it. Holds no state reference: only the message id. */
 let lifeT = 0;
 function arm(lead = 0) {
@@ -172,6 +188,7 @@ function islInset(L) {
 const origin = () => { const i = $('isl'), r = i?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 && $('islw').classList.contains('open') ? i : document.querySelector('#top .orb-time'); };
 const islandOn = () => { const r = origin()?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0 && !!running(); };
 export function openWindow(L) {
+  collapse(true);
   sync();                                                     // the island is in timer mode before the window is measured
   clearTimeout(hideT);
   const fresh = !L.classList.contains('open');
@@ -200,11 +217,15 @@ export function hideWindow(L, fade = false) {
 }
 
 registerActions({
-  'orb.press': () => { if (onHome()) say(); else if (running()) runAction('focus.show'); else say(); },   // off Home the island stays shut: a message only moves the orb (and waits for Home)
+  'orb.press': () => {
+    if (onHome()) return say();
+    if (opened) return collapse();
+    msg = held || msg || fresh(); held = null; opened = true; sync();   // off Home: the latest message drops down
+  },
   'island.dismiss': dismiss,
   'island.go': () => {
     const id = msg && msg.card, f = id && E.findCard(id);
-    msg = null;
+    msg = null; opened = false;
     if (f && f.col !== 'done') runAction('lock.in', { card: id });
     sync();
   }
@@ -226,6 +247,8 @@ export function mount() {
   new ResizeObserver(measure).observe($('topstack'));
   addEventListener('resize', () => { fit(true); place('keep'); });
   addEventListener('scroll', () => { const c = wantCompact(); if (faded ? !c : c !== compact) fit(false); }, { passive: true });   // the strip's tuck (main.js) uses the same dead band
+  document.addEventListener('pointerdown', e => { if (opened && !e.target.closest('#islw, #orb')) collapse(); });   // a click outside shuts it
+  document.addEventListener('window:open', () => collapse(true));      // a window opens from the bar: the island shuts first
   const isl = $('isl');
   isl.addEventListener('pointerenter', () => clearTimeout(lifeT));
   isl.addEventListener('focusin', () => clearTimeout(lifeT));
@@ -234,8 +257,9 @@ export function mount() {
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape
     if (e.key === 'Escape' && $('focus').classList.contains('shown') && !modalOpen()) { e.preventDefault(); runAction('focus.hide'); }
+    else if (e.key === 'Escape' && opened) collapse();
     else if ((e.key === 'Enter' || e.key === ' ') && e.target === $('isl') && e.target.classList.contains('run')) { e.preventDefault(); e.target.click(); }
   });
   // one message, a moment after the app opens
-  setTimeout(() => { if (!msg && !$('focus').classList.contains('shown') && S().profile.onboarded && messages().length) say(); }, 1500);
+  setTimeout(() => { if (!msg && !$('focus').classList.contains('shown') && S().profile.onboarded && messages().length) say(true); }, 1500);
 }

@@ -134,7 +134,7 @@ export function speak(words, wordMs, tail = 220) {
 }
 /** `'run'` while a timer runs with nothing said: a slow breath. */
 export const setMood = m => { mood = m; };
-const pulse = () => { const fx = document.querySelector('#orb .orb-fx'); if (!fx) return;
+export const pulse = () => { const fx = document.querySelector('#orb .orb-fx'); if (!fx) return;
   const r = document.createElement('i'); r.className = 'orb-pulse'; fx.append(r); r.addEventListener('animationend', () => r.remove(), { once: true }); };
 function frame(now) {
   raf = requestAnimationFrame(frame);

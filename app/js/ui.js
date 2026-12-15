@@ -71,6 +71,7 @@ export const modalOpen = () => stack.length > 0;
  * gets Cancel / submit buttons; returning false from onSubmit keeps it open.
  */
 export function openModal({ title, body, submit = 'Save', cancel = 'Cancel', left = '', wide = false, onSubmit, onMount, onClose, footer, say = '', orb = true }) {
+  document.dispatchEvent(new Event('window:open'));   // the island (if open off Home) shuts before the orb flies from the bar
   const back = document.createElement('div');
   back.className = 'modal-back';
   const foot = footer !== undefined ? footer

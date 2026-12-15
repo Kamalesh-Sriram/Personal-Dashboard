@@ -101,7 +101,7 @@ function habitHtml(h, dueToday) {
   const gained = s.doneToday ? Math.round(diff.gain * s.bonus) : 0;
   const toNext = s.milestone ? s.milestone - s.streak : null;
   const openMap = ui.habOpen.has(h.id), openNotes = ui.habNotes.has(h.id), hasNotes = !!(h.notes || '').trim(), more = ui.habMore.has(h.id);
-  return `<article class="hab ${s.doneToday ? 'done' : 'tint'}${dueToday && !iced ? '' : 'off'} ${iced ? 'iced' : ''}" data-id="${esc(h.id)}" data-flip="h-${esc(h.id)}" style="--c:${safeColor(h.color)}">
+  return `<article class="hab ${s.doneToday ? 'done' : 'tint'} ${dueToday && !iced ? '' : 'off'} ${iced ? 'iced' : ''}" data-id="${esc(h.id)}" data-flip="h-${esc(h.id)}" style="--c:${safeColor(h.color)}">
     <button class="check lg ${s.doneToday ? 'on' : ''}" data-act="habit.toggle" data-id="${esc(h.id)}" ${dueToday ? '' : 'title="Not due today, but doing it still earns XP"'} aria-pressed="${s.doneToday}" aria-label="${esc(h.name)}">${icon('check')}</button>
     <div class="hab-main">
       <div class="hab-n-row"><div class="hab-n">${esc(E.label(h))}</div>${hasNotes && !openNotes ? `<button class="hab-note-peek ell" data-act="habit.notes" data-id="${esc(h.id)}" title="${esc(h.notes.trim())}">${icon('note')}<span class="ell">${esc(h.notes.trim().split('\n')[0])}</span></button>` : ''}</div>

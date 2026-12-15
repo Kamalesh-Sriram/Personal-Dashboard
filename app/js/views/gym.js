@@ -2,7 +2,7 @@
    history (Hevy sync, or a file from Hevy, Strong or openGym). The numbers
    are worked out in gymcalc.js. */
 import { S, save } from '../store.js';
-import { registerActions, openModal, closeModal, toast, confirmDialog } from '../ui.js';
+import { registerActions, openModal, closeModal, toast, confirmDialog, segHtml } from '../ui.js';
 import { icon } from '../icons.js';
 import { esc, fmtDur } from '../util.js';
 import { ui, refresh } from '../bus.js';
@@ -145,7 +145,7 @@ function trackCard(e, ti, i, count, exs, draw) {
         ${count > 1 ? `<button class="icon-btn sm" data-act="gym.trackDel" data-i="${i}" title="Stop following ${esc(e.name)}" aria-label="Stop following ${esc(e.name)}">${icon('x')}</button>` : ''}
         ${i === count - 1 ? `<button class="btn sm ghost" data-act="gym.trackAdd" ${count >= exs.length ? 'disabled' : ''}>${icon('plus')} Add exercise</button>` : ''}
       </div>
-      ${ms.length > 1 ? `<div class="lt-ms">${swHtml(`<div class="seg" role="group" aria-label="What to plot">${ms.map(k => `<button type="button" class="${k === mk ? 'on' : ''}" data-act="gym.trackMetric" data-i="${i}" data-m="${k}" aria-pressed="${k === mk}">${METRICS[k].name}</button>`).join('')}</div>`, 'lt-ms-' + i, { label: 'What to plot' })}</div>` : ''}
+      ${ms.length > 1 ? `<div class="lt-ms">${swHtml(segHtml('gym.trackMetric', ms.map(k => [k, METRICS[k].name]), mk, 'm').replaceAll('data-act="gym.trackMetric"', `data-act="gym.trackMetric" data-i="${i}"`), 'lt-ms-' + i, { label: 'What to plot' })}</div>` : ''}
       <div class="lt-chart" style="--lc:${rgb(col[last])}">
         <div class="lt-y" aria-hidden="true"><span class="lt-unit">${unit}</span>${ticks.map(v => `<span style="bottom:${pctY(v)}%">${axis(v)}</span>`).join('')}</div>
         <div class="lt-plot">

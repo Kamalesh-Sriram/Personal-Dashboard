@@ -12,13 +12,13 @@ const short = d => fmtDate(d, { day: 'numeric', month: 'short' });
 function expiryPill(it) {
   const n = Shop.daysLeft(it);
   if (n === null) return '';
-  return `<span class="pill tiny-pill ${n <= 0 ? 'bad' : n <= 2 ? 'warn' : ''}" title="Expires ${esc(short(it.expires))}">${n < 0 ? 'expired' : n === 0 ? 'expires today' : n === 1 ? 'expires tomorrow' : `${n} days left`}</span>`;
+  return `<span class="pill tiny-pill fig ${n <= 0 ? 'bad' : n <= 2 ? 'warn' : ''}" title="Expires ${esc(short(it.expires))}">${n < 0 ? 'expired' : n === 0 ? 'expires today' : n === 1 ? 'expires tomorrow' : `${n} days left`}</span>`;
 }
 function rowHtml(it) {
   return `<div class="shop-row ${it.bought ? 'done' : ''}" data-flip="s-${esc(it.id)}">
     <button class="check ${it.bought ? 'on' : ''}" data-act="shop.toggle" data-id="${esc(it.id)}" aria-pressed="${it.bought}" aria-label="${it.bought ? 'Put ' + esc(it.name) + ' back on the list' : 'Mark ' + esc(it.name) + ' as bought'}">${icon('check')}</button>
-    <button class="shop-n grow" data-act="shop.edit" data-id="${esc(it.id)}" title="Edit"><span class="ell">${esc(it.name)}${it.qty ? ` <span class="dim">· ${esc(it.qty)}</span>` : ''}</span>
-      ${it.bought ? `<span class="tiny dim">bought ${it.boughtAt ? esc(short(it.boughtAt)) : ''}</span>` : it.expired ? `<span class="tiny tone-warn">ran out ${esc(short(it.expired))}</span>` : ''}</button>
+    <button class="shop-n grow" data-act="shop.edit" data-id="${esc(it.id)}" title="Edit"><span class="ell">${esc(it.name)}${it.qty ? ` <span class="dim fig">· ${esc(it.qty)}</span>` : ''}</span>
+      ${it.bought ? `<span class="tiny dim fig">bought ${it.boughtAt ? esc(short(it.boughtAt)) : ''}</span>` : it.expired ? `<span class="tiny tone-warn">ran out ${esc(short(it.expired))}</span>` : ''}</button>
     ${it.bought ? `${expiryPill(it)}<label class="shop-date" title="Set an expiry date">${icon('calendar')}<input type="date" value="${esc(it.expires || '')}" min="${today()}" data-change="shop.expiry" data-id="${esc(it.id)}" aria-label="Expiry date for ${esc(it.name)}"></label>` : ''}
   </div>`;
 }
@@ -31,8 +31,8 @@ function sideHtml(items, bought) {
   const groups = Shop.kinds().map(k => [k, list.filter(x => x.kind === k)]);
   const stray = list.filter(x => !Shop.kinds().includes(x.kind));
   if (stray.length) groups.push(['Other', stray]);
-  return `<section class="card shop-side"><div class="card-h"><span class="eyebrow">${bought ? 'Bought' : 'To buy'}</span><span class="pill ${!bought && total ? 'accent' : ''}">${total}</span></div>
-    ${total ? groups.filter(([, l]) => l.length).map(([k, l]) => `<div class="shop-group"><div class="shop-k">${esc(k)} <span class="dim">${l.length}</span></div>${l.map(rowHtml).join('')}</div>`).join('')
+  return `<section class="card shop-side"><div class="card-h"><span class="eyebrow">${bought ? 'Bought' : 'To buy'}</span><span class="pill fig ${!bought && total ? 'accent' : ''}">${total}</span></div>
+    ${total ? groups.filter(([, l]) => l.length).map(([k, l]) => `<div class="shop-group"><div class="shop-k">${esc(k)} <span class="dim fig">${l.length}</span></div>${l.map(rowHtml).join('')}</div>`).join('')
       : `<div class="empty">${q ? 'Nothing matches.' : bought ? 'Nothing here yet. Things you tick off land here.' : 'Nothing to buy. Add something above.'}</div>`}
     ${total > cap ? `<button class="btn sm ghost" data-act="shop.all" style="margin-top:8px">Show all ${total}</button>` : ''}
   </section>`;

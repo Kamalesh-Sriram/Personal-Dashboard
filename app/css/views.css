@@ -529,9 +529,12 @@ button.month:hover .month-s { color: var(--text); }
 .emo.on { border-color: var(--accent); background: var(--accent-soft); }
 
 /* ── subscriptions ── */
-.sub-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.sub-row { display: flex; align-items: center; gap: 14px; padding: 12px 4px; border-top: 1px solid rgb(255 255 255 / .05); }
+.sub-row:hover { background: rgb(255 255 255 / .025); }
+.subs-stats b.num { font: 600 22px/1 var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.fig { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .sub-row:first-child { border-top: 0; } .sub-row.paused { opacity: .55; }
-.sub-m { min-width: 84px; text-align: right; }
+.sub-m { min-width: 84px; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* ── review ── */
 .li.jr { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; color: inherit; text-align: left; align-items: flex-start; }

@@ -65,13 +65,13 @@ const view = {
     active.forEach(({ s }) => { const c = s.currency || st.settings.currency; totals[c] = (totals[c] || 0) + monthlyCost(s); });
     const next = active[0];
     const row = ({ s, n, d }) => `<div class="sub-row ${s.active === false ? 'paused' : ''}">
-      <div class="grow"><b>${esc(s.name)}</b><div class="tiny dim">${money(s.amount, s.currency)} · ${cycleLabel(s)}${s.note ? ' · ' + esc(s.note) : ''}</div></div>
+      <div class="grow"><b>${esc(s.name)}</b><div class="tiny dim"><span class="fig">${money(s.amount, s.currency)}</span> · ${cycleLabel(s)}${s.note ? ' · ' + esc(s.note) : ''}</div></div>
       <div class="sub-m tiny dim">${money(monthlyCost(s), s.currency)}/mo</div>
-      ${s.active === false ? '<span class="pill">paused</span>' : d ? `<div style="text-align:right"><span class="pill ${n <= 1 ? 'bad' : n <= 7 ? 'warn' : ''}">${n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'}</span><div class="tiny dim" style="margin-top:3px">${fmtDate(ymd(d), { day: 'numeric', month: 'short', year: 'numeric' })}</div></div>` : ''}
+      ${s.active === false ? '<span class="pill">paused</span>' : d ? `<div style="text-align:right"><span class="pill fig ${n <= 1 ? 'bad' : n <= 7 ? 'warn' : ''}">${n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'}</span><div class="tiny dim fig" style="margin-top:3px">${fmtDate(ymd(d), { day: 'numeric', month: 'short', year: 'numeric' })}</div></div>` : ''}
       ${s.active !== false ? `<button class="icon-btn sm" data-act="sub.paid" data-id="${esc(s.id)}" title="Mark this payment as paid" aria-label="Mark paid">${icon('check')}</button>` : ''}
       <button class="icon-btn sm" data-act="sub.edit" data-id="${esc(s.id)}" aria-label="Edit">${icon('edit')}</button></div>`;
     return `<div class="view-h"><h2>Subscriptions</h2><button class="btn sm primary" data-act="sub.new">${icon('plus')} Subscription</button></div>
-      <div class="grid g3" style="margin-bottom:var(--gap)">
+      <div class="grid g3 subs-stats" style="margin-bottom:var(--gap)">
         <div class="card stat"><div class="stat-ico">${icon('subs')}</div><div><span class="eyebrow">Per month</span><b class="num">${Object.keys(totals).map(c => money(totals[c], c)).join(' + ') || '-'}</b><span>${active.length} active</span></div></div>
         <div class="card stat"><div class="stat-ico">${icon('calendar')}</div><div><span class="eyebrow">Per year</span><b class="num">${Object.keys(totals).map(c => money(totals[c] * 12, c)).join(' + ') || '-'}</b><span>every cycle normalised</span></div></div>
         <div class="card stat"><div class="stat-ico">${icon('bell')}</div><div><span class="eyebrow">Next payment</span><b class="num">${next && next.d ? (next.n === 0 ? 'Today' : next.n === 1 ? 'Tomorrow' : next.n + ' days') : '-'}</b><span class="ell">${next ? esc(next.s.name) + ' · ' + money(next.s.amount, next.s.currency) : ''}</span></div></div>

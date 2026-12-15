@@ -542,6 +542,16 @@ html.dragging-on .tier.is-empty { display: block; }
 .ms-tasks > .row { min-height: 32px; font-size: 13.5px; color: var(--text-2); }
 .ms-tasks .tdone > span { color: var(--text-3); text-decoration: line-through; }
 .ms-tasks .input, .goal-body > form .input { height: 34px; }
+/* sub tasks on a goal task: its done count on the button, then the steps and the add row under the task when open */
+.gs-subbtn { width: auto; min-width: 28px; gap: 4px; padding: 0 6px; }
+.gs-subbtn.on { color: var(--accent); }
+/* the count stays in view on the task; a task with no steps keeps the hover reveal of its row */
+.ms .gs-subbtn.has, .ms .gs-subbtn.on { opacity: 1; }
+.g-task.subs-open { flex-wrap: wrap; row-gap: 6px; }
+.gs-subs { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 2px 0 4px 32px; }
+.gs-sub { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 13px; color: var(--text-2); }
+.gs-sub.done > span { color: var(--text-3); text-decoration: line-through; }
+.gs-sub-add .input { height: 32px; }
 
 /* ── calendar ── */
 .cal-h { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid rgb(255 255 255 / .06); }

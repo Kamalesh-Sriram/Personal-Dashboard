@@ -28,6 +28,7 @@ const find = d => {
   return { g, m, t };
 };
 const commit = g => { touch(g); save(); };
+const subOpen = new Set();          // goal tasks whose sub tasks are showing (until reload, like the open goals)
 /** A link as typed: "example.com/x" gets https:// in front; anything that is not web is refused. */
 export function cleanUrl(v) {
   let u = String(v || '').trim();
@@ -92,6 +93,21 @@ function timerBtn(id, name) {
     : `<button class="icon-btn sm keep" data-act="lock.in" data-task="${esc(id)}" title="${esc(lockLabel())} on this task" aria-label="${esc(lockLabel())} on ${esc(name)}">${icon('play')}</button>`;
 }
 
+/** A task's sub tasks: a button with the done count, and the list and add row when it is open. */
+function subsBtn(g, m, t) {
+  const subs = t.subs || [], sd = subs.filter(s => s.done).length, open = subOpen.has(t.id);
+  return `<button class="icon-btn sm gs-subbtn ${open ? 'on' : ''} ${subs.length ? 'has' : ''}" data-act="goal.subOpen" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" aria-expanded="${open}" title="Sub tasks" aria-label="Sub tasks for ${esc(t.name)}">${subs.length ? `<span class="tiny dim">${sd}/${subs.length}</span>` : ''}${icon('subtask')}</button>`;
+}
+function subsPanel(g, m, t) {
+  if (!subOpen.has(t.id)) return '';
+  const ids = `data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}"`;
+  return `<div class="gs-subs">${(t.subs || []).map(s => `<div class="gs-sub ${s.done ? 'done' : ''}">
+      <button class="check sq ${s.done ? 'on' : ''}" data-act="goal.subToggle" ${ids} data-sub="${esc(s.id)}" aria-pressed="${!!s.done}" aria-label="Toggle sub task">${icon('check')}</button>
+      <span class="grow">${esc(s.t)}</span>
+      <button class="icon-btn sm" data-act="goal.subDel" ${ids} data-sub="${esc(s.id)}" aria-label="Remove sub task">${icon('x')}</button></div>`).join('')}
+    <form class="row gs-sub-add" data-addsub ${ids}><input class="input" name="text" placeholder="Add a sub task" maxlength="160" aria-label="Add a sub task"><button class="btn sm" type="submit">${icon('plus')} Add</button></form></div>`;
+}
+
 function goalHtml(g) {
   const u = goalUnits(g), open = ui.goalOpen.has(g.id);
   const brief = !open || ui.goalNotesShut.has(g.id);       // notes and links in brief, when their section is not showing them
@@ -110,13 +126,14 @@ function goalHtml(g) {
         <button class="icon-btn sm" data-act="goal.msDel" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" aria-label="Delete milestone">${icon('x')}</button>
       </div>
       ${linkChips(m.links, 'ms-chips')}
-      ${mo ? `<div class="ms-tasks" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}">${ts.map(t => `<div class="row g-task ${t.done ? 'tdone' : ''} ${liveId === t.id ? 'live' : ''}" data-id="${esc(t.id)}" data-flip="t-${esc(t.id)}" ${liveId === t.id ? `style="--c:${safeColor(g.color)};--ph:-${Date.now() % RIM_MS}ms"` : ''}>${liveId === t.id ? '<span class="run-glow" aria-hidden="true"></span>' : ''}
+      ${mo ? `<div class="ms-tasks" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}">${ts.map(t => `<div class="row g-task ${t.done ? 'tdone' : ''} ${liveId === t.id ? 'live' : ''} ${subOpen.has(t.id) ? 'subs-open' : ''}" data-id="${esc(t.id)}" data-flip="t-${esc(t.id)}" ${liveId === t.id ? `style="--c:${safeColor(g.color)};--ph:-${Date.now() % RIM_MS}ms"` : ''}>${liveId === t.id ? '<span class="run-glow" aria-hidden="true"></span>' : ''}
           <button class="check sq ${t.done ? 'on' : ''}" data-act="goal.taskToggle" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" aria-pressed="${!!t.done}" aria-label="Toggle task">${icon('check')}</button>
           <span class="grow">${esc(t.name)}</span>
+          ${subsBtn(g, m, t)}
           ${timeEl('t:' + t.id)}
           ${t.done ? '' : timerBtn(t.id, t.name)}
           <button class="icon-btn sm" data-act="goal.toBoard" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" title="Send to Today on the Tasks tab" aria-label="Send to Tasks">${icon('board')}</button>
-          <button class="icon-btn sm" data-act="goal.taskDel" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" aria-label="Delete task">${icon('x')}</button></div>`).join('')}
+          <button class="icon-btn sm" data-act="goal.taskDel" data-goal="${esc(g.id)}" data-ms="${esc(m.id)}" data-task="${esc(t.id)}" aria-label="Delete task">${icon('x')}</button>${subsPanel(g, m, t)}</div>`).join('')}
         <form class="row" data-addtask data-goal="${esc(g.id)}" data-ms="${esc(m.id)}"><input class="input" name="name" placeholder="Add a task" maxlength="160" data-fk="t-${esc(m.id)}" aria-label="Add a task"><button class="btn sm" type="submit" aria-label="Add">${icon('plus')}</button></form></div>` : ''}
     </div>`;
   }).join('');
@@ -230,6 +247,11 @@ export default {
       makeSortable(list, { item: '.goal', container: '.goals', ignore: KEEP + ', .goal-body',
         onDrop({ to }) { const st = S(); st.goals = order(st.goals, to, '.goal'); save(); } });
     }
+    root.querySelectorAll('form[data-addsub]').forEach(f => f.addEventListener('submit', e => {
+      e.preventDefault();
+      const { g, t } = find(f.dataset);
+      if (t && E.addGoalSub(t, f.elements.text.value)) commit(g);
+    }));
     root.querySelectorAll('form[data-addlink]').forEach(f => f.addEventListener('submit', e => {
       e.preventDefault();
       const g = S().goals.find(x => x.id === f.dataset.goal); if (!g) return;
@@ -318,6 +340,10 @@ registerActions({
     cur.g.milestones = cur.g.milestones.filter(x => x.id !== m.id); commit(cur.g);
   },
   'goal.taskToggle': d => { const { g, m, t } = find(d); if (!t) return; t.done = !t.done; m.done = m.tasks.every(x => x.done); E.stampMilestone(m); commit(g); },
+  'goal.subOpen': d => { subOpen.has(d.task) ? subOpen.delete(d.task) : subOpen.add(d.task); refresh(); },
+  // a sub task ticks off inside its task; the task itself is only completed by its own check
+  'goal.subToggle': d => { const { g, t } = find(d); if (t && E.toggleGoalSub(t, d.sub)) commit(g); },
+  'goal.subDel': d => { const { g, t } = find(d); if (t) { E.removeGoalSub(t, d.sub); commit(g); } },
   'goal.taskDel': d => { const { g, m, t } = find(d); if (!t) return; m.tasks = m.tasks.filter(x => x !== t); commit(g); },
   'goal.toBoard': d => {
     const { g, t } = find(d); if (!t) return;

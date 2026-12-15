@@ -168,6 +168,20 @@ export function completeGoalTask(id) {
   touch(f.g);
   return true;
 }
+/** Sub tasks on a goal task: the same {id, t, done} steps a board card has. Ticking one never completes the task. */
+export function addGoalSub(t, text) {
+  const s = String(text || '').trim();
+  if (!s) return null;
+  const sub = { id: uid(), t: s, done: false };
+  (t.subs || (t.subs = [])).push(sub);
+  return sub;
+}
+export function toggleGoalSub(t, id) {
+  const s = (t.subs || []).find(x => x.id === id);
+  if (s) s.done = !s.done;
+  return !!s;
+}
+export function removeGoalSub(t, id) { t.subs = (t.subs || []).filter(x => x.id !== id); }
 /** What a running timer is for, in words: the board task, else the goal task, else nothing. */
 export function runningTaskName(a = runningActivity()) {
   if (!a) return '';

@@ -24,18 +24,20 @@ const STREAK_TIERS = [
 ];
 const FREEZE_WHY = ['Sick', 'Emergency', 'Travel', 'Injury'];
 
-function streakHtml(s) {
+const pulsed = new Set();   // "habit:streak" keys whose new-best pulse has played this session
+function streakHtml(s, id) {
   const tier = STREAK_TIERS.find(x => s.streak >= x.min), i = tier ? STREAK_TIERS.length - STREAK_TIERS.indexOf(tier) : 0;
   const next = s.milestone, pct = next ? s.streak / next : 1;
   const R = 25, C = 2 * Math.PI * R;
   const color = s.frozen ? 'var(--info)' : tier ? tier.c : 'var(--text-3)';
   const tip = s.frozen ? 'Streak frozen' : tier ? `${tier.name}: ${s.streak} day${s.streak === 1 ? '' : 's'}${next ? `. ${next}-day bonus in ${next - s.streak}` : ''}` : 'No streak yet';
+  const best = s.streak > 0 && s.streak >= s.longest, key = `${id}:${s.streak}`, pulse = best && !pulsed.has(key);
+  if (pulse) pulsed.add(key);
   return `<div class="hab-streak ${s.frozen ? 'frozen' : ''} ${s.streak ? '' : 'zero'}" style="--sc:${color};--heat:${(i / STREAK_TIERS.length).toFixed(2)}" title="${esc(tip)}">
-      <div class="hs-ring"><svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="${R}" class="hs-trk"/>
+      <div class="hs-ring ${pulse ? 'pulse' : ''}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="${R}" class="hs-trk"/>
         <circle cx="29" cy="29" r="${R}" class="hs-arc" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - (s.streak ? pct : 0))).toFixed(2)}" transform="rotate(-90 29 29)"/></svg>
         <div class="hs-in">${icon(s.frozen ? 'snow' : 'flame')}<b class="num">${s.streak}</b></div></div>
-      <span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>
-      <span class="hs-best">best ${s.longest}${s.bonus > 1 ? ` · ${s.bonus}× XP` : ''}</span>
+      <span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>${best ? '<span class="hs-new">New best</span>' : ''}
     </div>`;
 }
 
@@ -103,10 +105,10 @@ function habitHtml(h, dueToday) {
     <button class="check lg ${s.doneToday ? 'on' : ''}" data-act="habit.toggle" data-id="${esc(h.id)}" ${dueToday ? '' : 'title="Not due today, but doing it still earns XP"'} aria-pressed="${s.doneToday}" aria-label="${esc(h.name)}">${icon('check')}</button>
     <div class="hab-main">
       <div class="hab-n-row"><div class="hab-n">${esc(E.label(h))}</div>${hasNotes && !openNotes ? `<button class="hab-note-peek ell" data-act="habit.notes" data-id="${esc(h.id)}" title="${esc(h.notes.trim())}">${icon('note')}<span class="ell">${esc(h.notes.trim().split('\n')[0])}</span></button>` : ''}</div>
-      <div class="tiny dim">${esc(scheduleLabel(h.schedule))} · ${diff.label}${h.lvXp > 0 ? ` · <span class="tone-accent">+${Math.round(h.lvXp * E.levelState().gain)} level XP</span>` : ''}${iced ? ` · <span class="hab-why">Frozen today${why ? `: ${esc(why)}` : ''}</span>` : dueToday ? '' : s.doneToday ? ' · done on a day off' : ' · not due today'}</div>
+      <div class="tiny dim hab-meta"><span>${esc(scheduleLabel(h.schedule))} · ${diff.label}${h.lvXp > 0 ? ` · <span class="tone-accent">+${Math.round(h.lvXp * E.levelState().gain)} level XP</span>` : ''}${iced ? ` · <span class="hab-why">Frozen today${why ? `: ${esc(why)}` : ''}</span>` : dueToday ? '' : s.doneToday ? ' · done on a day off' : ' · not due today'}</span><span class="hab-best">Best ${s.longest}${s.bonus > 1 ? ` · ${s.bonus}x` : ''}</span></div>
       <div class="hab-week">${week.join('')}</div>
     </div>
-    ${streakHtml(s)}
+    ${streakHtml(s, h.id)}
     <div class="hab-xp">
       <div class="row between"><span><b>${s.lv.name}</b> <span class="dim">Lv ${s.lv.level}</span></span>
         <span class="${gained ? 'xp-gain' : 'dim'}">${gained ? `+${gained} XP today` : `+${s.nextGain} XP when done`}</span></div>

@@ -168,10 +168,9 @@ export async function setBgImage(file) {
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch { throw new Error('This device could not open that image. It may be too large for its memory. Try a smaller copy.'); }
-  const { width, height } = bgSize(bmp.width, bmp.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const canvasAt = ({ width, height }) => { const c = document.createElement('canvas'); c.width = width; c.height = height; return c; };
+  let canvas = canvasAt(bgSize(bmp.width, bmp.height)), ctx = canvas.getContext('2d');
+  if (!ctx) { canvas = canvasAt(bgSize(bmp.width, bmp.height, true)); ctx = canvas.getContext('2d'); }   // full size first; a phone that refuses it gets the capped size
   if (!ctx) { if (bmp.close) bmp.close(); throw new Error('This browser could not process that image. Try a smaller copy.'); }   // a canvas over the browser's limit has no context
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);

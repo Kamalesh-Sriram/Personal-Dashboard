@@ -164,8 +164,8 @@ export function roundTop(x, y, w, h, r, down = false) {
   return down ? `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h - r)}Q${f(x + w)} ${f(y + h)} ${f(x + w - r)} ${f(y + h)}H${f(x + r)}Q${f(x)} ${f(y + h)} ${f(x)} ${f(y + h - r)}Z`
     : `M${f(x)} ${f(y + h)}V${f(y + r)}Q${f(x)} ${f(y)} ${f(x + r)} ${f(y)}H${f(x + w - r)}Q${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + r)}V${f(y + h)}Z`;
 }
-/** Degrees a round stroke cap reaches past the end of an arc. */
 const RAD_PH = Math.round(performance.now() % 4500);   // one phase per page load, so an unchanged radar's markup stays the same between redraws
+/** Degrees a round stroke cap reaches past the end of an arc. */
 const capDeg = (sw, r) => (sw / 2) / r * 180 / Math.PI;
 /** Trim an arc so its round caps land inside [a0, a1] with `gap` degrees
  *  spare; one too short for that becomes a dot at its middle. */

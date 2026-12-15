@@ -332,7 +332,10 @@ export function mount() {
     if (b) note.buttons[+b.dataset.nb].run();
     endNote();
   });
-  document.addEventListener('notice', e => { e.preventDefault(); notice(e.detail); });   // ui.js toast() hands notifications over
+  document.addEventListener('notice', e => {   // ui.js toast() hands notifications over; an error while a timer runs stays a plain toast, shown at once
+    if (e.detail.kind === 'bad' && running()) return;
+    e.preventDefault(); notice(e.detail);
+  });
   isl.addEventListener('focusout', () => { if (!isl.matches(':hover')) arm(); });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape

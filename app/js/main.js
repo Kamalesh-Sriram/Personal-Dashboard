@@ -6,7 +6,7 @@
    view stateless and makes tab switches instant: there are no
    transitions to wait for.
    ══════════════════════════════════════════════════════════════════════ */
-import { S, saveQuiet, onChange, APP_VERSION } from './store.js';
+import { S, save, saveQuiet, onChange, APP_VERSION } from './store.js';
 import * as E from './engine.js';
 import { applyTheme, loadBgImage, avatarFromFile } from './theme.js';
 import { initDelegation, registerActions, runAction, toast, modalOpen, openModal } from './ui.js';
@@ -87,7 +87,7 @@ function renderTop() {
         <span class="lv-n"><i>LV</i><b id="lv-num">${lv.level}</b></span><span class="lv-r"><span class="lv-name ell">${esc(lv.rank.cur.name)}</span><span class="lv-bar"><i style="width:${lv.pct}%"></i></span></span></button>`; })() : ''}
     <h1 class="top-name">${esc(st.profile.name || 'Dashboard')}</h1>
     <span class="orb-slot"></span>
-    <div class="top-meta"><div class="clk-t" id="clock">${clockText()}</div>
+    <div class="top-meta"><button class="clk-t" id="clock" data-act="clock.toggle" title="${S().settings.clock24 !== false ? 'Switch to the 12-hour clock' : 'Switch to the 24-hour clock'}">${clockText()}</button>
       <div class="clk-d">${esc(fmtDate(today(), { weekday: 'short', day: 'numeric', month: 'short' }))}</div></div>
     <div class="top-actions">
       ${sy.signedIn ? `<button class="icon-btn ${sy.state === 'error' ? 'tone-bad' : ''}" data-act="nav.go" data-tab="settings" data-sub="sync" title="${esc(syncTitle)}" aria-label="${esc(syncTitle)}">${icon(sy.state === 'error' || sy.state === 'offline' ? 'cloudOff' : 'cloud')}</button>`
@@ -359,6 +359,7 @@ registerActions({
     side.addEventListener('animationend', () => side.classList.remove('name-in'), { once: true });
   },
   'nav.close': () => { ui.drawer = false; renderSide(); },
+  'clock.toggle': () => { S().settings.clock24 = S().settings.clock24 === false; E.invalidate(); save(); },
   'notify.bell': async () => {
     const ps = pushState();
     if (ps === 'subscribed' || ps === 'granted') { if (ps === 'granted' && Sync.signedIn()) await enableNotifications(); else await testNotification(); }

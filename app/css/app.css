@@ -156,7 +156,7 @@ a { color: var(--accent-text); }
 .lv-bar { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
 .lv-bar i { display: block; height: 100%; border-radius: 2px; background: var(--rk); box-shadow: 0 0 8px var(--rk); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
 .top-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
-.clk-t { font: 600 16px/1 var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.clk-t { font: 600 16px/1 var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; background: none; border: 0; padding: 0; cursor: pointer; }
 .clk-d { font: 500 13px/1 var(--font-sans); color: var(--text-2); white-space: nowrap; }
 .top-actions { display: flex; gap: 6px; }
 

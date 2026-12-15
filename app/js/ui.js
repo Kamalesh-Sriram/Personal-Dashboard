@@ -40,10 +40,16 @@ export function initDelegation() {
 }
 
 /* ── toasts ── */
-export function toast(title, body = '', { ms = 7000, kind = '', buttons = [], sound = '' } = {}) {
+export function toast(title, body = '', { ms = 7000, kind = '', buttons = [], sound = '', stay = false } = {}) {
+  if (sound) fx.sound(sound);
+  // a notification is said by the island (island.js answers 'notice'); `stay` keeps it here, beside the action it came from
+  if (!stay) {
+    const e = new CustomEvent('notice', { cancelable: true, detail: { title, body, kind, buttons } });
+    document.dispatchEvent(e);
+    if (e.defaultPrevented) return () => {};
+  }
   const host = document.getElementById('toasts');
   if (!host) return () => {};
-  if (sound) fx.sound(sound);
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.innerHTML = `<div class="toast-t">${esc(title)}</div>${body ? `<div class="toast-b">${esc(body)}</div>` : ''}` +

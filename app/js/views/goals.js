@@ -256,7 +256,7 @@ export default {
       e.preventDefault();
       const g = S().goals.find(x => x.id === f.dataset.goal); if (!g) return;
       const url = cleanUrl(f.elements.url.value);
-      if (!url) { toast('That is not a web link', 'Paste an address that starts with http:// or https://, or a site like example.com.', { kind: 'bad', ms: 5000 }); return; }
+      if (!url) { toast('That is not a web link', 'Paste an address that starts with http:// or https://, or a site like example.com.', { kind: 'bad', ms: 5000, stay: true }); return; }
       (g.links || (g.links = [])).push({ id: uid(), url, t: f.elements.t.value.trim() });
       f.elements.url.value = ''; f.elements.t.value = '';
       commit(g);
@@ -316,7 +316,7 @@ registerActions({
         const add = () => {
           if (!url.value.trim()) return;
           const u = cleanUrl(url.value);
-          if (!u) { toast('That is not a web link', 'Paste an address that starts with http:// or https://, or a site like example.com.', { kind: 'bad', ms: 5000 }); return; }
+          if (!u) { toast('That is not a web link', 'Paste an address that starts with http:// or https://, or a site like example.com.', { kind: 'bad', ms: 5000, stay: true }); return; }
           links.push({ id: uid(), url: u, t: lt.value.trim() }); url.value = ''; lt.value = ''; box.innerHTML = rows(); url.focus();
         };
         el.querySelector('#ms-ladd').addEventListener('click', add);

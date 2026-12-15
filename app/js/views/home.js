@@ -341,7 +341,7 @@ function customTimer() {
       <div class="form-row">${numField('Longer break minutes', 'longBrk', f.longBrk, 0, 60)}${numField('Longer break every (blocks)', 'every', f.every, 0, 12)}</div>`,
     onSubmit: d => {
       const v = { focus: wholeIn(d.focus, 5, 120), brk: wholeIn(d.brk, 1, 60), longBrk: wholeIn(d.longBrk, 0, 60), every: wholeIn(d.every, 0, 12) };
-      if (Object.values(v).some(x => !isFinite(x))) { toast('Fill in every field', 'Each one takes a whole number of minutes, or blocks for the last one.', { kind: 'bad', ms: 5000 }); return false; }
+      if (Object.values(v).some(x => !isFinite(x))) { toast('Fill in every field', 'Each one takes a whole number of minutes, or blocks for the last one.', { kind: 'bad', ms: 5000, stay: true }); return false; }
       const fs = S().settings.focus;
       S().settings.focus = { ...applyPreset({ ...fs, ...v }, 'custom'), ladder: { ...fs.ladder, on: false } };
       save();
@@ -356,7 +356,7 @@ function ladderTimer() {
       <div class="form-row">${numField('Break minutes', 'brk', l.brk, 1, 60)}${numField('Long break minutes', 'longBrk', l.longBrk, 0, 60)}</div>`,
     onSubmit: d => {
       const steps = parseSteps(d.steps), brk = wholeIn(d.brk, 1, 60), longBrk = wholeIn(d.longBrk, 0, 60);
-      if (!steps.length || !isFinite(brk) || !isFinite(longBrk)) { toast('Check the ladder', 'Type the minutes for each step separated by commas, like 50, 40, 30, and fill in both breaks.', { kind: 'bad', ms: 6000 }); return false; }
+      if (!steps.length || !isFinite(brk) || !isFinite(longBrk)) { toast('Check the ladder', 'Type the minutes for each step separated by commas, like 50, 40, 30, and fill in both breaks.', { kind: 'bad', ms: 6000, stay: true }); return false; }
       const fs = S().settings.focus;
       S().settings.focus = { ...fs, ladder: { ...fs.ladder, on: true, steps, brk, longBrk } };
       save();

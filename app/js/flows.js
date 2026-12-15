@@ -197,7 +197,7 @@ function openBrief() {
       const keep = (txt, old) => ({ t: txt.trim(), done: !!(txt.trim() && old && old.t === txt.trim() && old.done) });
       const p = ['p0', 'p1', 'p2'].map((k, i) => keep(d[k], (prev.p || [])[i])).filter(x => x.t);
       const mission = { c: keep(d.c, prev.c), p, f: keep(d.f, prev.f), src: prev.src || 'morning', at: prev.at || Date.now() };
-      if (!mission.c.t && !p.length && !mission.f.t) { toast('Add at least one objective first', '', { kind: 'bad', ms: 4000 }); return false; }
+      if (!mission.c.t && !p.length && !mission.f.t) { toast('Add at least one objective first', '', { kind: 'bad', ms: 4000, stay: true }); return false; }
       S().game.missions[t] = mission;
       S().game.notif.brief = t;
       save();

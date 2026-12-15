@@ -29,17 +29,20 @@ const WORD_MS = 40, WORD_IN = 220;
 let msg = null, said = 0, msgId = 0, hideT = 0;
 /* off Home: the island opens only on the orb's click (`opened`); a message that would pop up by itself waits in `held` */
 let opened = false, held = null;
+/* a notification (ui.js toast): said by the island on every tab, one after another; `noteQ` waits while a window covers the island */
+let note = null, noteQ = [], noteN = 0, noteT = 0, noteLeft = 0, noteAt = 0, notePaused = false;
 
 const running = () => E.runningActivity();
 const onHome = () => ui.tab === 'home';
 const onTrack = () => ui.tab === 'track';   // Track: the running activity opens the island by itself (no ribbon); messages still wait for the orb
-const mode = () => (onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : onTrack() && running() ? 'run' : '');
+const mode = () => (note ? 'note' : onHome() ? (msg ? 'msg' : running() ? 'run' : '') : opened && msg ? 'msg' : onTrack() && running() ? 'run' : '');
 /* on Track the island shows the running timer only while no message is dropped down: then the top-bar time is hidden, otherwise it shows */
 const timerInIsland = () => onTrack() && mode() === 'run';
 const words = t => t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
 
 /** What the island shows is a function of: the message, or the running timer. */
 function box(m, a) {
+  if (m === 'note') return `<span class="sr">${esc(note.title)}. ${esc(note.body)}</span><div class="isl-note" aria-hidden="true"><b class="isl-nt ${note.kind}">${esc(note.title)}</b>${note.body ? `<p class="isl-txt">${words(note.body)}</p>` : ''}</div>${note.buttons.map((b, i) => `<button class="isl-go" data-nb="${i}">${esc(b.label)}</button>`).join('')}`;
   if (m === 'msg') {
     return `<span class="sr">${esc(msg.text)}</span><p class="isl-txt" aria-hidden="true">${words(msg.text)}</p>
       ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
@@ -58,7 +61,7 @@ export function sync() {
   Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
   Orb.setAnimated(animates());   // motion can change without the accent changing
   const m = mode(), a = running();
-  const key = m === 'msg' ? 'm' + msg.id : m === 'run' ? `r${a.id}|${a.runCardId || ''}|${a.runTaskId || ''}|${a.runBlk || ''}|${onTrack()}` : '';
+  const key = m === 'note' ? 'n' + note.id : m === 'msg' ? 'm' + msg.id : m === 'run' ? `r${a.id}|${a.runCardId || ''}|${a.runTaskId || ''}|${a.runBlk || ''}|${onTrack()}` : '';
   if (key !== w.dataset.key) {
     w.dataset.key = key;
     Orb.setMood('');
@@ -70,12 +73,14 @@ export function sync() {
       isl.append(el);
       if (m === 'run') Orb.setMood('run');
       if (m === 'msg') { const n = msg.text.split(' ').length; Orb.speak(n, WORD_MS, WORD_IN); arm((n - 1) * WORD_MS + WORD_IN); }   // the orb speaks while the words arrive
+      if (m === 'note') Orb.speak((note.body || note.title).split(' ').length, WORD_MS, WORD_IN);
     }
   }
   if (!onHome()) Orb.setMood(a ? 'run' : '');                                  // the time sits in the top bar: the orb breathes beside it
   w.dataset.mode = m;
   const run = m === 'run', was = w.classList.contains('open');
   isl.classList.toggle('run', run);
+  isl.classList.toggle('note', m === 'note');
   if (run) { const task = E.runningTaskName(a); isl.dataset.act = 'focus.show'; isl.tabIndex = 0; isl.setAttribute('aria-label', `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`); }
   else { delete isl.dataset.act; isl.tabIndex = -1; isl.setAttribute('aria-label', 'Assistant'); }
   w.classList.toggle('open', !!m);
@@ -120,6 +125,7 @@ export function follow(ms) {
 }
 /** Once a second: only the running time moves. */
 export function tick() {
+  pump();                                                                  // a notice waiting on a window goes up once the window is shut
   const a = running();
   document.querySelectorAll('#isl .isl-c, #top .orb-time b').forEach(c => { if (a) c.textContent = fmtTimer(Date.now() - a.lastStart); });
   if ((!!a && !onHome() && !timerInIsland()) !== !!document.querySelector('#top .orb-time')) readout();
@@ -166,6 +172,22 @@ function say(auto = false) {
   msg = next; held = null;
   sync();
 }
+/* ── notifications: the island says them on every tab; each lasts about 5s (3s and 40ms a character, 9s at most); hover holds it, a click ends it ── */
+const covered = () => modalOpen() || !!$('focus')?.classList.contains('shown');
+/** A notice from ui.js toast(): queued behind the one showing. */
+function notice(d) { noteQ.push({ ...d, id: ++noteN }); pump(); }
+/** Shows the next notice when none is up and nothing covers the island. Returns whether it did. */
+function pump() {
+  if (note || !noteQ.length || covered()) return false;
+  note = noteQ.shift(); noteLeft = Math.min(9000, 3000 + 40 * (note.title + note.body).length); notePaused = false;
+  startNoteT(); sync(); return true;
+}
+function startNoteT() { clearTimeout(noteT); noteAt = Date.now(); noteT = setTimeout(endNote, noteLeft); }
+function pauseNote() { if (!note || notePaused) return; notePaused = true; clearTimeout(noteT); noteLeft -= Date.now() - noteAt; }
+function resumeNote() { if (!note || !notePaused) return; notePaused = false; startNoteT(); }
+/** The island goes back to what it was (closed, the timer, or Home's message): mode() works that out, so nothing is kept. */
+function endNote() { if (!note) return; clearTimeout(noteT); note = null; if (!pump()) sync(); }
+
 /** Off Home: the island shuts and the orb goes back to the bar. `snap` moves the orb at once, so a window's flight starts from the bar. */
 function collapse(snap = false) {
   if (!opened) return;
@@ -254,9 +276,16 @@ export function mount() {
   document.addEventListener('pointerdown', e => { if (opened && !e.target.closest('#islw, #orb')) collapse(); });   // a click outside shuts it
   document.addEventListener('window:open', () => collapse(true));      // a window opens from the bar: the island shuts first
   const isl = $('isl');
-  isl.addEventListener('pointerenter', () => clearTimeout(lifeT));
+  isl.addEventListener('pointerenter', () => { clearTimeout(lifeT); pauseNote(); });
   isl.addEventListener('focusin', () => clearTimeout(lifeT));
-  isl.addEventListener('pointerleave', () => { if (!isl.matches(':focus-within')) arm(); });
+  isl.addEventListener('pointerleave', () => { resumeNote(); if (!isl.matches(':focus-within')) arm(); });
+  isl.addEventListener('click', e => {                       // a notice: its button runs, then it ends; a click anywhere ends it
+    if (!note) return;
+    const b = e.target.closest('[data-nb]');
+    if (b) note.buttons[+b.dataset.nb].run();
+    endNote();
+  });
+  document.addEventListener('notice', e => { e.preventDefault(); notice(e.detail); });   // ui.js toast() hands notifications over
   isl.addEventListener('focusout', () => { if (!isl.matches(':hover')) arm(); });
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented) return;                           // a dialog took the Escape

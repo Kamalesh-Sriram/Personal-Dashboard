@@ -441,7 +441,7 @@ registerActions({
     await Fin.setCategory(d.id, cat, false);
     if (!tx || !cat) return;
     const who = F.ruleKey(tx);
-    if (who) toast(`Moved to ${catOf(cat).name}`, `Do the same for everything from "${who}"?`, { ms: 9000, buttons: [{ label: 'Always', run: async () => { const n = await Fin.setCategory(d.id, cat, true); toast('Rule saved', `${Math.max(0, n - 1)} other transaction${n - 1 === 1 ? '' : 's'} moved with it.`, { kind: 'good', ms: 4000 }); } }, { label: 'Just this one', run: () => {} }] });
+    if (who) toast(`Moved to ${catOf(cat).name}`, `Do the same for everything from "${who}"?`, { ms: 9000, stay: true, buttons: [{ label: 'Always', run: async () => { const n = await Fin.setCategory(d.id, cat, true); toast('Rule saved', `${Math.max(0, n - 1)} other transaction${n - 1 === 1 ? '' : 's'} moved with it.`, { kind: 'good', ms: 4000 }); } }, { label: 'Just this one', run: () => {} }] });
   },
   'fin.ruleDel': d => { const st = S(); st.finance.rules = st.finance.rules.filter(r => r.id !== d.id); tombstone(d.id); save(); closeModal(); manageDialog(); },
   'fin.reapply': async () => { const n = await Fin.reapplyRules(); toast('Sorted again', `${n} transaction${n === 1 ? '' : 's'} changed category. The ones you set by hand were left alone.`, { ms: 5000 }); },

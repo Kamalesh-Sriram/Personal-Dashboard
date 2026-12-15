@@ -1145,7 +1145,20 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .sel-glide { position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; border: 1.5px solid currentColor; pointer-events: none; will-change: transform;
   box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) currentColor, inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
 .home .task.land, .home .task.land::before { transition-delay: 150ms; }
-.home .task.live { --c: var(--good); }
+/* A running task: a slow light runs round its edge in its own colour, the Lock in key's turning rim made for a row. An SVG rect,
+   so the light keeps one speed all the way round (a conic gradient crawls along a long edge and whips round the ends); its
+   phase comes from the clock (--ph, home.js), so a redraw carries on where it was. Motion off: the whole rim lit, still. */
+.home .task.live:not(.sel) { border-color: color-mix(in srgb, var(--c) 45%, transparent); }   /* in its tag colour, not the board's green */
+.home .task.live:not(.tagged) { --c: var(--good); }
+.run-rim { position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; z-index: 1; }
+.run-rim rect { x: .75px; y: .75px; width: calc(100% - 1.5px); height: calc(100% - 1.5px); rx: 11px; fill: none; stroke: var(--c); stroke-width: 1.5px; stroke-linecap: round;
+  stroke-dasharray: .24 .76; opacity: .4; animation: run-rim 4s linear var(--ph, 0s) infinite; }
+.run-rim rect.hd { stroke: color-mix(in srgb, var(--c) 55%, #fff); stroke-dasharray: .07 .93; stroke-width: 2px; opacity: 1; filter: drop-shadow(0 0 3px var(--c)); animation-name: run-rim-hd; }   /* the bright head at the front of the dim tail */
+@keyframes run-rim { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
+@keyframes run-rim-hd { from { stroke-dashoffset: -.17; } to { stroke-dashoffset: -1.17; } }
+:root[data-motion="off"] .run-rim rect { animation: none; stroke-dasharray: none; opacity: .9; }
+:root[data-motion="off"] .run-rim rect.hd { display: none; }
+@media (prefers-reduced-motion: reduce) { .run-rim rect { animation: none; stroke-dasharray: none; opacity: .9; } .run-rim rect.hd { display: none; } }
 /* Lock in / Pomodoro switch and the preset row: the mockup's segmented control */
 .home .lock-mode .seg { position: relative; gap: 2px; padding: 3px; border-radius: 10px; background: #050608; border: 1px solid var(--line); }
 /* the raised pill is one element, slid by script from the click (segslide.js) */

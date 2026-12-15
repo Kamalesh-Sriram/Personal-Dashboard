@@ -125,6 +125,7 @@ function missionHtml() {
     <div class="sep"></div>`;
 }
 const TOP_TASKS = 3;
+const RIM_MS = 4000;   // one lap of a running task's rim (views.css .run-rim)
 /* Picking a task: a lit frame slides from the row that was picked to the new one (300ms, gone by 340ms, from wherever a frame in flight has got
    to), and the new row lights as it lands. Only the click starts it, so a redraw never plays it again; a redraw mid-slide simply
    drops the frame and shows the rows at rest. */
@@ -154,8 +155,9 @@ function lockHtml() {
   const rows = cards.slice(0, TOP_TASKS).map(c => {
     const tag = st.tags.find(x => x.id === c.tagId), isSel = sel && sel.id === c.id;
     const live = running && running.runCardId === c.id;
-    return `<div class="task ${tag ? 'tagged' : ''} ${isSel ? 'sel' : ''} ${live ? 'live' : ''}" ${tag ? `style="--c:${safeColor(tag.color)}"` : ''} data-act="home.select" data-nofx data-id="${esc(c.id)}" data-flip="c-${esc(c.id)}" role="button" tabindex="0" aria-pressed="${isSel}">
-      <button class="check" data-act="card.complete" data-id="${esc(c.id)}" title="Mark as done" aria-label="Mark as done">${icon('check')}</button>
+    const style = (tag ? `--c:${safeColor(tag.color)};` : '') + (live ? `--ph:-${Date.now() % RIM_MS}ms` : '');   // the rim's phase from the clock: a redraw carries on where it was
+    return `<div class="task ${tag ? 'tagged' : ''} ${isSel ? 'sel' : ''} ${live ? 'live' : ''}" ${style ? `style="${style}"` : ''} data-act="home.select" data-nofx data-id="${esc(c.id)}" data-flip="c-${esc(c.id)}" role="button" tabindex="0" aria-pressed="${isSel}">
+      ${live ? '<svg class="run-rim" aria-hidden="true"><rect pathLength="1"/><rect class="hd" pathLength="1"/></svg>' : ''}<button class="check" data-act="card.complete" data-id="${esc(c.id)}" title="Mark as done" aria-label="Mark as done">${icon('check')}</button>
       <div class="grow"><div class="task-t">${esc(c.text)}${c.pri ? ` ${priHtml(c.pri)}` : ''}</div>
         <div class="task-m">${tag ? `<span class="tag" style="color:${safeColor(tag.color)}">${esc(tag.name)}</span>` : ''}
           ${c.est ? `<span>${fmtMins(c.est)}</span>` : ''}

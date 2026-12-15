@@ -36,8 +36,9 @@ function cardHtml(c, colId) {
   const subs = c.subs || [], sd = subs.filter(s => s.done).length, ms = E.cardMs(c.id);
   const run = E.runningActivity(), live = run && run.runCardId === c.id;
   const dl = c.deadline ? daysBetween(today(), c.deadline) : null;
-  const style = (tag ? `--c:${safeColor(tag.color)};` : '') + (live ? `--ph:-${Date.now() % RIM_MS}ms` : '');   // the rim's phase from the clock: a redraw carries on where it was
-  return `<article class="kcard ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" ${style ? `style="${style}"` : ''} data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
+  // untagged cards wear the shared tint in grey; a running one takes the accent for its glow
+  const style = `--c:${tag ? safeColor(tag.color) : live ? 'var(--accent)' : '#8E97AA'};` + (live ? `--ph:-${Date.now() % RIM_MS}ms` : '');   // the rim's phase from the clock: a redraw carries on where it was
+  return `<article class="kcard tint ${tag ? 'tagged' : ''} ${live ? 'live' : ''} ${c.pri && colId !== 'done' ? 'p-' + c.pri : ''}" style="${style}" data-card="${esc(c.id)}" data-flip="c-${esc(c.id)}" data-act="card.edit" data-id="${esc(c.id)}" tabindex="0">
     ${live ? '<span class="run-glow" aria-hidden="true"></span>' : ''}
     <div class="kcard-top">${tag ? `<span class="tag" title="${esc(tag.name)}"><span class="ell">${esc(tag.name)}</span></span>` : ''}${colId !== 'done' ? priHtml(c.pri) : ''}${noteLine(c.notes)}
         ${colId !== 'done' ? `<button class="icon-btn sm" data-act="lock.in" data-card="${esc(c.id)}" title="${esc(lockLabel())} on this task" aria-label="${esc(lockLabel())} on this task">${icon(live ? 'zap' : 'play')}</button>

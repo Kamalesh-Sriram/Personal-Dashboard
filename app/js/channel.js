@@ -31,6 +31,11 @@ export function channel(where, kind, name, vars) {
   return channelHtml({ lines: E.todayLines(), latestKind: kind, expanded: !!open[where], name, where });
 }
 
+/** The rival's line for a place as plain text (for a window's header). Said once a day, as channel() does; '' when the voice is off. */
+export function lineText(kind, vars) {
+  return S().settings.shadow.voice === 'off' ? '' : E.say(kind, vars);
+}
+
 /** Expand or collapse a channel in place (only that node is redrawn, so a form around it keeps what was typed). */
 export function toggle(btn, name) {
   const box = btn.closest('.ops');

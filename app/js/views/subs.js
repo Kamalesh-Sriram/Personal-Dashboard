@@ -69,7 +69,6 @@ const view = {
     const row = ({ s, n, d }) => `<div class="sub-row ${s.active === false ? 'paused' : ''}">
       <div class="grow"><b>${esc(s.name)}</b>${s.note ? `<div class="tiny dim">${esc(s.note)}</div>` : ''}</div>
       <div class="sub-amt"><b class="fig">${money(s.amount, s.currency)}</b><span>${per(s)}</span></div>
-      <div class="sub-m tiny dim">${s.cycle !== 'monthly' ? `${money(monthlyCost(s), s.currency)}/mo` : ''}</div>
       ${s.active === false ? '<div class="sub-when"><span class="pill">paused</span></div>' : d ? `<div class="sub-when"><span class="pill fig ${n <= 1 ? 'bad' : n <= 7 ? 'warn' : ''}">${n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'}</span><div class="tiny dim fig">${fmtDate(ymd(d), { day: 'numeric', month: 'short', year: 'numeric' })}</div></div>` : '<div class="sub-when"></div>'}
       ${s.active !== false ? `<button class="icon-btn sm" data-act="sub.paid" data-id="${esc(s.id)}" title="Mark this payment as paid" aria-label="Mark paid">${icon('check')}</button>` : '<span class="sub-gap" aria-hidden="true"></span>'}
       <button class="icon-btn sm" data-act="sub.edit" data-id="${esc(s.id)}" aria-label="Edit">${icon('edit')}</button></div>`;

@@ -580,7 +580,6 @@ button.month:hover .month-s { color: var(--text); }
 .subs-stats b.num { font: 600 22px/1 var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .fig { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .sub-row:first-child { border-top: 0; } .sub-row.paused { opacity: .55; }
-.sub-m { min-width: 84px; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* ── review ── */
 .li.jr { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; color: inherit; text-align: left; align-items: flex-start; }
@@ -874,7 +873,6 @@ details.fold[open] > summary svg { transform: rotate(180deg); } details.fold[ope
   .kcol { flex: 0 0 82vw; scroll-snap-align: center; max-height: calc(100dvh - 190px); }
   .cal-c { min-height: 74px; padding: 5px 5px; } .cal-h span { padding: 8px 4px; font-size: 9.5px; }
   .sess { flex-wrap: wrap; gap: 8px 10px; } .sess .grow { flex-basis: 60%; }
-  .sub-m { display: none; }
   .fin-tx { flex-wrap: wrap; gap: 6px 10px; } .fin-tx > .grow { flex-basis: calc(100% - 70px); } .fin-tx select.fin-sel { width: auto; flex: 1; margin-left: 26px; } .fin-period { min-width: 0; flex: 1; } .fin-pie { grid-template-columns: minmax(0, 1fr); gap: 18px; } .pie-wrap { max-width: 260px; }
   .set-c { justify-content: flex-start; width: 100%; }
   .tl-l { width: 52px; } .tl-grid { left: 52px; }
@@ -1474,5 +1472,4 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .sub-when .pill { justify-content: center; }
 /* subscriptions: every row draws the same cells, so the amount and the date column share one x */
 .sub-amt { width: 110px; min-width: 0; }
-.sub-m { width: 84px; text-align: right; flex: none; }
 .sub-gap { width: 28px; flex: none; }

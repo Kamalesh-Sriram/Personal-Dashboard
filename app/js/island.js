@@ -87,7 +87,7 @@ export function sync() {
   if (run) { const task = E.runningTaskName(a); isl.dataset.act = 'focus.show'; isl.tabIndex = 0; isl.setAttribute('aria-label', `Timer running: ${a.name}${task ? `, ${task}` : ''}. Open the timer window`); }
   else { delete isl.dataset.act; isl.tabIndex = -1; isl.setAttribute('aria-label', 'Assistant'); }
   w.classList.toggle('open', shown);
-  w.classList.toggle('over', !onHome());                                       // off Home it overlays the page below the bar
+  w.classList.toggle('over', !onHome() && !run);                               // off Home it overlays the page below the bar, except the running timer on Track, which pushes the page down
   $('orb')?.setAttribute('aria-expanded', String(shown));
   fit(was !== shown || !was);
   if (was !== shown) place(shown ? 'open' : 'close'); else place('keep');

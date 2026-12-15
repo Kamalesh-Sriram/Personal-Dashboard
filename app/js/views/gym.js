@@ -250,9 +250,9 @@ function recentHtml(workouts, exs, count = 6) {
   const prAt = new Map();
   exs.forEach(e => e.prs.forEach(p => { const s = e.sessions.find(x => x.ts === p.ts); if (s) prAt.set(s.wid, (prAt.get(s.wid) || 0) + 1); }));
   return `<div class="list">${workouts.slice(-count).reverse().map(w => `<button class="li gym-ex" data-act="gym.workout" data-id="${esc(w.id)}">
-      <div class="grow"><div class="ell"><b>${esc(w.title)}</b>${prAt.get(w.id) ? ` <span class="pill tiny-pill good">${prAt.get(w.id)} record${prAt.get(w.id) === 1 ? '' : 's'}</span>` : ''}</div>
-        <div class="tiny dim">${fmtFull(w.start)}${w.end > w.start ? ' · ' + fmtDur(w.end - w.start) : ''}</div></div>
-      <div class="gym-num"><b>${G.setsOf(w)}</b><span class="tiny dim">sets</span></div>
+      <div class="grow"><div class="ell"><b>${esc(w.title)}</b>${prAt.get(w.id) ? `<span class="gym-pr">${prAt.get(w.id)} record${prAt.get(w.id) === 1 ? '' : 's'}</span>` : ''}</div>
+        <div class="gym-date">${fmtFull(w.start)}${w.end > w.start ? ' · ' + fmtDur(w.end - w.start) : ''}</div></div>
+      <div class="gym-num"><b>${w.ex.length}</b><span class="tiny dim">exercise${w.ex.length === 1 ? '' : 's'}</span></div>
       <div class="gym-num"><b>${tonnes(G.volumeOf(w))}</b><span class="tiny dim">volume</span></div>
     </button>`).join('')}</div>`;
 }
@@ -282,11 +282,16 @@ function openExercise(key) {
 function openWorkout(id) {
   const d = Gym.cached(), w = d && d.workouts.find(x => x.id === id);
   if (!w) return;
+  // each exercise's share of the workout's volume sets the width of its bar
+  const top = Math.max(1, ...w.ex.map(x => x.sets.filter(s => s.t !== 'warmup').reduce((n, s) => n + (s.kg || 0) * (s.reps || 0), 0)));
   openModal({
     title: w.title, cancel: 'Close', wide: true,
-    body: `<div class="tiny dim">${fmtFull(w.start)}${w.end > w.start ? ' · ' + fmtDur(w.end - w.start) : ''} · ${G.setsOf(w)} sets · ${tonnes(G.volumeOf(w))}</div>
-      <div class="list">${w.ex.map(x => `<div class="li" style="align-items:flex-start"><b style="width:38%;min-width:120px">${esc(x.name)}</b>
-        <span class="grow muted">${x.sets.map(s => (s.t === 'warmup' ? '<span class="dim">w </span>' : '') + esc(setText(s))).join('<span class="dim"> · </span>')}</span></div>`).join('')}</div>`
+    body: `<div class="wo-sum"><div><b>${w.end > w.start ? fmtDur(w.end - w.start) : '-'}</b><span>Duration</span></div><div><b>${w.ex.length}</b><span>Exercises</span></div><div><b>${tonnes(G.volumeOf(w))}</b><span>Volume</span></div></div>
+      <div class="tiny dim">${fmtFull(w.start)}</div>
+      <div class="wo-list">${w.ex.map(x => { const v = x.sets.filter(s => s.t !== 'warmup').reduce((n, s) => n + (s.kg || 0) * (s.reps || 0), 0);
+        return `<div class="wo-ex"><div class="wo-h"><b>${esc(x.name)}</b><span>${v ? tonnes(v) : ''}</span></div>
+          <div class="bar thin"><i style="width:${top ? (v / top * 100).toFixed(1) : 0}%"></i></div>
+          <div class="wo-sets">${x.sets.map(s => `<span class="${s.t === 'warmup' ? 'w' : ''}">${esc(setText(s))}</span>`).join('')}</div></div>`; }).join('')}</div>`
   });
 }
 /** Your split, in order: each line is the name you give that workout in your gym app. */

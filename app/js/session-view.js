@@ -128,8 +128,7 @@ function wireAdd(form) {
 let pk = null;   // { ticked: Set of 'c:id' / 't:id', open: Set of group keys, q }
 function pickRow(key, text, listed, { color = '', meta = '', cls = '' } = {}) {
   const on = listed || pk.ticked.has(key);
-  return `<label class="pk-row ${cls}"><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} ${listed ? 'disabled' : ''}>${
-    color ? `<i class="ss-dot" style="background:${safeColor(color)}"></i>` : ''}<span class="ell">${esc(text)}</span>${
+  return `<label class="pk-row ${cls}"${color ? ` style="--c:${safeColor(color)}"` : ''}><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} ${listed ? 'disabled' : ''}><span class="ell">${esc(text)}</span>${
     listed ? '<span class="ss-meta">In session</span>' : meta ? `<span class="ss-meta">${meta}</span>` : ''}</label>`;
 }
 function pickGroup(key, head, body, count = '') {
@@ -163,7 +162,8 @@ function openPicker() {
     title: 'Add to this session', submit: 'Add to session',
     body: '<input class="input" name="q" placeholder="Filter" maxlength="80" autocomplete="off" aria-label="Filter your tasks"><div class="pk-list"></div>',
     onMount: el => {
-      el.classList.add('pk');
+      el.classList.add('lvm', 'pk');   // the Home black neon window
+      el.querySelector('.modal-h h3').classList.add('wt');
       drawPicker(el);
       el.addEventListener('input', e => { if (e.target.name === 'q') { pk.q = e.target.value; drawPicker(el); } });
       el.querySelector('[name=q]').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });   // Enter filters, it does not add

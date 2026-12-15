@@ -1264,6 +1264,24 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
   .road-s { overflow-x: auto; margin: 0 -18px; padding: 0 18px 6px; } .road { grid-template-columns: repeat(var(--n), 112px); width: max-content; }
 }
 
+/* Browse ("Add to this session"): the Home black neon window (.lvm), the dark field, and rows ringed in their tag colour like
+   the Top 3 tasks; a ticked row is lit the way the picked task is. */
+.modal.lvm.pk { width: min(540px, 100%); }
+.lvm.pk .modal-b { gap: 12px; }
+.lvm.pk .modal-f { padding: 4px 26px 22px; }
+.lvm.pk [name="q"] { height: 38px; font: 400 14px var(--font-sans); color: var(--text); background: rgb(255 255 255 / .035); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; box-shadow: none; }
+.lvm.pk [name="q"]:focus { border-color: var(--accent); outline: 0; }
+.lvm.pk .pk-list, .lvm.pk .pk-in { gap: 6px; }
+.lvm.pk .pk-list { padding-top: 2px; padding-bottom: 6px; }   /* room for the rows' glow */
+.lvm.pk .pk-row { --c: var(--text-3); min-height: 44px; margin-left: 22px; padding: 0 12px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+  background: rgb(255 255 255 / .015); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent);
+  transition: border-color 120ms, box-shadow 120ms, background-color 120ms; }
+.lvm.pk .pk-row.sub { margin-left: 44px; }
+.lvm.pk .pk-row:has(input:checked:not(:disabled)) { border-color: var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 17%, transparent), color-mix(in srgb, var(--c) 6%, transparent) 55%, transparent);
+  box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); transition-duration: 180ms; }
+.lvm.pk .pk-row:has(input:disabled) { opacity: .55; }
+@media (hover: hover) and (pointer: fine) { .lvm.pk .pk-row:hover { background-color: rgb(255 255 255 / .03); border-color: color-mix(in srgb, var(--c) 55%, transparent); } }
+
 /* Efficacy window: the half-ring dial */
 .modal.effm { width: min(400px, 100%); }
 .eff-box { display: grid; place-items: center; padding: 8px 0 4px; }

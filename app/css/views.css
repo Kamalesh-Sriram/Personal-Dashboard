@@ -426,14 +426,13 @@ button.month:hover .month-s { color: var(--text); }
 .hab-ring-in span { font-size: 12px; color: var(--text-3); }
 .hab-ring.all .hab-ring-in span { color: var(--good); }
 .habs { display: flex; flex-direction: column; gap: 10px; }
-.hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, #0b0d10) 0%, color-mix(in srgb, var(--c) 9%, #0b0d10) 80%, color-mix(in srgb, var(--c) 5%, #0b0d10) 100%); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); border-radius: var(--r-card); }
+.hab { display: grid; grid-template-columns: auto minmax(0, 1.5fr) 118px minmax(0, 1.3fr) auto; gap: 16px; align-items: center; padding: 14px 16px; border-width: 1px; border-style: solid; border-radius: var(--r-card); }
 /* done: quiet, no tint or glow; the check, ring and week bars sit back so the to-do cards lead */
 .hab.done { background: color-mix(in srgb, #000 var(--glass), transparent); border-color: rgb(255 255 255 / .06); box-shadow: none; }
 .hab.done .check.on { background: color-mix(in srgb, var(--c) 70%, transparent); color: #0b0d10; box-shadow: none; }
 .hab.done .hs-ring, .hab.done .hab-week { opacity: .55; }
 .hab.done .hab-streak.best .hs-arc { filter: none; }
 .hab.done .hs-new { color: var(--text-3); }
-.hab:not(.done):hover { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 16%, #0b0d10) 0%, color-mix(in srgb, var(--c) 13%, #0b0d10) 80%, color-mix(in srgb, var(--c) 8%, #0b0d10) 100%); }
 :root[data-bg="on"] .hab { -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 .hab.off:not(.done) { opacity: .62; }
 

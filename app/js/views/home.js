@@ -125,7 +125,7 @@ function missionHtml() {
     <div class="sep"></div>`;
 }
 const TOP_TASKS = 3;
-const RIM_MS = 4000;   // one lap of a running task's rim (views.css .run-rim)
+export const RIM_MS = 7500;   // one lap of a running task's rim (views.css .run-rim)
 /* Picking a task: a lit frame slides from the row that was picked to the new one (300ms, gone by 340ms, from wherever a frame in flight has got
    to), and the new row lights as it lands. Only the click starts it, so a redraw never plays it again; a redraw mid-slide simply
    drops the frame and shows the rows at rest. */

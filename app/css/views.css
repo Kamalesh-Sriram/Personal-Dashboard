@@ -1160,11 +1160,11 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .home .task.live:not(.sel) { border-color: color-mix(in srgb, var(--c) 45%, transparent); }   /* in its tag colour, not the board's green */
 .home .task.live:not(.tagged) { --c: var(--good); }
 .run-rim { position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; z-index: 1; }
-.run-rim rect { x: .75px; y: .75px; width: calc(100% - 1.5px); height: calc(100% - 1.5px); rx: 11px; fill: none; stroke: var(--c); stroke-width: 1.5px; stroke-linecap: round;
-  stroke-dasharray: .24 .76; opacity: .4; animation: run-rim 4s linear var(--ph, 0s) infinite; }
-.run-rim rect.hd { stroke: color-mix(in srgb, var(--c) 55%, #fff); stroke-dasharray: .07 .93; stroke-width: 2px; opacity: 1; filter: drop-shadow(0 0 3px var(--c)); animation-name: run-rim-hd; }   /* the bright head at the front of the dim tail */
+.run-rim rect { x: .75px; y: .75px; width: calc(100% - 1.5px); height: calc(100% - 1.5px); rx: 11px; fill: none; stroke: var(--c); stroke-linecap: round;
+  stroke-width: 3px; stroke-dasharray: .12 .38; opacity: .35; filter: blur(2.5px); animation: run-rim 7.5s linear var(--ph, 0s) infinite; }
+.run-rim rect.hd { stroke: color-mix(in srgb, var(--c) 70%, #fff); stroke-width: 1.5px; stroke-dasharray: .06 .44; stroke-dashoffset: -.03; opacity: .75; filter: blur(.6px); animation-name: run-rim-hd; }
 @keyframes run-rim { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
-@keyframes run-rim-hd { from { stroke-dashoffset: -.17; } to { stroke-dashoffset: -1.17; } }
+@keyframes run-rim-hd { from { stroke-dashoffset: -.03; } to { stroke-dashoffset: -1.03; } }
 :root[data-motion="off"] .run-rim rect { animation: none; stroke-dasharray: none; opacity: .9; }
 :root[data-motion="off"] .run-rim rect.hd { display: none; }
 @media (prefers-reduced-motion: reduce) { .run-rim rect { animation: none; stroke-dasharray: none; opacity: .9; } .run-rim rect.hd { display: none; } }

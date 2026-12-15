@@ -25,6 +25,8 @@ export const FOCUS_GATE_MS = 25 * 60000;       // focus needed before a break go
 export const LOCK_MIN_MS = 90 * 1000;          // lock-in minimum before exit unlocks (the default; see lockMs)
 /** How long a Lock in holds before Stop unlocks. Settings > Day & scoring. */
 export const lockMs = () => clamp(Number(S().settings.lockSecs ?? 90), 0, 3600) * 1000;
+/** Ms until Stop and Hide unlock, derived from when the run started (never from when a window was opened). */
+export const lockLeftMs = (start, now = Date.now(), lock = lockMs()) => Math.max(0, lock - (now - start));
 /** From this day on, a deep block pays in proportion to how focused it was
  *  (see blockRate). Earlier blocks keep paying as they always did, so the
  *  rule does not rewrite levels already earned. */

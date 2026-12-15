@@ -716,3 +716,10 @@ test('efficacy: a saved value wins everywhere, and only a saved value pays the l
   assert.equal(E.logbook(T).efficacy, true);
   assert.equal(E.homeMeasures(T).find(m => m.key === 'efficacy').today, 80);
 });
+
+test('lock: Stop and Hide stay locked until the minimum has passed since the run started', () => {
+  assert.equal(E.lockLeftMs(1000, 1000 + 38000, 90000), 52000);        // reopening later never resets it
+  assert.equal(E.lockLeftMs(1000, 1000 + 89999, 90000), 1);
+  assert.equal(E.lockLeftMs(1000, 1000 + 90000, 90000), 0);
+  assert.equal(E.lockLeftMs(1000, 1000 + 500000, 90000), 0);
+});

@@ -16,7 +16,7 @@ import { notify, pushEvent } from './notify.js';
 import * as fx from './fx.js';
 import * as Pomo from './pomo.js';
 import * as Island from './island.js';
-import { renderSession, tickSession } from './session-view.js';
+import { renderSession, tickSession, hideBtn, lockText } from './session-view.js';
 import { channel, startTyping, toggle as toggleChannel } from './channel.js';
 
 export const L = () => S().settings.labels;
@@ -77,6 +77,11 @@ function pickCard(id) {
   if (sel && sel.col !== 'done') return sel.card;
   return (st.cards.today || [])[0] || null;
 }
+/** Ms until Stop and Hide unlock: from when the run started, so hiding, reopening or redrawing never resets it. */
+function focusLeft() {
+  const p = S().game.pomo, a = E.runningActivity(), start = focusPomo ? p && p.startedAt : a && a.lastStart;
+  return start ? E.lockLeftMs(start) : 0;
+}
 function renderFocus() {
   const el = document.getElementById('focus');
   const a = E.runningActivity();
@@ -90,7 +95,7 @@ function renderFocus() {
   // the one multiplier in this window: the task's pace beside its estimate,
   el.innerHTML = `<div class="focus-in">
       <div class="ss-head"><span class="eyebrow ss-eye wt">${a ? esc(E.label(a)) : 'Focus'}${tag && (!a || tag.name !== a.name) ? ' · ' + esc(tag.name) : ''}</span>
-        <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your timer keeps running." aria-label="Hide the timer window">${icon('down')}</button></div>
+        ${hideBtn('timer', focusLeft())}</div>
       <div class="focus-task">${title ? esc(title) : 'No task picked. Just work.'}</div>
       ${gt ? `<div class="muted" style="margin-top:-10px">${esc(gt.g.name)}${gt.t === gt.m ? '' : ' · ' + esc(gt.m.name)}</div>` : ''}
       <div class="focus-timer" id="focus-timer">00:00</div>
@@ -99,7 +104,7 @@ function renderFocus() {
       ${subs}
       ${title ? `<button class="btn primary focus-done" data-act="focus.done">${icon('check')} Mark task as done</button>` : ''}
       <div class="row wrap" style="justify-content:center;gap:10px">
-        <button class="btn" data-act="focus.stop" id="focus-stop" disabled>${icon('stop')} Stop</button>
+        <button class="btn" data-act="focus.stop" id="focus-stop" ${focusLeft() > 0 ? 'disabled aria-disabled="true"' : ''}>${icon('stop')} Stop</button>
       </div>
     </div>`;
 }
@@ -108,21 +113,21 @@ function tickFocus() {
   if (focusPomo) { if (S().game.pomo) tickSession(document.getElementById('focus')); else closeFocus(true); return; }
   const a = E.runningActivity();
   if (!a) { closeFocus(true); return; }
-  const el = Date.now() - focusStart;
   const t = document.getElementById('focus-timer');
   if (!t) return;
   t.textContent = fmtTimer(Date.now() - a.lastStart);
   const mult = document.getElementById('focus-mult'), f = mult && E.findCard(focusCardId);
   if (f) { const p = E.paceMult(f.card); mult.textContent = E.fmtMult(p); mult.className = 'focus-mult ' + (p > 1 ? 'tone-good' : p < 1 ? 'tone-bad' : 'tone-mute'); }
-  const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop');
-  const lock = E.lockMs(), left = Math.ceil((lock - el) / 1000);
-  if (el < lock) hint.textContent = `You can stop in ${left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : left + 's'}`;
-  else { if (stop.disabled) stop.disabled = false; hint.textContent = ''; }
+  const hint = document.getElementById('focus-hint'), stop = document.getElementById('focus-stop'), hide = document.getElementById('ss-hide');
+  const ms = focusLeft(), text = lockText(ms), locked = ms > 0;
+  hint.textContent = locked ? text : '';
+  [stop, hide].forEach(b => { if (!b) return; b.disabled = locked; b.toggleAttribute('aria-disabled', locked); if (locked) b.setAttribute('aria-disabled', 'true'); b.title = locked ? text : b === hide ? 'Hide this. Your timer keeps running.' : ''; });
 }
 function openFocus() {
-  focusStart = Date.now();
   const el = document.getElementById('focus');
   focusPomo = !!S().game.pomo;
+  const a = E.runningActivity();
+  focusStart = a ? a.lastStart : Date.now();   // when the run began, not when this window opened
   el.classList.toggle('pomo', focusPomo);
   if (focusPomo) renderSession(el); else renderFocus();
   Island.openWindow(el);                       // the window grows out of the island
@@ -423,10 +428,10 @@ function wireEffDial(form) {
 registerActions({
   'lock.in': d => lockIn(d.card || null, d.task || null),
   'focus.done': () => { const id = focusCardId, task = focusTaskId; closeFocus(true); stopAndRate(); if (id) completeCard(id); else if (task) completeGoalTask(task); fx.sound('done'); const nx = nextUp(id); if (nx) toast(nx.line, '', { kind: 'good', ms: 9000, buttons: nx.buttons }); else toast('Task done', 'Start another block soon to keep your combo.', { kind: 'good', ms: 4500 }); },
-  'focus.stop': () => { bailCheck(); closeFocus(true); stopAndRate(); },
+  'focus.stop': () => { if (focusLeft() > 0) return; bailCheck(); closeFocus(true); stopAndRate(); },
   // a Pomodoro session has its own rating step on its screen, so it opens that instead
-  'focus.hide': () => closeFocus(),
-  'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); focusStart = Date.now() - E.lockMs(); tickFocus(); } },
+  'focus.hide': () => { if (focusLeft() === 0) closeFocus(); },   // Escape and the button alike: locked until the minimum time
+  'focus.show': () => { const a = E.runningActivity(); if (a && S().game.pomo) openFocus(); else if (a) { focusCardId = a.runCardId || null; focusTaskId = a.runTaskId || null; openFocus(); } },
   'focus.sub': d => {
     const f = focusCardId && E.findCard(focusCardId);
     const s = f && (f.card.subs || []).find(x => x.id === d.id);

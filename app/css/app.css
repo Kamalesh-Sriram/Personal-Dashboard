@@ -221,8 +221,8 @@ a { color: var(--accent-text); }
   border: 1px solid var(--line-2); background: var(--card-2); color: var(--text);
   font-weight: 550; white-space: nowrap; transition: background-color .12s, border-color .12s;
 }
-.btn:hover { background: var(--card-3); }
-.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn:hover:not(:disabled) { background: var(--card-3); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
 /* Primary actions are tinted glass with a lit edge, never a solid block. */
 .btn.primary { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 var(--glow-r) var(--glow-s) var(--accent-glow); }
 .btn.primary:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); }
@@ -234,12 +234,13 @@ a { color: var(--accent-text); }
 .btn.block { width: 100%; }
 .btn svg { width: 16px; height: 16px; }
 .icon-btn {
-  display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none;
+  display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0;   /* the button default 6px side padding squeezed the glyph off centre */
   border-radius: var(--r-ctl); border: 1px solid transparent; background: transparent; color: var(--text-2);
   transition: background-color .12s, color .12s;
 }
 .icon-btn.tone-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-.icon-btn:hover { background: var(--card-2); color: var(--text); }
+.icon-btn:hover:not(:disabled) { background: var(--card-2); color: var(--text); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
 .icon-btn.on { color: var(--accent-text); background: var(--accent-soft); }
 .icon-btn.sm { width: 28px; height: 28px; }
 .icon-btn svg { width: 18px; height: 18px; }

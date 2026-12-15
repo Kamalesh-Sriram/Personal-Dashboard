@@ -112,6 +112,15 @@ document.addEventListener('visibilitychange', syncBgVideo);
 addEventListener('pageshow', syncBgVideo);
 addEventListener('focus', syncBgVideo);
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncBgVideo);
+addEventListener('hashchange', syncBgVideo);
+// A pause the browser causes with no event we hear (an occluded window, a throttled background tab, a stalled decoder) is caught within 3 s; a frame that stopped advancing is nudged.
+let lastCt = -1;
+setInterval(() => {
+  const v = document.querySelector('#bg video');
+  syncBgVideo();
+  if (v && !v.paused && !document.hidden && v.currentTime === lastCt && v.readyState < 4) v.currentTime = v.currentTime;
+  lastCt = v ? v.currentTime : -1;
+}, 3000);
 
 /* ── IndexedDB: one tiny key/value store for device-local assets ── */
 function idb() {

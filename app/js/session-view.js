@@ -26,11 +26,13 @@ const countdown = ms => fmtTimer(Math.ceil(ms / 1000) * 1000);   // 25:00 at the
 const brkMin = (p, c, ph, now) => Math.round(breakFor(p, c.index, Math.max(ph.planMs, now - ph.start)).ms / MIN);
 
 /** Stop follows Lock in's lock: ms until it unlocks, counted from the session's start. */
-const lockLeft = (p, now) => E.lockMs() - (now - p.startedAt);
+const lockLeft = (p, now) => E.lockLeftMs(p.startedAt, now);
 /** The open-mode focus view's wording. */
-const lockText = ms => { const s = Math.ceil(ms / 1000); return `You can stop in ${s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s + 's'}`; };
+export const lockText = ms => { const s = Math.ceil(ms / 1000); return `You can stop in ${s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s + 's'}`; };
+/** The Hide button: shown but not clickable until the minimum time has passed. */
+export const hideBtn = (what, left) => `<button type="button" class="icon-btn sm" data-act="focus.hide" id="ss-hide" aria-label="Hide the ${what === 'session' ? 'session screen' : 'timer window'}" ${left > 0 ? `disabled aria-disabled="true" title="${lockText(left)}"` : `title="Hide this. Your ${what} keeps running."`}>${icon('down')}</button>`;
 const stopBtn = (p, now, label) => (lockLeft(p, now) > 0
-  ? `<p class="ss-hint" id="ss-lock">${lockText(lockLeft(p, now))}</p><button type="button" class="btn ss-stop" data-act="pomo.stop" disabled>${label}</button>`
+  ? `<p class="ss-hint" id="ss-lock">${lockText(lockLeft(p, now))}</p><button type="button" class="btn ss-stop" data-act="pomo.stop" disabled aria-disabled="true" title="${lockText(lockLeft(p, now))}">${label}</button>`
   : `<button type="button" class="btn ss-stop" data-act="pomo.stop">${label}</button>`);
 
 let asking = null;               // `${session}:${phase}` while Stop session asks for the block's rating
@@ -347,7 +349,7 @@ export function renderSession(el) {
   el.innerHTML = `<div class="ss ${ph.k === 'b' ? 'brk' : ''}">
       <div class="ss-head">
         <span class="eyebrow ss-eye wt">${s.eye}</span>
-        <button type="button" class="icon-btn sm" data-act="focus.hide" title="Hide this. Your session keeps running." aria-label="Hide the session screen">${icon('down')}</button>
+        ${hideBtn('session', lockLeft(p, now))}
       </div>
       <div class="ss-top"><div class="ss-ring" style="color:${s.color}">
         <div id="ss-svg"></div>
@@ -390,7 +392,7 @@ function patch(el, p, now) {
   if (svg) svg.innerHTML = ladderRing(ringSegments(p, now), { label: ringLabel(p, c, ph) });
   if (t) t.textContent = timeText(c);
   const lock = el.querySelector('#ss-lock');
-  if (lock) lock.textContent = lockText(lockLeft(p, now));
+  if (lock) { lock.textContent = lockText(lockLeft(p, now)); el.querySelectorAll('#ss-hide,.ss-stop').forEach(b => { b.title = lock.textContent; }); }
   const fsofar = el.querySelector('#ss-fsofar');
   if (fsofar) fsofar.textContent = fmtDur(focusSoFar(p, now));
   if (spent) {

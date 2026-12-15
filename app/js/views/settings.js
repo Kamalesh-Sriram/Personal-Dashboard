@@ -108,7 +108,7 @@ function focusCard() {
       ${row('Ladder long break minutes', '', num('settings.focus.ladder.longBrk', f.ladder.longBrk, 0, 60))}` : ''}
       ${pomo ? `${row('Grace minutes', 'How long a break can run over before it counts as an escape.', num('settings.focus.grace', f.grace, 0, 15))}
       ${row('Keep the screen on', '', toggle('settings.focus.keepScreenOn', f.keepScreenOn))}` : ''}
-      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before Stop unlocks in the focus view. 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
+      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before you can hide or stop the focus view. Default 90 (1.5 minutes). 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
     </section>`;
 }
 function dayHtml() {

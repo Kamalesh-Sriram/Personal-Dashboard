@@ -55,10 +55,9 @@ function box(m, a) {
       ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
       <button class="isl-x" data-act="island.dismiss" aria-label="Dismiss the message">${icon('x')}</button>`;
   }
-  const since = `since ${fmtClock(a.lastStart, S().settings.clock24 !== false)}`;   // name over a quiet line in the activity's colour
-  if (onTrack()) return `<span class="isl-n" aria-hidden="true" style="--c:${safeColor(a.color)}"><b>${esc(a.name)}</b><small>${since}</small></span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b><button class="isl-go" data-act="track.stop">Stop</button>`;
+  if (onTrack()) return `<span class="isl-n" aria-hidden="true" style="--c:${safeColor(a.color)}"><b>${esc(a.name)}</b></span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b><button class="isl-go" data-act="track.stop">Stop</button>`;
   const task = E.runningTaskName(a);
-  return `<span class="isl-n" aria-hidden="true" style="--c:${safeColor(a.color)}"><b>${esc(task || a.name)}</b><small>${task ? `${esc(a.name)} · ` : ''}${since}</small></span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>`;      // the task (or activity) at the top of the page, then the time; Stop is in the timer window
+  return `<span class="isl-n" aria-hidden="true" style="--c:${safeColor(a.color)}"><b>${esc(task || a.name)}</b></span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b>`;      // the task (or activity) at the top of the page, then the time; Stop is in the timer window
 }
 
 /** Bring the island in line with the state: call after anything that could change what is running or said. */

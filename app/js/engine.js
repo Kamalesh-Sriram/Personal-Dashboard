@@ -14,11 +14,11 @@ import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, s
 
 /* ── constants ── */
 export const TIERS = {
-  deep:    { label: 'Deep',    mult: 1,    focus: true,  note: 'Full rate. Starts the day clock and builds combo.' },
-  upkeep:  { label: 'Upkeep',  mult: 0.5,  focus: true,  note: 'Half rate. Counts as work and builds combo.' },
-  tracked: { label: 'Tracked', mult: 0.15, focus: false, note: 'Token rate. Logged, but breaks a combo chain.' }
+  deep:    { label: 'Deep',    mult: 1,    focus: true,  note: 'Starts the day clock and builds combo.' },
+  upkeep:  { label: 'Upkeep',  mult: 0.5,  focus: true,  note: 'Counts as work and builds combo.' },
+  tracked: { label: 'Tracked', mult: 0.15, focus: false, note: 'Logged, but breaks a combo chain.' }
 };
-export const COMBO = { gapMs: 10 * 60000, minMs: 5 * 60000, step: 0.2, cap: 3 };
+export const COMBO = { gapMs: 15 * 60000, minMs: 5 * 60000, step: 0.2, cap: 3 };
 export const MIN_SESSION_MS = 15 * 1000;       // shorter is a mis-tap
 export const MAX_RUN_MS = 12 * 3600000;        // a forgotten timer is capped, not trusted
 export const FOCUS_GATE_MS = 25 * 60000;       // focus needed before a break goes unchallenged

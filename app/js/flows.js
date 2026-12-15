@@ -101,8 +101,8 @@ function renderFocus() {
       ${card && card.est ? `<div class="focus-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(card.est)}</span><span class="focus-mult" id="focus-mult" title="Task XP multiplier if you finish now"></span></div>` : ''}
       <div class="muted" id="focus-hint"></div>
       ${subs}
-      ${title ? `<button class="btn primary focus-done" data-act="focus.done">${icon('check')} Mark task as done</button>` : ''}
-      <div class="row wrap" style="justify-content:center;gap:10px">
+      <div class="focus-btns">
+        ${title ? `<button class="btn primary focus-done" data-act="focus.done">${icon('check')} Mark task as done</button>` : ''}
         <button class="btn" data-act="focus.stop" id="focus-stop" ${focusLeft() > 0 ? 'disabled aria-disabled="true"' : ''}>${icon('stop')} Stop</button>
       </div>
     </div>`;

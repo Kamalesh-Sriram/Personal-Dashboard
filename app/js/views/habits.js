@@ -177,7 +177,7 @@ function openHabit(h) {
   let diff = cur.difficulty, sch = JSON.parse(JSON.stringify(cur.schedule || { type: 'daily' })), color = cur.color;
   const body = () => `
     <div class="field"><label>Difficulty</label><div data-g="diff">${swHtml(segHtml('habit.diff', Object.keys(E.HABIT_DIFF).map(k => [k, E.HABIT_DIFF[k].label]), diff), 'habit-diff')}</div>
-      <div class="hint">${E.HABIT_DIFF[diff].label}: +${E.HABIT_DIFF[diff].gain} XP per check-off, -${E.HABIT_DIFF[diff].loss} for a miss. Harder habits take longer to master: about ${E.HABIT_DIFF[diff].days} days at this setting.</div></div>
+      <div class="hint">${E.HABIT_DIFF[diff].label}: +${E.HABIT_DIFF[diff].gain} XP per check-off, -${E.HABIT_DIFF[diff].loss} for a miss. ${E.HABIT_DIFF[diff].days} days to master this habit</div></div>
     <div class="field"><label>Schedule</label><div data-g="sch">${swHtml(segHtml('habit.sch', [['daily', 'Every day'], ['interval', 'Every N days'], ['weekdays', 'Chosen weekdays']], sch.type), 'habit-sch')}</div>
       ${sch.type === 'interval' ? `<div class="row" style="margin-top:8px"><span>Every</span><input class="input" type="number" min="2" max="60" id="hab-every" value="${sch.every || 2}" style="width:84px"><span>days, counted from the start date</span></div>` : ''}
       ${sch.type === 'weekdays' ? `<div class="dow" data-g="dow" style="--hc:${safeColor(color)}">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${(sch.days || []).includes(d) ? 'on' : ''}" data-v="${d}" aria-pressed="${(sch.days || []).includes(d)}">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][d]}</button>`).join('')}</div>` : ''}</div>
@@ -192,7 +192,7 @@ function openHabit(h) {
       <div id="hab-dyn" class="col" style="gap:16px">${body()}</div>
       <div class="form-row"><div class="field"><label>Counts from</label><input class="input" type="date" name="startDate" value="${esc(cur.startDate || today())}" max="${today()}"></div>
         <div class="field"><label>Level XP when done (at level 1)</label><input class="input" type="number" name="lvXp" min="0" max="500" step="5" value="${cur.lvXp || 0}">
-          <div class="hint">0 means it only counts with the others. Give a habit like the gym its own level XP and it pays that toward your level every time, on top.</div></div></div></div>`,
+          <div class="hint">At 0, this habit still earns day XP but adds no level XP. Set a number and it adds that much level XP every time you complete it, on top of the day XP.</div></div></div></div>`,
     onMount: el => {
       const dyn = el.querySelector('#hab-dyn');
       dyn.addEventListener('click', e => {

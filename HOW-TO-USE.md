@@ -488,7 +488,7 @@ The week in numbers, a weekly self-rating, the journal, and your long-term recor
 
 **Tasks pay by how they went against their estimate.** Give a task an estimate and time it, and finishing it pays more the sooner you finish: 1% more for each 1% of the estimate left over, up to +50% at half the estimate or less. Running over pays less: 0.5% less for each 1% over, down to a quarter of the usual at two and a half times the estimate. A task with no estimate, or with under a minute timed against it, pays the usual. The amount is settled the moment you tick the task off, and a message says what it came to.
 
-Back-to-back work blocks (at most 10 minutes apart, at least 5 minutes each) build a **combo**: 1.2x for the second block, 1.4x for the third, up to 3x. A longer gap or a break resets it.
+Back-to-back work blocks (at most 15 minutes apart, at least 5 minutes each) build a **combo**: 1.2x for the second block, 1.4x for the third, up to 3x. A longer gap or a break resets it.
 
 All of these numbers can be changed under **Settings > Day & scoring**.
 

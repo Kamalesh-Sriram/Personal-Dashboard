@@ -223,7 +223,7 @@ function openActivity(a) {
       <div class="field"><label>Colour</label><div class="swatches" id="act-c">${COLORS.map(c => `<button type="button" class="swatch sm ${c.toLowerCase() === (color || '').toLowerCase() ? 'on' : ''}" style="background:${c};color:${c}" data-c="${c}" aria-label="${c}"></button>`).join('')}
           <label class="swatch sm custom ${COLORS.some(c => c.toLowerCase() === (color || '').toLowerCase()) ? '' : 'on'}" title="Any colour" style="--cc:${safeColor(color)};color:${safeColor(color)}"><input type="color" value="${safeColor(color)}" id="act-cc" aria-label="Pick any colour"></label></div></div>
       <div class="act-esc"><label class="row"><input type="checkbox" name="isEscape" ${cur.isEscape ? 'checked' : ''}> <span>This is a break: a meal, a nap, scrolling</span></label>
-        <div class="hint">Breaks never count as work and reset the combo. Starting one asks you to work 15 minutes first, never blocks (Settings > Game > Breaks).</div></div>
+        <div class="hint">A break never counts as work and resets the combo. Starting one early asks you to work 15 minutes first, but never blocks you (Settings > Game > Breaks).</div></div>
     </div>`,
     onMount: el => {
       const note = el.querySelector('#act-w-note'), seg = el.querySelector('[data-sw="act-w"]'), sw = el.querySelector('#act-c');

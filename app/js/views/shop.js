@@ -109,7 +109,7 @@ registerActions({
     const rows = () => lists.map((k, i) => `<div class="row"><input class="input" style="flex:1;min-width:0" value="${esc(k)}" maxlength="30" data-i="${i}" aria-label="List ${i + 1}"><button type="button" class="icon-btn sm" data-del="${i}" aria-label="Remove list">${icon('x')}</button></div>`).join('');
     openModal({
       title: 'Your lists', submit: 'Save',
-      body: `<p class="muted">The shopping tab is divided into these lists, in the order you want them. Eight at most.</p>
+      body: `<p class="muted">Customise lists. Eight at most.</p>
         <div id="kinds-rows" class="col" style="gap:8px">${rows()}</div>
         <button type="button" class="btn sm" id="kinds-add" style="margin-top:8px">${icon('plus')} Add a list</button>
         <div class="hint" style="margin-top:12px">Renaming a list here does not rename it on the items already in it: they show under "Other" until you move them.</div>`,

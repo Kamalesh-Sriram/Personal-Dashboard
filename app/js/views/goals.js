@@ -158,9 +158,9 @@ function nextUp(g) {
   for (const m of g.milestones || []) {
     if (msDone(m)) continue;
     const ts = m.tasks || [];
-    if (!ts.length) return { id: m.id, name: m.name, under: '' };
+    if (!ts.length) return { id: m.id, name: m.name, under: '', ms: m.id };
     const t = ts.find(x => !x.done);
-    if (t) return { id: t.id, name: t.name, under: m.name };
+    if (t) return { id: t.id, name: t.name, under: m.name, ms: m.id, task: t.id };
   }
   return null;
 }
@@ -192,8 +192,9 @@ function sideHtml() {
     </section>
     ${next.length ? `<section class="card" aria-label="Next up">
       <div class="card-h"><span class="eyebrow">Next up</span></div>
-      <div class="list">${next.map(({ g, n }) => `<div class="li gs-next" style="--c:${safeColor(g.color)}">
-          <div class="grow"><div class="ell">${esc(n.name)}</div><div class="tiny dim ell"><span style="color:var(--c)">${esc(g.name)}</span>${n.under ? ' · ' + esc(n.under) : ''}</div></div>
+      <div class="list">${next.map(({ g, n }) => `<div class="task tint tagged gs-next" style="--c:${safeColor(g.color)}">
+          <button class="check" data-act="${n.task ? 'goal.taskToggle' : 'goal.msToggle'}" data-goal="${esc(g.id)}" data-ms="${esc(n.ms)}"${n.task ? ` data-task="${esc(n.task)}"` : ''} aria-label="Mark as done" title="Mark as done">${icon('check')}</button>
+          <div class="grow"><div class="task-t">${esc(n.name)}</div><div class="task-m"><span class="tag tint-tag">${esc(g.name)}</span>${n.under ? `<span>${esc(n.under)}</span>` : ''}</div></div>
           ${timerBtn(n.id, n.name)}</div>`).join('')}</div>
     </section>` : ''}`;
 }

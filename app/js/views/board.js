@@ -150,7 +150,7 @@ function openTags() {
       <button type="button" class="icon-btn sm" data-del="${i}" aria-label="Remove tag">${icon('x')}</button></div>`).join('') || '<div class="empty">No tags yet.</div>';
   openModal({
     title: 'Tags', wide: true,
-    body: `<p class="hint">A tag groups tasks and decides where their time goes: when you ${esc(L().lockIn.toLowerCase())} on a tagged task, the timer runs under the linked activity instead of the default.</p>
+    body: `<p class="hint">When you ${esc(L().lockIn.toLowerCase())} on a tagged task, its time logs under the linked activity.</p>
       <div class="row tiny dim" style="padding:0 2px"><span style="width:92px">Colour</span><span class="grow">Name</span><span class="grow">Logs time under</span><span style="width:28px"></span></div>
       <div id="tag-rows" class="wrows">${rows()}</div>
       <button type="button" class="btn sm" id="tag-add" style="align-self:flex-start">${icon('plus')} Add tag</button>`,
@@ -186,8 +186,7 @@ function openColumns() {
       <button type="button" class="icon-btn sm" data-del="${i}" ${fixed(c.id) ? 'disabled title="Today and Done are built in"' : ''} aria-label="Remove column">${icon('x')}</button></div>`).join('');
   openModal({
     title: 'Columns',
-    body: `<p class="hint">Rename, recolour, reorder, add or remove columns. “Today” feeds the Home tab and “Done” is what scores completed tasks, so those two stay (rename them freely). Tasks in a removed column move to the first column.</p>
-      <div id="col-rows" class="wrows">${rows()}</div>
+    body: `<div id="col-rows" class="wrows">${rows()}</div>
       <button type="button" class="btn sm" id="col-add" style="align-self:flex-start">${icon('plus')} Add column</button>`,
     onMount: el => {
       const box = el.querySelector('#col-rows');

@@ -36,11 +36,9 @@ function goalsHtml() {
     rows += `<div class="dg-row"><input class="input dg" value="${esc(g.t)}" placeholder="${esc(ghost || 'A goal you are working toward')}" maxlength="140" data-change="home.goal" data-i="${i}" data-fk="dg${i}" aria-label="Main goal ${i + 1}" autocomplete="off">
       <button class="icon-btn sm dg-x" data-act="home.goalDel" data-i="${i}" data-n="${n}" title="Remove this goal" aria-label="Remove goal ${i + 1}">${icon('x')}</button></div>`;
   }
-  const earned = E.goalXP(t);
   const filled = cur.filter(g => g.t).length;
   return `<div class="goals-row"><span class="eyebrow wt">Main goals<span class="fold-n"> \u00b7 ${filled}</span></span>${foldBtn('goals', '', 'fold-goals')}
     <div class="dgs">${rows}</div>
-    <span class="pill ${earned ? 'good' : ''}" title="Writing your goals out each day earns ${x.goal} XP each, for up to ${x.goalCap} goals.">${earned ? `+${earned} XP` : `+${x.goal} XP each`}</span>
     <button class="btn sm ghost" data-act="home.goalAdd" data-n="${n}" title="Add another goal">${icon('plus')} Add goal</button></div>`;
 }
 
@@ -110,7 +108,7 @@ function comboHtml() {
   const c = E.dayScore(today()).combo;
   return `<b class="num">${c.mult.toFixed(1)}×</b>${c.chain > 1 ? `<span>${c.chain} in a row</span>` : ''}`;
 }
-const comboTitle = 'Working in back-to-back blocks multiplies your XP. A gap of more than 10 minutes, or a break, resets it.';
+const comboTitle = 'Working in back-to-back blocks multiplies your XP. A gap of more than 15 minutes, or a break, resets it.';
 
 /* ── mission + lock in ── */
 function missionHtml() {

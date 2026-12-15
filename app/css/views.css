@@ -182,8 +182,17 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .hud-cell > b small { margin-left: 8px; font: 600 13px/1 var(--font-sans); letter-spacing: 0; color: var(--accent-text); }
 
 /* ── focus overlay ── */
-.focus-done { height: 64px; padding: 0 40px; font-size: 17px; min-width: min(380px, 100%); border-radius: calc(var(--r-ctl) + 4px); box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); }
-.focus-done svg { width: 22px; height: 22px; }
+.focus-btns { display: flex; justify-content: center; align-items: stretch; gap: 12px; width: 100%; }
+/* the main key takes the room; Stop is a smaller, quiet key that turns red only when pointed at */
+.focus-btns .btn { flex: 0 0 112px; min-width: 0; height: 52px; padding: 0 8px; font-size: 16px; border-radius: calc(var(--r-ctl) + 2px); justify-content: center; white-space: nowrap; }
+.focus-btns .focus-done { flex: 1 1 auto; max-width: 280px; padding: 0 16px; }
+.focus-btns #focus-stop { color: color-mix(in srgb, var(--bad) 75%, var(--text-2)); background: transparent; border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+@media (hover: hover) { .focus-btns #focus-stop:not(:disabled):hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 60%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); } }
+.focus-btns .btn { transition: background-color .12s, border-color .12s, box-shadow .12s, transform .16s cubic-bezier(.23, 1, .32, 1); }
+.focus-btns .btn:active:not(:disabled) { transform: scale(.97); }
+.focus-btns .btn svg { width: 20px; height: 20px; flex: none; }
+.focus-done { box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) var(--accent-glow); }
+.focus-done svg { width: 20px; height: 20px; }
 .focus-in > .ss-head { width: min(420px, 100%); }
 .focus-in { display: flex; flex-direction: column; gap: 22px; align-items: center; max-width: 720px; width: 100%; }
 .focus-subs { display: flex; flex-direction: column; gap: 6px; width: min(440px, 100%); max-height: 30vh; overflow-y: auto; text-align: left; }
@@ -458,7 +467,7 @@ html.dragging-on .tier.is-empty { display: block; }
 .hab-xp > .row:first-child > span:first-child > b { font-family: var(--font-sans); }
 .hab.done .hab-n { color: var(--text-3); }
 .hab-week { display: flex; gap: 6px; margin-top: 9px; }
-.wk { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wk { display: flex; flex-direction: column; align-items: center; gap: 7px; }   /* clear of the 'today' outline, which sits 3px outside its bar */
 .wk { flex: 1; min-width: 0; }
 .wk i { width: 100%; height: 6px; border-radius: 3px; background: var(--card-3); }
 .wk b { font: 600 9.5px/1 var(--font-sans); color: var(--text-3); }
@@ -541,7 +550,6 @@ html.dragging-on .tier.is-empty { display: block; }
 .gs-figs span { font-size: 12px; color: var(--text-3); }
 .gs-times { display: flex; flex-direction: column; gap: 13px; }
 .gs-time .row { margin-bottom: 6px; font-size: 13px; } .gs-time b { font: 600 13px var(--font-mono); font-variant-numeric: tabular-nums; }
-.gs-next { padding: 9px 10px; border-radius: var(--r-ctl); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: rgb(255 255 255 / .015); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent); font-size: 13.5px; }
 .gs-next + .gs-next { margin-top: 10px; }
 .icon-btn.live { color: var(--good); }
 .goal { padding: 16px 18px; }
@@ -1195,7 +1203,8 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 }
 #focus .ss-row { background: rgb(255 255 255 / .03); border-color: color-mix(in srgb, var(--accent) 18%, rgb(255 255 255 / .04)); }
 /* a queued task wears its tag colour like a board card: tinted, brighter edge, tag name in colour (no dot) */
-#focus .ss-pick.tint { min-width: 0; border-radius: 10px; }
+#focus .ss-row.tint { background: color-mix(in srgb, var(--c) 10%, #0b0d10); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+#focus .ss-row.tint:hover { background: color-mix(in srgb, var(--c) 13%, #0b0d10); border-color: color-mix(in srgb, var(--c) 65%, transparent); }
 #focus .ss-pk-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #focus .ss-pk-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #focus .ss-time { text-shadow: 0 0 40px var(--accent-glow); }

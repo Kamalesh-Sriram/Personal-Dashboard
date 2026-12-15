@@ -133,9 +133,9 @@ function pickRow(key, text, listed, { color = '', meta = '', cls = '' } = {}) {
   return `<label class="pk-row ${cls}"${color ? ` style="--c:${safeColor(color)}"` : ''}><input type="checkbox" data-key="${esc(key)}" ${on ? 'checked' : ''} ${listed ? 'disabled' : ''}><span class="ell">${esc(text)}</span>${
     listed ? '<span class="ss-meta">In session</span>' : meta ? `<span class="ss-meta">${meta}</span>` : ''}</label>`;
 }
-function pickGroup(key, head, body, count = '') {
+function pickGroup(key, head, body, count = '', color = '') {
   const f = !!pk.q.trim(), o = f || pk.open.has(key);
-  return `<button type="button" class="pk-grp" data-pk-open="${esc(key)}" aria-expanded="${o}" ${f ? 'disabled' : ''}>${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
+  return `<button type="button" class="pk-grp${color ? ' tagged' : ''}" style="${color ? `--c:${color}` : ''}" data-pk-open="${esc(key)}" aria-expanded="${o}" ${f ? 'disabled' : ''}>${icon('down')}${head}${count !== '' ? `<span class="pk-n">${count}</span>` : ''}</button>
     <div class="pk-in" ${o ? '' : 'hidden'}>${body}</div>`;
 }
 function pickerHtml() {
@@ -144,11 +144,11 @@ function pickerHtml() {
   const r = browseAddable(S(), p, pk.q);
   const cols = r.cols.map(k => pickGroup('col:' + k.id, `<span>${esc(k.name)}</span>`,
     k.items.map(x => pickRow('c:' + x.c, x.text, x.listed, { color: x.color, meta: x.est ? fmtMins(x.est) : '' })).join(''), k.items.length));
-  const goals = r.goals.map(g => pickGroup('goal:' + g.id, `<i class="ss-dot" style="background:${safeColor(g.color, '')}"></i><span>${esc(g.name)}</span>`,
+  const goals = r.goals.map(g => pickGroup('goal:' + g.id, `<span>${esc(g.name)}</span>`,
     g.ms.map(m => (m.tasks.length
       ? `<div class="pk-ms">${pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' })}${pickGroup('ms:' + m.t, `<span class="sr">Tasks under ${esc(m.name)}</span>`,
         m.tasks.map(x => pickRow('t:' + x.t, x.name, x.listed, { cls: 'sub' })).join(''), m.tasks.length)}</div>`
-      : pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' }))).join('')));
+      : pickRow('t:' + m.t, m.name, m.listed, { cls: 'mile' }))).join(''), '', safeColor(g.color, '')));
   return cols.join('') + goals.join('') || `<p class="ss-hint">${pk.q.trim() ? 'Nothing matches that.' : 'You have no open tasks to add.'}</p>`;
 }
 function drawPicker(el) {

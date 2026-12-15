@@ -1225,13 +1225,13 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .sel-glide { position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; border: 1.5px solid currentColor; pointer-events: none; will-change: transform;
   box-shadow: 0 0 var(--glow-r-lg) var(--glow-s-lg) currentColor, inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); }
 .home .task.land, .home .task.land::before { transition-delay: 150ms; }
-/* A running task: a soft glow travels round its edge in its own colour, on the Lock in key's spin (6s a lap). The span
+/* A running task: two soft glows, 180 degrees apart, travel round its edge in its own colour, on the Lock in key's spin (7.5s a lap). The span
    (.run-glow) sits in each running item (home.js, board.js, track.js, goals.js); its phase comes from the clock (--ph, RIM_MS).
    The ring is a child so the blur sits on the glow, not on the mask. Motion off: a static 1px tinted border. */
 .run-glow { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: 1; filter: blur(2.5px); opacity: .85;
-  animation: lk-spin 6s linear var(--ph, 0s) infinite; }
+  animation: lk-spin 7.5s linear var(--ph, 0s) infinite; }
 .run-glow::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
-  background: conic-gradient(from var(--lk), transparent 0 55%, color-mix(in srgb, var(--c, var(--accent)) 45%, transparent) 72%, var(--c, var(--accent)) 84%, color-mix(in srgb, var(--c, var(--accent)) 45%, transparent) 94%, transparent);
+  background: repeating-conic-gradient(from var(--lk), transparent 0 27%, color-mix(in srgb, var(--c, var(--accent)) 45%, transparent) 36%, var(--c, var(--accent)) 42%, color-mix(in srgb, var(--c, var(--accent)) 45%, transparent) 47%, transparent 50%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 :root[data-motion="off"] .run-glow, :root[data-motion="off"] .run-glow::before { animation: none; filter: none; opacity: 1; }
 :root[data-motion="off"] .run-glow::before { background: none; padding: 0; -webkit-mask: none; mask: none; border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent); }

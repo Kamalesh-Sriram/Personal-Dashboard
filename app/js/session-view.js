@@ -207,7 +207,7 @@ function nowHtml(e, n) {
   const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
   // a milestone shows the tasks under it; ticking the last one finishes the milestone (pomo.done), so the session moves on
   const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];
-  return `<div class="ss-now tint" style="--c:${x.color || 'var(--accent)'}">
+  return `<div class="ss-now tint" style="--c:${x.color || '#8E97AA'}">
       <div class="grow">
         ${x.meta ? `<span class="tint-tag">${esc(x.meta)}</span>` : ''}
         <h4>${esc(e.text)}</h4>

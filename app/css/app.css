@@ -318,10 +318,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .modal-h h3 { margin: 0; }
 .m-say { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .m-line { margin: 0; font: 400 13.5px/1.45 var(--font-sans); color: var(--text-2); }
-/* the orb sits in the header; it is the same canvas as the top bar's, at 64px (48px on phones) */
-.m-orb { flex: none; width: 64px; height: 64px; transform-origin: 50% 50%; }
-.m-orb canvas { display: block; width: 64px; height: 64px; }
-@media (max-width: 600px) { .m-orb, .m-orb canvas { width: 48px; height: 48px; } }
+/* the orb sits in the header; it is the same canvas as the top bar's, at 88px (64px on phones) */
+.m-orb { flex: none; width: 88px; height: 88px; transform-origin: 50% 50%; }
+.m-orb canvas { display: block; width: 88px; height: 88px; }
+@media (max-width: 600px) { .m-orb, .m-orb canvas { width: 64px; height: 64px; } }
 .m-orb.in { animation: fade .2s ease-out both; }
 .m-say .ch { opacity: 0; }
 .m-say .ch.on { opacity: 1; }

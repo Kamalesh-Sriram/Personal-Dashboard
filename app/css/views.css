@@ -232,9 +232,9 @@ button.hud-cell:hover { border-color: var(--line-2); }
 .kcard.live { border-color: color-mix(in srgb, var(--c, var(--good)) 45%, transparent); }
 /* a tagged card wears its tag colour, like the old board: tinted card, brighter edge, tag name in colour (no dot) */
 /* The shared tinted task element, in its tag colour (--c; the accent when untagged): a board card, a Pomodoro task and a picker row */
-.tint, .kcard.tagged, .lvm.pk .pk-row.tint { background: color-mix(in srgb, var(--c) 7%, #0b0d10); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c) 14%, transparent); }
-.tint:hover, .kcard.tagged:hover, .lvm.pk .pk-row.tint:hover { background: color-mix(in srgb, var(--c) 10%, #0b0d10); border-color: color-mix(in srgb, var(--c) 65%, transparent); }
+.tint, .kcard.tagged, .lvm.pk .pk-row.tint { background: color-mix(in srgb, var(--c, #8E97AA) 10%, #0b0d10); border: 1px solid color-mix(in srgb, var(--c, #8E97AA) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c, #8E97AA) 14%, transparent); }
+.tint:hover, .kcard.tagged:hover, .lvm.pk .pk-row.tint:hover { background: color-mix(in srgb, var(--c, #8E97AA) 13%, #0b0d10); border-color: color-mix(in srgb, var(--c, #8E97AA) 65%, transparent); }
 .tint-tag, .kcard.tagged .tag { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--c) 82%, #fff); }
 .task.tagged.live.sel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 60%, transparent); }
 .board.breathe .kcard.p-high.live { animation: none; }
@@ -1237,7 +1237,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
    picked one is lit: the full tag colour all round, a brighter glow that still hugs the edge, and a faint wash of the colour
    from the left (::before, so it can fade). */
 .home .tasks { position: relative; }
-.home .task { --c: var(--accent); position: relative; isolation: isolate;   /* the tint class (.tint) gives the surface, border and top line */
+.home .task { --c: #8E97AA; position: relative; isolation: isolate;   /* untagged: grey (a running one turns accent below); the tint class (.tint) gives the surface, border and top line */
   transition: border-color 120ms, box-shadow 120ms, background-color .12s, transform 160ms ease-out; }   /* leaving is quicker than arriving */
 .home .task::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 120ms;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c) 17%, transparent), color-mix(in srgb, var(--c) 6%, transparent) 55%, transparent); }
@@ -1380,7 +1380,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .lvm.pk [name="q"]:focus { border-color: var(--accent); outline: 0; }
 .lvm.pk .pk-list, .lvm.pk .pk-in { gap: 6px; }
 .lvm.pk .pk-list { padding-top: 2px; padding-bottom: 6px; }   /* room for the rows' glow */
-.lvm.pk .pk-row { --c: var(--text-3); min-height: 44px; margin-left: 22px; padding: 0 12px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+.lvm.pk .pk-row { --c: #8E97AA; min-height: 44px; margin-left: 22px; padding: 0 12px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
   background: rgb(255 255 255 / .015); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--c) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent);
   transition: border-color 120ms, box-shadow 120ms, background-color 120ms; }
 .lvm.pk .pk-row.sub { margin-left: 44px; }

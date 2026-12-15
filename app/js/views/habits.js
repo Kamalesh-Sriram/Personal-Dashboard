@@ -34,10 +34,11 @@ function streakHtml(s, id) {
   const best = s.streak > 0 && s.streak >= s.longest, key = `${id}:${s.streak}`, pulse = best && !pulsed.has(key);
   if (pulse) pulsed.add(key);
   return `<div class="hab-streak ${s.frozen ? 'frozen' : ''} ${s.streak ? '' : 'zero'} ${best ? 'best' : ''}" style="--sc:${color};--heat:${(i / STREAK_TIERS.length).toFixed(2)}" title="${esc(tip)}">
+      ${best ? '<span class="hs-new">New best</span>' : ''}
       <div class="hs-ring ${pulse ? 'pulse' : ''}"><svg viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="${R}" class="hs-trk"/>
         <circle cx="29" cy="29" r="${R}" class="hs-arc" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - (s.streak ? pct : 0))).toFixed(2)}" transform="rotate(-90 29 29)"/></svg>
         <div class="hs-in">${icon(s.frozen ? 'snow' : 'flame')}<b class="num">${s.streak}</b></div></div>
-      ${best ? '<span class="hs-new">New best</span>' : ''}<span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>
+      <span class="hs-l">${s.frozen ? 'frozen' : `day${s.streak === 1 ? '' : 's'}`}</span>
     </div>`;
 }
 

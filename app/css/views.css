@@ -1173,7 +1173,7 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 @keyframes wk-grow { from { transform: scaleY(0); } }
 @keyframes rad-open { from { transform: scale(.15); opacity: 0; } }
 /* the radar shape breathes from its hub; stroke-opacity inherits to the path, so the glow drifts with it */
-.rad-breathe { transform-origin: 150px 136px; animation: rad-breathe 6s ease-in-out infinite; animation-delay: var(--ph, 0ms); }
+.rad-breathe { transform-origin: 150px 136px; animation: rad-breathe 9s ease-in-out infinite; animation-delay: var(--ph, 0ms); }
 @keyframes rad-breathe { 0%, 100% { transform: scale(1); stroke-opacity: .8; } 50% { transform: scale(1.025); stroke-opacity: 1; } }
 :root[data-motion="full"] .entering .rad-you { transform-origin: 150px 136px; animation: rad-open .9s cubic-bezier(.2, .8, .2, 1) .3s both; }
 :root[data-motion="full"] .entering .wb i { transform-origin: bottom; animation: wk-grow .8s cubic-bezier(.2, .8, .2, 1) calc(.3s + var(--i) * 60ms) both; }

@@ -115,7 +115,7 @@ export function radarChart(measures, { id = 'd' } = {}) {
       <filter id="rg${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
     <g class="rgrid">${[0, 1 / 3, 2 / 3, 1].map(v => `<circle cx="${cx}" cy="${cy}" r="${f1(rad(v))}"/>`).join('')}${spokes}</g>
-    <g class="rad-breathe" style="--ph:-${Math.round(performance.now() % 6000)}ms"><path class="rad-you" d="${d}Z" fill="url(#rf${id})" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" filter="url(#rg${id})"/></g>
+    <g class="rad-breathe" style="--ph:-${Math.round(performance.now() % 9000)}ms"><path class="rad-you" d="${d}Z" fill="url(#rf${id})" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" filter="url(#rg${id})"/></g>
     <circle cx="${cx}" cy="${cy}" r="27" fill="#000" stroke="color-mix(in srgb, var(--accent) 45%, transparent)"/>
     <text class="hub" x="${cx}" y="${cy + 6}" text-anchor="middle">${avg}%</text>
   </svg>`;

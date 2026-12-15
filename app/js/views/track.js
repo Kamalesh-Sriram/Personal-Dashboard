@@ -62,21 +62,11 @@ function wireSort(box) {
 
 function dayData(date) {
   const w = E.winMinutes(), rows = E.sessionsOn(date);
-  const spans = rows.map(({ s }) => [minOf(s.start, date), Math.min(dayLen(), minOf(s.start, date) + s.dur / 60000)]).sort((a, b) => a[0] - b[0]);
-  // largest untracked stretch inside the productive window: the honest number
-  let cursor = w.start, biggest = 0, at = w.start;
-  spans.forEach(([s0, s1]) => {
-    if (s1 <= w.start || s0 >= w.end) return;
-    const gap = Math.max(0, Math.min(s0, w.end) - cursor);
-    if (gap > biggest) { biggest = gap; at = cursor; }
-    cursor = Math.max(cursor, Math.min(s1, w.end));
-  });
-  const tail = Math.min(w.end, date === today() ? E.nowMinutes() : w.end);
-  if (tail - cursor > biggest) { biggest = tail - cursor; at = cursor; }
-  return { w, rows, biggest, at };
+  return { w, rows };
 }
 function ringHtmlFor(date, draw = false) {
-  const { w, rows, biggest, at } = dayData(date);
+  const { w, rows } = dayData(date);
+  const focus = E.focusMsOn(date), target = Math.max(0.5, Number(S().settings.targets.hours) || 6), pct = Math.min(1, focus / (target * 3600000)), ttfb = E.ttfbFor(date), longest = rows.filter(({ a }) => E.tierOf(a) === 'deep').reduce((m, { s }) => Math.max(m, s.dur || 0), 0);
   const sessions = rows.map(({ a, s }) => {
     const m0 = minOf(s.start, date), m1 = Math.min(dayLen(), m0 + s.dur / 60000), tier = E.tierOf(a);
     const range = `${fmtMinOfDay(m0, h24())} to ${s.live ? 'now' : fmtMinOfDay(m1, h24())}`;
@@ -87,10 +77,15 @@ function ringHtmlFor(date, draw = false) {
   const sel = sessions.find(x => String(x.start) === String(ui.ringSel)) || null;
   return `<div class="ring-wrap ${draw ? 'draw' : ''}" data-total="${esc(tracked)}">${dayRing({ sessions, win: w, nowMin: date === today() ? E.nowMinutes() : null, h24: h24(), sel: sel ? sel.start : null })}
       <div class="ring-mid" id="ring-mid">${ringMid(sel && { ...sel, color: safeColor(sel.color), picked: true }, tracked)}</div></div>
+    <div class="focus-lead">
+      <span class="fl-k">Focus${date === today() ? ' today' : ''}</span>
+      <b class="fl-v">${fmtDur(focus)}</b>
+      <div class="fl-bar" role="img" aria-label="${Math.round(pct * 100)}% of your ${target} hour focus target"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>
+      <span class="fl-t">${Math.round(pct * 100)}% of ${target}h</span>
+    </div>
     <div class="ring-stats">
-      <div><span>Focus</span><b>${fmtDur(E.focusMsOn(date))}</b></div>
-      <div><span>Largest gap</span><b class="tone-${biggest >= 120 ? 'bad' : biggest >= 60 ? 'warn' : 'good'}">${fmtDur(biggest * 60000)}</b>${biggest > 0 ? `<i>from ${fmtMinOfDay(at, h24())}</i>` : ''}</div>
-      <div><span>First deep block</span><b>${E.ttfbFor(date) === null ? '-' : '+' + fmtMins(E.ttfbFor(date))}</b></div>
+      <div><span>First deep block</span><b>${ttfb === null ? '-' : '+' + fmtMins(ttfb)}</b><i>after your day starts</i></div>
+      <div><span>Longest focus block</span><b>${longest ? fmtDur(longest) : '-'}</b><i>in one go</i></div>
     </div>`;
 }
 /** The middle of the ring: the day's total, or the block pointed at or

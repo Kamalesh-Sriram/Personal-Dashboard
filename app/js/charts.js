@@ -1,7 +1,8 @@
 /* Hand-drawn SVG charts. No chart library: these three shapes are all the
    dashboard needs, and drawing them directly keeps them themeable through
    the same CSS variables as everything else. */
-import { esc, clamp, safeColor, fmtDate } from './util.js';
+import { esc, clamp, safeColor, fmtDate, parseYmd, fmtMinOfDay } from './util.js';
+import { nightClock } from './sleepcalc.js';
 
 const polar = (cx, cy, r, deg) => { const a = deg * Math.PI / 180; return [+(cx + r * Math.cos(a)).toFixed(2), +(cy + r * Math.sin(a)).toFixed(2)]; };
 export function arcPath(cx, cy, r, a0, a1) {
@@ -384,4 +385,31 @@ export function donut(parts, { on = [], act = '', draw = false, label = 'Spendin
     <circle cx="${cx}" cy="${cy}" r="${r - SW / 2 - 12}" fill="none" stroke="var(--line)" stroke-width="1"/>
     <circle cx="${cx}" cy="${cy}" r="${r + SW / 2 + 9}" fill="none" stroke="var(--line)" stroke-width="1" opacity=".6"/>
     ${segs}</svg>`;
+}
+
+/** The Sleep window's night chart: one column per night, bed to up, drawn as bars against the plan and wake lines.
+ *  rows from sleepcalc.nightRows (night minutes: minutes after 12:00). Geometry ported from the sleep mockup. */
+export function nightChart(rows, { target, wake, h24 = true }) {
+  const W = 544, H = 230, top = 4, bot = 206, left = 40, right = 78;
+  const y0 = Math.floor(Math.min(600, target - 30, ...rows.filter(r => r.bed != null).map(r => r.bed - 30)) / 60) * 60, y1 = 1440;
+  const y = m => (top + (Math.min(y1, Math.max(y0, m)) - y0) / (y1 - y0) * (bot - top)).toFixed(2);
+  const clk = m => (h24 ? nightClock(m) : fmtMinOfDay((m + 720) % 1440, false));
+  const cw = (W - left - right) / Math.max(1, rows.length);
+  let s = '';
+  [y0, 720, 960, 1200, 1440].forEach(m => { s += `<line x1="${left}" x2="${W - right}" y1="${y(m)}" y2="${y(m)}" stroke="rgba(200,212,255,.06)"/><text class="ax" x="0" y="${(+y(m) + 3.5).toFixed(2)}">${clk(m)}</text>`; });
+  s += `<line x1="${left}" x2="${W - right}" y1="${y(target)}" y2="${y(target)}" stroke="var(--accent)" stroke-dasharray="3 4" opacity=".8"/><text class="ax" x="${W - right + 8}" y="${(+y(target) + 3.5).toFixed(2)}" style="fill:var(--accent)">${clk(target)} plan</text>`;
+  s += `<line x1="${left}" x2="${W - right}" y1="${y(wake)}" y2="${y(wake)}" stroke="#E8ECF5" opacity=".35"/><text class="ax" x="${W - right + 8}" y="${(+y(wake) + 3.5).toFixed(2)}" style="fill:#E8ECF5">${clk(wake)} wake</text>`;
+  s += '<defs><linearGradient id="slg-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#36D6F5"/><stop offset="1" stop-color="#36D6F5" stop-opacity=".12"/></linearGradient>'
+    + '<linearGradient id="slg-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5B84B"/><stop offset="1" stop-color="#F5B84B" stop-opacity=".12"/></linearGradient></defs>';
+  rows.forEach((r, i) => {
+    const x = (left + i * cw + cw * .24).toFixed(2), w = (cw * .52).toFixed(2);
+    if (r.bed != null) {
+      const col = r.good ? '#36D6F5' : '#F5B84B', yb = y(r.bed), h = Math.max(2, y(r.up) - yb).toFixed(2);
+      s += `<rect class="nb" x="${x}" y="${yb}" width="${w}" height="${h}" rx="3" fill="url(#${r.good ? 'slg-c' : 'slg-a'})" style="animation-delay:${i * 35}ms"/>`
+        + `<rect x="${x}" y="${yb}" width="${w}" height="2" rx="1" fill="${col}"/>`;
+    } else s += `<rect x="${x}" y="${y(720)}" width="${w}" height="${(y(wake) - y(720)).toFixed(2)}" rx="3" fill="none" stroke="rgba(200,212,255,.13)" stroke-dasharray="2 3"/>`;
+    if (r.nap) s += `<circle cx="${(+x + w / 2).toFixed(2)}" cy="${bot - 6}" r="3.5" fill="#FF4FD8"/>`;
+    s += `<text class="ax" x="${(+x + w / 2).toFixed(2)}" y="${H - 6}" text-anchor="middle">${esc(parseYmd(r.date).toLocaleDateString('en-GB', { weekday: 'narrow' }))}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Your last ${rows.length} nights">${s}</svg>`;
 }

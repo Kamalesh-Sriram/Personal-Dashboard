@@ -1,7 +1,8 @@
 /* Home chart builders: pure strings, no DOM.  npm test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roundTop, duelDial, radarChart, monthDots, weekColumns, periodBars, trendLines } from '../app/js/charts.js';
+import { addDays } from '../app/js/util.js';
+import { roundTop, duelDial, radarChart, monthDots, weekColumns, periodBars, trendLines, nightChart } from '../app/js/charts.js';
 
 const dial = (o = {}) => duelDial({ you: 80, shadow: 100, pace: 60, dayFrac: 0.5, ...o });
 const lit = s => (s.match(/class="gt"[^>]*>(.*?)<\/g>/)[1].match(/<line/g) || []).length;
@@ -143,4 +144,15 @@ test('trendLines draws one path per series and an empty sentence with too few po
   const s = trendLines([{ name: 'Health', values: [3, 4, null, 5] }, { name: 'Sleep', values: [2, 2, 3, 3] }], { keys: ['2026-W48', '2026-W49', '2026-W50', '2026-W51'] });
   assert.equal((s.match(/<path d="M[^>]*data-n="/g) || []).length, 2);
   assert.match(trendLines([{ name: 'Health', values: [3, null] }], { keys: ['a', 'b'] }), /Your trend appears after two weeks of ratings\./);
+});
+
+test('nightChart: one bar per logged night, a dashed outline per missing one, one nap dot', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ({ date: addDays('2026-12-03', i), bed: i === 3 || i === 9 ? null : 700 + i, up: i === 3 || i === 9 ? null : 1140, hrs: 7, good: i % 2 === 0, nap: i === 5 }));
+  const svg = nightChart(rows, { target: 645, wake: 1140, h24: true });
+  assert.equal((svg.match(/class="nb"/g) || []).length, 12);
+  assert.match(svg, /22:45 plan/); assert.match(svg, /07:00 wake/);
+  assert.equal((svg.match(/stroke-dasharray="2 3"/g) || []).length, 2);
+  assert.equal((svg.match(/#FF4FD8/g) || []).length, 1);
+  assert.doesNotMatch(svg, /NaN/);
+  assert.match(nightChart(rows.map(r => ({ ...r, bed: r.bed == null ? null : 540 })), { target: 540, wake: 1140 }), />20:00</);
 });

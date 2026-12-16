@@ -5,7 +5,7 @@ import * as E from './engine.js';
 import { today, addDays, fmtClock } from './util.js';
 import { registerActions, toast } from './ui.js';
 import { openSleep } from './flows.js';
-import { openSleepWindow, closeSleepWindows } from './sleep-view.js';
+import { openSleepWindow, openSleepSetup, closeSleepWindows } from './sleep-view.js';
 import * as SC from './sleepcalc.js';
 
 const h24 = () => S().settings.clock24 !== false;
@@ -59,8 +59,8 @@ export function tick(ts = Date.now()) {
 }
 
 registerActions({
-  // until the setup window exists, no plan still opens the window with the target as its figure
-  'sleep.open': () => openSleepWindow(),
+  'sleep.open': () => (S().sleep.plan && S().sleep.plan.on ? openSleepWindow() : openSleepSetup()),
+  'sleep.setup': () => openSleepSetup(),
   'sleep.edit': () => { closeSleepWindows(); openSleep(today()); },
   'sleep.bed': () => { closeSleepWindows(); goToBed(); },
   'sleep.up': () => { closeSleepWindows(); wakeUp(); },

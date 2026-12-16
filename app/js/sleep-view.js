@@ -1,8 +1,10 @@
 /* The Sleep window (tonight's bedtime, the last 14 nights, regularity and debt) and, in task 11, the plan setup window. */
-import { S } from './store.js';
+import { S, save, touch, resyncClock } from './store.js';
 import * as E from './engine.js';
-import { openModal } from './ui.js';
-import { today, addDays, ymd, fmtClock } from './util.js';
+import { openModal, closeModal, runAction, switchHtml, segHtml } from './ui.js';
+import { swHtml, redrawSegs } from './segslide.js';
+import { pushState } from './notify.js';
+import { esc, today, addDays, ymd, fmtClock } from './util.js';
 import { nightChart } from './charts.js';
 import { fieldHtml, setField, wakeField } from './focusfield.js';
 import * as SC from './sleepcalc.js';
@@ -73,4 +75,72 @@ export function openSleepWindow() {
     onClose: () => { clearInterval(timer); win = null; }
   });
   return win;
+}
+
+/** The plan setup window: one window, not a wizard. Every draft value lives in this closure until Start the plan or Save. */
+export function openSleepSetup() {
+  closeSleepWindows();
+  const st0 = S(), cfg0 = st0.settings.sleep, plan0 = st0.sleep.plan && st0.sleep.plan.on ? st0.sleep.plan : null, h = h24();
+  const usual = SC.usualBed(st0.days, ymd(new Date()));
+  const d = { needH: cfg0.needH, stepMin: cfg0.stepMin, wind: cfg0.windDownMin > 0, push: cfg0.push, caf: cfg0.caffeine, keep: false, pick: usual == null, hm: '00:00' };
+  const canPush = pushState() === 'subscribed';
+  const T = () => SC.sleepTargets(S().settings.window, { needH: d.needH });
+  const fromMin = () => (d.pick ? SC.nightMin(d.hm) : usual);
+  const clk = n => SC.clockOf(n, h);
+  const tg = (key, on, label, off = false) => `<div class="tgrow"><span>${label}</span>${switchHtml('ss.' + key, on && !off, `aria-label="${esc(label)}"${off ? ' disabled' : ''}`)}</div>`;
+  const inner = () => {
+    const t = T(), win = S().settings.window, target = clk(t.bed), wake = clk(t.wake);
+    const start = plan0 ? plan0.step : Math.max(fromMin(), t.bed), phrase = SC.etaPhrase(SC.etaDays(start, t.bed, d.stepMin));
+    return `${t.conflict && !d.keep ? `<div class="conf"><p class="conf-t">Your day ends after your bedtime</p>
+        <p>Your focus day runs to <b>${clk(SC.nightMin(win.end))}</b>, but sleeping ${d.needH} hours means bed at <b>${target}</b>.</p>
+        <div class="opts"><button type="button" class="btn primary sm" data-ss="endday">End my day at ${target}</button>${d.needH > 7 ? '<button type="button" class="btn sm" data-ss="seven">Plan for 7 hours</button>' : ''}<button type="button" class="btn ghost sm" data-ss="keep">Keep both</button></div></div>` : ''}
+      <div class="q"><p>How much sleep do you need?</p><div class="ctl"><div class="stepper"><button type="button" data-ss="less" aria-label="Less">-</button><b>${d.needH}h</b><button type="button" data-ss="more" aria-label="More">+</button></div></div></div>
+      <div class="q"><p>Your day starts at <b>${wake}</b>, so you wake at <b>${wake}</b>. That puts your bed at <b>${target}</b>.</p><div class="ctl"><button type="button" class="edit" data-ss="days">Change your day hours</button></div></div>
+      ${plan0 ? '' : usual != null && !d.pick
+        ? `<div class="q"><p>You usually go to bed at <b>${clk(usual)}</b>. Start from there?</p><div class="ctl"><button type="button" class="btn primary sm" data-ss="usual">Start from ${clk(usual)}</button><button type="button" class="btn sm" data-ss="pick">Pick a time</button></div></div>`
+        : `<div class="q"><p>When do you go to bed most nights?</p><div class="ctl"><input class="input" type="time" name="from" value="${esc(d.hm)}" aria-label="Usual bedtime" style="width:120px"></div></div>`}
+      <div class="q"><p>How fast should it move?</p><div class="ctl">${swHtml(segHtml('ss.pace', [['10', 'Gentle'], ['20', 'Steady'], ['30', 'Fast']], String(d.stepMin)), 'sleep-pace')}</div>
+        <p class="eta">${phrase ? `<b>${d.stepMin} minutes</b> earlier after every three nights on plan. About <b>${phrase}</b> to ${target}.` : `You are already at ${target}.`}</p></div>
+      <div class="q">${tg('wind', d.wind, `Wind-down reminder ${cfg0.windDownMin || 45} minutes before bed`)}${tg('push', d.push, canPush ? 'Notify this device' : 'Notify this device. Turn on notifications in Settings first.', !canPush)}${tg('caf', d.caf, 'Last coffee reminder')}</div>`;
+  };
+  openModal({
+    title: 'Your sleep plan', submit: plan0 ? 'Save' : 'Start the plan',
+    left: plan0 ? '<button type="button" class="btn danger" data-ss="stop">Stop the plan</button>' : '',
+    body: `<div id="ss-dyn">${inner()}</div>`,
+    onMount: el => {
+      el.classList.add('slm', 'slm-set');
+      const dyn = el.querySelector('#ss-dyn'), redraw = () => redrawSegs(dyn, inner());
+      dyn.addEventListener('input', e => { if (e.target.name === 'from') { d.hm = e.target.value || '00:00'; const p = dyn.querySelector('.eta'); if (p) p.outerHTML = inner().match(/<p class="eta">[\s\S]*?<\/p>/)[0]; } });
+      dyn.addEventListener('click', e => {
+        const b = e.target.closest('[data-ss], [data-act^="ss."]'); if (!b || b.disabled) return;
+        const k = b.dataset.ss || b.dataset.act.slice(3);
+        if (k === 'less') d.needH = Math.max(7, d.needH - .5);
+        else if (k === 'more') d.needH = Math.min(9, d.needH + .5);
+        else if (k === 'seven') d.needH = 7;
+        else if (k === 'keep') d.keep = true;
+        else if (k === 'endday') { S().settings.window.end = SC.nightClock(T().bed); E.invalidate(); resyncClock(); save(); }
+        else if (k === 'days') { closeModal(); runAction('nav.go', { tab: 'settings' }); return; }
+        else if (k === 'pick') d.pick = true;
+        else if (k === 'usual') d.pick = false;
+        else if (k === 'pace') d.stepMin = +b.dataset.v;
+        else if (k === 'wind') d.wind = !d.wind;
+        else if (k === 'push') d.push = !d.push;
+        else if (k === 'caf') d.caf = !d.caf;
+        redraw();
+      });
+      el.querySelector('.modal-f .left')?.addEventListener('click', e => {
+        if (!e.target.closest('[data-ss="stop"]')) return;
+        const s = S(); if (s.sleep.plan) s.sleep.plan = touch({ ...s.sleep.plan, on: false });
+        E.invalidate(); save(); closeModal();
+      });
+    },
+    onSubmit: () => {
+      const st = S(), c = st.settings.sleep;
+      Object.assign(c, { needH: d.needH, stepMin: d.stepMin, windDownMin: d.wind ? 45 : 0, push: d.push, caffeine: d.caf });
+      const t = SC.sleepTargets(st.settings.window, c), cur = st.sleep.plan;
+      if (cur && cur.on) st.sleep.plan = touch({ ...cur });
+      else { const from = fromMin(), n = SC.nightOfTs(Date.now()); st.sleep.plan = touch({ on: true, from, step: Math.max(from, t.bed), at: n, moved: n, held: 0, extra: 0, repay: 0, prev: Math.max(from, t.bed), last: 'start' }); }
+      E.invalidate(); save();
+    }
+  });
 }

@@ -5,8 +5,10 @@ import { applyTheme, ACCENTS } from '../theme.js';
 import { icon } from '../icons.js';
 import { esc, today } from '../util.js';
 import { toast } from '../ui.js';
+import { nightClock, sleepTargets } from '../sleepcalc.js';
 import * as Sync from '../sync.js';
 
+const bedLine = (start, end) => `That puts your bed at ${nightClock(sleepTargets({ start: start || '07:00', end: end || '23:00' }, { needH: 8 }).bed)}.`;
 export function startOnboarding(done) {
   const root = document.getElementById('onb-root'), st = S(), s = st.settings;
   let step = 0;
@@ -24,6 +26,7 @@ export function startOnboarding(done) {
       <div class="form-row"><div class="field"><label>Day starts</label><input class="input" type="time" id="onb-start" value="${esc(s.window.start)}"></div>
         <div class="field"><label>Day ends</label><input class="input" type="time" id="onb-end" value="${esc(s.window.end)}"></div>
         <div class="field"><label>Focus hours you aim for</label><input class="input" type="number" id="onb-hours" min="1" max="16" step="0.5" value="${s.targets.hours}"></div></div>
+      <p class="muted" id="onb-bed">${bedLine(s.window.start, s.window.end)}</p>
       <div class="field"><label>Your rival is called</label><input class="input" id="onb-rival" value="${esc(draft.rival)}" maxlength="30">
         <div class="hint">Each morning the rival sets a bar a step ahead of how you have actually been performing. Beat it and the day is a win.</div></div>
       <label class="row"><input type="checkbox" id="onb-starter" ${draft.starter ? 'checked' : ''}> <span>Start me with a few example activities, tags and habits (all editable)</span></label>`
@@ -67,6 +70,8 @@ export function startOnboarding(done) {
     form.addEventListener('submit', e => { e.preventDefault(); capture(); if (step === steps.length - 1) finish(); else { step++; render(); } });
     const back = root.querySelector('#onb-back');
     if (back) back.addEventListener('click', () => { capture(); step--; render(); });
+    const bedEl = root.querySelector('#onb-bed');
+    if (bedEl) form.addEventListener('input', () => { bedEl.textContent = bedLine(root.querySelector('#onb-start').value, root.querySelector('#onb-end').value); });
     const ac = root.querySelector('#onb-accent');
     if (ac) ac.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; s.accent = b.dataset.c; applyTheme(); render(); });
     const first = root.querySelector('#onb-name');

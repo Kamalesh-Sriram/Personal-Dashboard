@@ -2,7 +2,21 @@
 
 Each entry may end with an **After updating** line: something to do once, after your copy has the new version.
 
-## Unreleased (product)
+## 6.0.0
+
+**After updating:** open the app once on every device (phone and computer) and reload it, before using any of them for a while. A device still running the old version can overwrite the newer sleep, Pomodoro and review settings, this week's review answers and a signed campaign when it syncs.
+
+### Added
+
+- **Quick notes:** a chip below the top bar opens a pad for notes that sync between devices and show in the Review window.
+- **Review rebuilt:** the day, week and half-year reviews are asked one question at a time by the orb, or as one form. The day review now asks for mood, energy and three good things in place of "What went right"; older entries still read back.
+- **Sleep plan and habit groups:** a bedtime plan with a wind-down, and habits grouped into Morning, Evening, Before bed and Unscheduled. These replace the Done today, Frozen today and Not due sections on the Habits tab.
+- **Campaigns you sign:** a campaign is now a set of rules you sign for a fixed number of days, with slips, easing, force majeure days and a record at the end.
+
+### Changed
+
+- Light theme is gone; the dashboard is dark only.
+- New dashboards start with a Reminder column and the columns named 48 hours and A week. Your own columns are left as they are.
 
 ### Added
 

@@ -11,7 +11,7 @@
 
    It never caches the Netlify functions, and never touches other origins.
    ══════════════════════════════════════════════════════════════════════ */
-const CACHE = 'hq-v5';
+const CACHE = 'hq-v6';
 const SHELL = ['./', 'css/tokens.css', 'css/app.css', 'css/views.css', 'js/boot-theme.js', 'js/main.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', event => {

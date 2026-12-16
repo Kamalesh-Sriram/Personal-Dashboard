@@ -132,7 +132,7 @@ export function sleepState(st, ts) {
   const bedAt = (st.sleep && st.sleep.now && st.sleep.now.at) || null;
   return { T, night: nightOfTs(ts), tonight: tonightBed(plan, T), plan, inBed: !!bedAt, bedAt, forgot: !!bedAt && ts - bedAt > 16 * 3600000 };
 }
-const clockOf = (n, h24) => fmtMinOfDay((n + 720) % 1440, h24);
+export const clockOf = (n, h24) => fmtMinOfDay((n + 720) % 1440, h24);
 export function routineNames(names) {
   return names.map(n => {
     n = String(n).trim().replace(/\.$/, '');

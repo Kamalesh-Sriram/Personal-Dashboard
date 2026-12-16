@@ -5,6 +5,7 @@ import * as E from './engine.js';
 import { today, addDays, fmtClock } from './util.js';
 import { registerActions, toast } from './ui.js';
 import { openSleep } from './flows.js';
+import { openSleepWindow, closeSleepWindows } from './sleep-view.js';
 import * as SC from './sleepcalc.js';
 
 const h24 = () => S().settings.clock24 !== false;
@@ -58,13 +59,16 @@ export function tick(ts = Date.now()) {
 }
 
 registerActions({
-  'sleep.open': () => openSleep(),
-  'sleep.bed': goToBed,
-  'sleep.up': wakeUp,
+  // until the setup window exists, no plan still opens the window with the target as its figure
+  'sleep.open': () => openSleepWindow(),
+  'sleep.edit': () => { closeSleepWindows(); openSleep(today()); },
+  'sleep.bed': () => { closeSleepWindows(); goToBed(); },
+  'sleep.up': () => { closeSleepWindows(); wakeUp(); },
   'sleep.forgotYes': () => {
+    closeSleepWindows();
     const at = S().sleep.now && S().sleep.now.at; if (!at) return;
     clearStamp(); save();
     openSleep(SC.nightOfTs(at), { start: fmtClock(at), end: S().settings.window.start });
   },
-  'sleep.forgotNo': () => { clearStamp(); save(); }
+  'sleep.forgotNo': () => { closeSleepWindows(); clearStamp(); save(); }
 });

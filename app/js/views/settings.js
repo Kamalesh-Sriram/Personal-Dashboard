@@ -475,7 +475,7 @@ registerActions({
   'set.tabMove': d => { const o = set().tabs.order, i = o.indexOf(d.tab), j = i + +d.d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; save(); },
   'set.tabShow': d => { const h = set().tabs.hidden, i = h.indexOf(d.tab); if (i >= 0) h.splice(i, 1); else h.push(d.tab); save(); },
   'set.xpReset': () => { set().xp = { ...DEFAULT_XP }; E.invalidate(); save(); },
-  'set.ratings': (d, e, el) => { const list = el.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 10); if (list.length) { set().ratings = list; save(); } },
+  'set.ratings': (d, e, el) => { const list = el.value.split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('_')).slice(0, 10); if (list.length) { set().ratings = list; save(); } },
   'set.rank': (d, e, el) => {
     const r = set().ranks[+d.i]; if (!r) return;
     if (d.k === 'color') r.color = safeColor(el.value, r.color); else if (d.k === 'name') r.name = el.value.trim() || r.name; else r.lv = clamp(parseInt(el.value) || 1, 1, 100);

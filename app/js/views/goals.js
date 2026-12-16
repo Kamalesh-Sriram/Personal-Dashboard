@@ -13,15 +13,7 @@ import { RIM_MS } from './home.js';
 
 const COLORS = ['#E0B25A', '#F2793A', '#F26D63', '#EE5D8C', '#8B7CF6', '#6FB1F0', '#2BC4E0', '#56CFB2', '#5FCB8B', '#9AA0A8'];
 
-export function goalUnits(g) {
-  let tot = 0, done = 0;
-  (g.milestones || []).forEach(m => {
-    const ts = m.tasks || [];
-    if (ts.length) ts.forEach(t => { tot++; if (t.done) done++; });
-    else { tot++; if (m.done) done++; }
-  });
-  return { tot, done, pct: tot ? Math.round(done / tot * 100) : 0 };
-}
+const goalUnits = E.goalUnits;
 const msDone = m => ((m.tasks || []).length ? m.tasks.every(t => t.done) : !!m.done);
 const find = d => {
   const g = S().goals.find(x => x.id === d.goal), m = g && (g.milestones || []).find(x => x.id === d.ms), t = m && (m.tasks || []).find(x => x.id === d.task);

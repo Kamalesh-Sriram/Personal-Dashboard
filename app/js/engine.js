@@ -757,6 +757,19 @@ export function sweepBonus(date) {
 /** The four things worth writing down each day. Paid for being logged,
  *  never for the value entered: the reward is for evidence, not a high
  *  self-rating. */
+/** Anything written for the day review counts: what went right, wrong, the fix, or three good things. */
+export const hasJournal = e => !!(e && [e.w, e.l, e.f, e.g].some(v => String(v || '').trim()));
+
+export function goalUnits(g) {
+  let tot = 0, done = 0;
+  (g.milestones || []).forEach(m => {
+    const ts = m.tasks || [];
+    if (ts.length) ts.forEach(t => { tot++; if (t.done) done++; });
+    else { tot++; if (m.done) done++; }
+  });
+  return { tot, done, pct: tot ? Math.round(done / tot * 100) : 0 };
+}
+
 export function logbook(date) {
   const st = S(), day = st.days[date] || {}, j = st.journal[date] || {};
   // only deep work is rated for focus; a meal or admin has no focus score to give
@@ -765,7 +778,7 @@ export function logbook(date) {
     sleep: !!(day.sleep && day.sleep.hrs > 0),
     rated: real.length > 0 && real.every(({ s }) => s.eff != null),
     efficacy: day.efficacy != null,
-    journal: !!(j.w || j.l || j.f)
+    journal: hasJournal(j)
   };
   const count = Object.values(items).filter(Boolean).length;
   return { ...items, count, complete: count === 4, unrated: real.filter(({ s }) => s.eff == null).length };

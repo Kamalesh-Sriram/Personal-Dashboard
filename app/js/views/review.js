@@ -37,7 +37,7 @@ function halfHtml() {
 }
 
 /* ── a journal entry, opened to read ── */
-const journalDays = () => Object.keys(S().journal).filter(d => { const e = S().journal[d]; return e && (e.w || e.l || e.f); }).sort();
+const journalDays = () => Object.keys(S().journal).filter(d => { const e = S().journal[d]; return E.hasJournal(e); }).sort();
 function openEntry(date) {
   const st = S(), e = st.journal[date] || {}, v = st.game.days[date], all = journalDays(), i = all.indexOf(date);
   const older = i > 0 ? all[i - 1] : null, newer = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
@@ -95,7 +95,7 @@ function reportText() {
     `Level ${lv.level}, ${lv.rank.cur.name} (${lv.xp} level XP in total)`, '',
     'Self-ratings (1-5): ' + (st.settings.ratings.map(c => `${c} ${r[c] || '-'}`).join(', ')), ''
   ];
-  w.days.forEach(d => { const j = st.journal[d]; if (j && (j.w || j.l || j.f)) lines.push(`${fmtDate(d)}: right: ${j.w || '-'} | wrong: ${j.l || '-'} | fix: ${j.f || '-'}`); });
+  w.days.forEach(d => { const j = st.journal[d]; if (E.hasJournal(j)) lines.push(`${fmtDate(d)}: right: ${j.w || '-'} | wrong: ${j.l || '-'} | fix: ${j.f || '-'}`); });
   if (r._note) lines.push('', 'Pushed / re-plan: ' + r._note);
   return lines.join('\n');
 }
@@ -124,7 +124,7 @@ function ratingsHtml() {
 }
 function journalHtml() {
   const st = S(), date = ui.journalDate || today(), j = st.journal[date] || {}, q = ui.journalQuery.toLowerCase();
-  const entries = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return e && (e.w || e.l || e.f); }).sort().reverse()
+  const entries = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return E.hasJournal(e); }).sort().reverse()
     .filter(d => !q || JSON.stringify(st.journal[d]).toLowerCase().includes(q));
   return `<section class="card"><div class="card-h"><span class="eyebrow">Journal</span>
       <input class="input" type="date" value="${date}" max="${today()}" data-change="journal.date" style="width:auto" aria-label="Entry date"></div>
@@ -214,7 +214,7 @@ registerActions({
   },
   'journal.search': (d, e, el) => { ui.journalQuery = el.value; refresh(); },
   'journal.export': () => {
-    const st = S(), days = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return e && (e.w || e.l || e.f); }).sort();
+    const st = S(), days = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return E.hasJournal(e); }).sort();
     if (!days.length) { toast('Nothing to export yet'); return; }
     const md = `# Journal: ${st.profile.name || 'Dashboard'}\n\n` + days.map(d => { const e = st.journal[d], v = st.game.days[d];
       return `## ${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${v ? `: ${v.v === 'W' ? 'won' : v.v === 'L' ? 'lost' : 'rest'}, ${v.x} XP` : ''}\n\n` +

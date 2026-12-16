@@ -788,3 +788,26 @@ test('merge: a moved activity keeps its kind and order from the newer copy', () 
   assert.equal(got.weight, 'upkeep');
   assert.equal(got.order, 3);
 });
+
+test('three good things count for the logbook journal; mood alone does not', () => {
+  fresh(st => { st.journal[T] = { g: 'Sun, a call, the gym' }; st.journal[Y] = { m: 4, e: 3 }; });
+  assert.equal(E.logbook(T).journal, true);
+  assert.equal(E.logbook(Y).journal, false);
+  assert.equal(E.hasJournal({ w: '', l: ' x' }), true);
+  assert.equal(E.hasJournal(undefined), false);
+});
+test('two devices answering different parts of the same week keep both', () => {
+  const a = deepClone(defaultState()), b = deepClone(defaultState());
+  a.weekRatings['2026-W51'] = { _w: 'Shipped it', Health: 4 }; a._rev = 5;
+  b.weekRatings['2026-W51'] = { _one: 'Phone pass', Health: 2 }; b._rev = 4;
+  const m = mergeStates(a, b);
+  assert.deepEqual(m.weekRatings['2026-W51'], { _w: 'Shipped it', _one: 'Phone pass', Health: 4 });
+});
+test('review settings default in for an old backup', () => {
+  const old = deepClone(defaultState()); delete old.settings.review;
+  const st = normalize(old);
+  assert.deepEqual(st.settings.review, { weekDay: 0, weekAt: '18:00', island: true });
+});
+test('goalUnits counts tasks, or the milestone itself when it has none', () => {
+  assert.deepEqual(E.goalUnits({ milestones: [{ tasks: [{ done: true }, { done: false }] }, { done: true }] }), { tot: 3, done: 2, pct: 67 });
+});

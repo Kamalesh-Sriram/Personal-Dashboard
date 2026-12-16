@@ -114,6 +114,7 @@ export function defaultSettings() {
     focus: { mode: 'open', preset: 'classic', focus: 25, brk: 5, longBrk: 15, every: 4, ladder: { on: false, steps: [50, 40, 30, 20, 10], brk: 10, longBrk: 20 }, grace: 2, keepScreenOn: false },   // Lock in (open) or Pomodoro; see pomocalc.js
     breakCheck: 'always',       // challenge a break before it starts: always | campaign | off
     xp: { ...DEFAULT_XP },
+    review: { weekDay: 0, weekAt: '18:00', island: true },   // the weekly review: day (0 Sunday), time, and whether the orb offers reviews
     ratings: ['Morning routine', 'Deep work', 'Health', 'Sleep quality', 'Relationships']
   };
 }
@@ -138,8 +139,8 @@ export function defaultState() {
     finance: { cats: deepClone(DEFAULT_CATS), rules: [] },   // the transactions themselves are not in this document (see fin.js)
     subs: [],
     days: {},          // date -> { sleep:{start,end,hrs}, efficacy, emojis:[], rest, goals:[{t,done}], tasksArchived }
-    journal: {},       // date -> { w, l, f, e, sm }
-    weekRatings: {},   // isoWeek -> { category: 1..5 }
+    journal: {},       // date -> { w, l, f, e, sm, m (mood 1..5), g (three good things), fd (1 or 0: did yesterday's fix happen) }
+    weekRatings: {},   // isoWeek -> { category: 1..5, _w, _l, _note, _one, _done ('yes'|'part'|'no', on the week that holds that _one), _wheel: { area: 1..5 }, _gs: { goalId: text } }
     halfReviews: {},   // '2026-H2' -> { ratings: { area: 1..5 }, wins, learn, plan, more, less, next, dir, at }
     game: {
       start: t,                                          // scoreboard start

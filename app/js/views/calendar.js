@@ -62,7 +62,7 @@ function openDay(date) {
       <div><div class="label" style="margin-bottom:8px">Habits done · ${E.habitsDoneOn(date)}/${habits.length}</div>
         <div class="cal-chips">${habits.map(h => `<span class="cal-chip ${h.history[date] === 'done' ? 'on' : ''}">${esc(h.name)}</span>`).join('') || '<span class="tiny dim">No habits due</span>'}</div></div>
       ${byAct.size ? `<div><div class="label" style="margin-bottom:8px">Time</div><div class="row wrap">${[...byAct.entries()].sort((a, b2) => b2[1] - a[1]).map(([a, ms]) => `<span class="pill">${esc(E.label(a))} · ${fmtDur(ms)}</span>`).join('')}</div></div>` : ''}
-      ${j.w || j.l || j.f ? `<div><div class="label" style="margin-bottom:8px">Journal</div><div class="muted small">${j.w ? `<p><b>Right:</b> ${esc(j.w)}</p>` : ''}${j.l ? `<p><b>Wrong:</b> ${esc(j.l)}</p>` : ''}${j.f ? `<p><b>Fix:</b> ${esc(j.f)}</p>` : ''}</div></div>` : ''}
+      ${E.hasJournal(j) ? `<div><div class="label" style="margin-bottom:8px">Journal</div><div class="muted small">${j.w ? `<p><b>Right:</b> ${esc(j.w)}</p>` : ''}${j.g ? `<p><b>Good:</b> ${esc(j.g)}</p>` : ''}${j.l ? `<p><b>Wrong:</b> ${esc(j.l)}</p>` : ''}${j.f ? `<p><b>Fix:</b> ${esc(j.f)}</p>` : ''}</div></div>` : ''}
       <div><div class="label" style="margin-bottom:8px">Marks</div><div id="emo-box">${marksHtml()}</div>
         <div class="emo-add"><input class="input" id="emo-custom" maxlength="4" placeholder="Type or paste an emoji" aria-label="Add a mark to this day"><button type="button" class="btn" id="emo-go">Add</button></div></div>
       <div class="cal-rest"><div><b>Rest day</b><span>${canRest ? `${b.left} of ${b.allowed} rest days left in this 7-day window` : 'Not available for this day'}</span></div>

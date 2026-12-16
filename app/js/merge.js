@@ -171,7 +171,8 @@ export function mergeStates(local, remote, deviceId = '') {
   out.days = mergeMapDeep(p.days, s.days);
   out.notes = pruneNotes(mergeNotes(p.notes, s.notes));
   out.journal = mergeMap(p.journal, s.journal);
-  out.weekRatings = mergeMap(p.weekRatings, s.weekRatings);
+  // field by field, so two devices answering different questions of one week keep both; a cleared answer can come back from the other device
+  out.weekRatings = mergeMapDeep(p.weekRatings, s.weekRatings);
   // a half-year review: the copy written to last wins, whole, so a cleared answer stays cleared
   out.halfReviews = { ...(s.halfReviews || {}) };
   Object.entries(p.halfReviews || {}).forEach(([k, v]) => { const o = out.halfReviews[k]; if (!o || (v.at || 0) >= (o.at || 0)) out.halfReviews[k] = v; });

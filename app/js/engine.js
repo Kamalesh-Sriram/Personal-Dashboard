@@ -10,6 +10,7 @@
    numbers cannot drift between devices because there is nothing to drift.
    ══════════════════════════════════════════════════════════════════════ */
 import { S, save, saveQuiet, touch, tombstone, onChange } from './store.js';
+import * as CC from './campcalc.js';
 import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur, fmtMins } from './util.js';
 
 /* ── constants ── */
@@ -924,13 +925,23 @@ export function repDelta(exec) {
 function settleDay(date) {
   const g = S().game;
   if (g.days[date] || date >= today() || date < g.start) return null;
-  const score = dayScore(date);
+  const score = dayScore(date), camp = campCovers(date) ? g.campaign : null;
   const base = { x: score.total, h: Math.round(focusMsOn(date) / 36000) / 100, tt: ttfbFor(date), cb: Math.max(g.combo[date] || 0, score.combo.longest) };
-  if (isRest(date)) return (g.days[date] = { ...base, v: 'R', s: 0, ex: null, rd: 0 });
+  if (camp && camp.fmUsed && camp.fmUsed[date]) return (g.days[date] = { ...base, v: 'R', s: 0, ex: null, rd: 0, cr: { b: [], c: 0, fm: 1 } });
+  if (isRest(date)) return (g.days[date] = { ...base, v: 'R', s: 0, ex: null, rd: 0, ...(camp ? { cr: { b: [], c: 0 } } : {}) });
   const s = shadowXP(date);
   const missions = S().settings.modules.mission;
   const ex = missions ? execScoreFor(date) : null;
-  return (g.days[date] = { ...base, v: score.total >= s ? 'W' : 'L', s, ex: missions ? (ex ?? 0) : null, nd: missions && ex === null ? 1 : 0, rd: missions ? repDelta(ex) : 0 });
+  const row = { ...base, v: score.total >= s ? 'W' : 'L', s, ex: missions ? (ex ?? 0) : null, nd: missions && ex === null ? 1 : 0, rd: missions ? repDelta(ex) : 0 };
+  if (camp) {
+    const b = CC.judgeDay(campaignRules(date), campaignFacts(date, true)).b, c = CC.slipCost(b);
+    row.cr = { b, c };
+    // a full slip is a loss on the scoreboard whatever the XP; level XP keeps reading the natural verdict (xv)
+    if (c === 1) { if (S().settings.modules.shadow && row.v !== 'L') { row.xv = row.v; row.v = 'L'; } row.rd -= 2; }
+    else if (c === 0.5) row.rd -= 1;
+    else row.rd += 1;
+  }
+  return (g.days[date] = row);
 }
 /** Settle every day from the scoreboard start to yesterday, in order.
  *  A day the app was never opened is still a day that happened. */
@@ -1100,6 +1111,55 @@ export function logFriction() {
 
 /* ══════════════════════ CAMPAIGN ══════════════════════ */
 
+/* ── campaign v2: a signed set of rules, judged each day (campcalc.js has the rules; the spec is campaign-mode-design.md) ── */
+export const isV2 = () => { const c = S().game.campaign; return !!(c.on && c.rules); };
+export const campEnd = (c = S().game.campaign) => addDays(c.start, c.len - 1);
+export const campCovers = date => { const c = S().game.campaign; return !!(c.on && c.rules && date >= c.start && date <= campEnd(c)); };
+/** What the start flow may offer: the target hours the campaign was signed with, and which modules exist. */
+export function campCtx() {
+  const st = S(), c = st.game.campaign;
+  return { hours: Math.max(1, Number((c.on && c.snap && c.snap.hours) || st.settings.targets.hours) || 6), mission: st.settings.modules.mission !== false,
+           habits: st.habits.length > 0, sleep: !!(st.sleep && st.sleep.plan && st.sleep.plan.on) };
+}
+export const campaignRules = (date = today()) => (isV2() ? CC.rulesOn(S().game.campaign, date) : {});
+/** The day's facts the rules read. Manual time counts for the floor, never for starting or the longest block; planned breaks never count against the break rules. */
+export function campaignFacts(date, final = false, now = Date.now()) {
+  const st = S(), c = st.game.campaign, w = winMinutes();
+  const min = ts => minOfDay(ts, date), list = sessionsOn(date);
+  const signedMin = date === c.start && c.pledge && dateOf(c.pledge.at) === date ? min(c.pledge.at) : null;
+  const deep = list.filter(({ a, s }) => isDeep(a) && !s.manual);
+  const esc = list.filter(({ a, s }) => isEscape(a) && !s.plan && !s.manual && (signedMin == null || min(s.start) >= signedMin));
+  const first = (arr, f = () => true) => { const m = arr.filter(f).map(({ s }) => min(s.start)); return m.length ? Math.min(...m) : null; };
+  const m = missionFor(date), due = habitsDue(date), j = st.journal[date];
+  return {
+    now: final ? Infinity : min(now), w0: w.start, wEnd: w.end, final, signedMin,
+    firstDeep: first(deep), firstDeep15: first(deep, ({ s }) => s.dur >= HOLD_MS), firstEscape: first(esc),
+    missionAt: hasMission(date) && m.at ? min(m.at) : null,
+    focusMin: focusMsOn(date) / 60000, longestMin: Math.max(0, ...deep.map(({ s }) => s.dur / 60000)),
+    escapeMin: esc.reduce((n, { s }) => n + s.dur / 60000, 0), folds: (st.game.foldDay || {})[date] || 0,
+    debrief: !!(j && (hasJournal(j) || j.m || j.e)), exec: st.settings.modules.mission ? execScoreFor(date) : null,
+    critDone: !!(m && m.c && m.c.t && m.c.done), crit: c.preset === 'war',
+    habitsPct: due.length ? Math.round(due.filter(h => h.history[date] === 'done').length / due.length * 100) : null,
+    social: socialMinsOn(date)
+  };
+}
+/** One rule's state now, with its number and its sentence. */
+export function ruleStatus(id, date = today(), now = Date.now()) {
+  const rules = campaignRules(date), n = rules[id], f = campaignFacts(date, false, now), c = S().game.campaign;
+  const label = CC.dailyLabel(id, n, { w0: f.w0, h24: S().settings.clock24 !== false, crit: f.crit, goal: f.bedGoal });
+  return { ...CC.ruleState(id, n, f), id, n, label };
+}
+export function campaignToday(now = Date.now()) {
+  const c = S().game.campaign, t = today(), ids = CC.RULES.map(r => r.id).filter(id => id in campaignRules(t) && id !== 'lock');
+  const rows = ids.map(id => ruleStatus(id, t, now));
+  return { day: daysBetween(c.start, t) + 1, len: c.len, rows, held: rows.filter(r => r.state === 'held').length, total: rows.length,
+           cost: CC.slipCost(rows.filter(r => r.state === 'broken').map(r => r.id)) };
+}
+export function campaignStanding() {
+  const g = S().game, c = g.campaign, last = [campEnd(c), addDays(today(), -1)].sort()[0], rows = [];
+  for (let d = c.start; d <= last; d = addDays(d, 1)) if (g.days[d] && g.days[d].cr) rows.push({ date: d, v: g.days[d].v, cr: g.days[d].cr });
+  return CC.standing(rows, c.slips);
+}
 export const campaignDay = () => daysBetween(S().game.campaign.start, today()) + 1;
 export function campaignStats() {
   const g = S().game, sb = scoreboard();
@@ -1108,13 +1168,27 @@ export function campaignStats() {
   const hours = days.reduce((n, d) => n + (g.days[d].h || 0), 0) + focusMsOn(today()) / 3600000;
   return { days: days.length, execAvg: ex.length ? Math.round(avg(ex)) : 0, hours: Math.round(hours * 10) / 10, w: sb.w, l: sb.l };
 }
-/** Starting a campaign restarts the scoreboard from its first day. */
-export function startCampaign({ name, start, len }) {
-  const g = S().game;
-  g.campaign = { ...g.campaign, on: true, name: name || g.campaign.name, start, len: Math.max(1, len || 60) };
-  g.start = start;
+/** Sign a campaign. Returns '' or the reason it was refused. The scoreboard restarts from its first day. */
+export function startCampaign({ preset, rules, len, start, name, pledge }, now = Date.now()) {
+  const st = S(), g = st.game, t = today(), P = CC.PRESETS[preset];
+  if (g.campaign.on) return 'A campaign is already running.';
+  if (!P) return 'Pick how hard this should be.';
+  const bad = CC.validate(rules || {}, campCtx());
+  if (bad) return bad;
+  if (!(len >= 7 && len <= 120)) return 'A campaign runs for 7 to 120 days.';
+  if (start !== t && start !== addDays(t, 1)) return 'A campaign starts today or tomorrow.';
+  const w = winMinutes();
+  if (start === t && minOfDay(now, t) >= w.start + w.total / 3) return 'Today has passed its first third, so the campaign starts tomorrow.';
+  if (!pledge || !String(pledge.text || '').trim() || !String(pledge.ifThen || '').trim()) return 'Write your pledge and your if-then line first.';
+  const x = st.settings;
+  g.campaign = { ...g.campaign, on: true, name: String(name || '').trim().slice(0, 30) || `${P.label} campaign`, start, len, preset, rules: { ...rules },
+    slips: CC.slipsFor(len, preset), fm: P.fm, restCap: P.restCap, red: P.red, fmUsed: {}, eased: [],
+    pledge: { text: String(pledge.text).trim(), ifThen: String(pledge.ifThen).trim(), at: Date.now() },
+    snap: { hours: x.targets.hours, tasks: x.targets.tasks, winStart: x.window.start, winEnd: x.window.end, restPerWeek: x.restPerWeek, lockSecs: x.lockSecs, breakCheck: x.breakCheck, shadow: x.modules.shadow, mission: x.modules.mission } };
+  g.start = start <= t ? start : t;
   invalidate(); save();
   settlePending();
+  return '';
 }
 /** Archive the campaign and return to the owner's own theme. */
 export function concludeCampaign() {
@@ -1333,7 +1407,7 @@ export function levelDay(date, mult = 1) {
     if (cleared && ms.length && ms.every(m => (m.tasks || []).length ? m.tasks.every(t => t.done) : m.done) && !ms.some(m => (m.doneAt || '') > date)) p.milestones += c.goal;
   });
   if (c.task) p.tasks = Math.round(taskUnitsOn(date) * c.task);
-  const v = (st.game.days[date] || {}).v;
+  const dd = st.game.days[date] || {}, v = dd.xv || dd.v;
   p.result = v === 'W' ? c.win : v === 'L' ? -c.loss : 0;
   if (mult !== 1) Object.keys(p).forEach(k => { p[k] = Math.round(p[k] * mult); });
   return { total: Object.values(p).reduce((a, b) => a + b, 0), parts: p };

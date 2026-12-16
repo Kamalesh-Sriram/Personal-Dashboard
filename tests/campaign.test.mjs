@@ -32,3 +32,95 @@ test('a settled campaign day keeps its cost through a merge', () => {
   const l = fresh(st => { st.game.days[Y] = { v: 'L', x: 10, s: 20, cr: { b: ['floor'], c: 1 } }; }), r = deepClone(l); r._rev = 5;
   assert.deepEqual(mergeStates(l, r).game.days[Y].cr, { b: ['floor'], c: 1 });
 });
+
+/* ── judging a day ── window 09:00 to 23:00, target 6 h, missions off so the base reputation is 0 ── */
+const setup = st => { st.settings.window = { start: '09:00', end: '23:00' }; st.settings.modules.mission = false; st.activities.push(activity('work'), activity('brk', 'upkeep', true)); };
+const work = (...a) => S().activities.find(x => x.id === 'work').sessions.push(session(...a));
+const brk = (...a) => S().activities.find(x => x.id === 'brk').sessions.push(session(...a));
+const sign = (from = Y, over = {}) => {
+  const err = E.startCampaign({ preset: 'hard', len: 30, start: addDays(T, 1), name: 'Hard campaign', rules: { start: 30, food: true, floor: 360, breaks: 60, folds: 1, debrief: true, lock: 300 }, pledge: { text: 'I will.', ifThen: 'begin.' }, ...over });
+  const g = S().game; if (g.campaign.rules) { g.campaign.start = from; g.campaign.pledge.at = at(addDays(from, -1), 20); g.start = from; }
+  E.invalidate(); return err;
+};
+const settle = () => { E.invalidate(); E.settlePending(); return S().game.days; };
+
+test('a held day costs nothing and earns reputation; a broken floor forces a loss', () => {
+  fresh(st => { setup(st); st.journal[Y] = { w: 'ok' }; });
+  assert.equal(sign(), ''); work(Y, 9, 10, 15, 30);
+  let d = settle()[Y];
+  assert.deepEqual(d.cr, { b: [], c: 0 }); assert.equal(d.rd, 1);
+  fresh(st => { setup(st); st.journal[Y] = { w: 'ok' }; });
+  sign(); work(Y, 9, 10, 10, 0);
+  d = settle()[Y];
+  assert.deepEqual(d.cr.b, ['floor']); assert.equal(d.cr.c, 1); assert.equal(d.v, 'L'); assert.equal(d.rd, -2);
+});
+test('a forced loss keeps its natural verdict for level XP', () => {
+  fresh(st => { setup(st); st.journal[Y] = { w: 'ok' }; });
+  sign(); work(Y, 9, 10, 10, 0);
+  const d = settle()[Y];
+  assert.equal(d.v, 'L');
+  const natural = d.xv || d.v;
+  assert.equal(E.levelDay(Y).parts.result, natural === 'W' ? S().settings.level.win : -S().settings.level.loss);
+});
+test('manual time counts for the floor but never for the start', () => {
+  fresh(st => { setup(st); st.journal[Y] = { w: 'ok' }; });
+  sign(); work(Y, 9, 5, 15, 30, { manual: true }); work(Y, 11, 0, 11, 20);
+  const b = settle()[Y].cr.b;
+  assert.ok(b.includes('start')); assert.ok(!b.includes('floor'));
+});
+test('breaks ignores planned breaks', () => {
+  fresh(st => { setup(st); st.journal[Y] = { w: 'ok' }; });
+  sign(); work(Y, 9, 10, 15, 30);
+  for (let i = 0; i < 8; i++) brk(Y, 17, i * 20, 17, i * 20 + 10, { plan: 'p1' });
+  const b = settle()[Y].cr.b;
+  assert.ok(!b.includes('breaks') && !b.includes('food'));
+  brk(Y, 18, 0, 19, 30);                               // an unplanned hour and a half does break it
+  S().game.days = {}; assert.ok(settle()[Y].cr.b.includes('breaks'));
+});
+test('force majeure and rest days cost nothing', () => {
+  fresh(setup); sign(); S().game.campaign.fmUsed[Y] = 'ill';
+  let d = settle()[Y]; assert.equal(d.v, 'R'); assert.equal(d.cr.fm, 1); assert.equal(d.rd, 0);
+  fresh(setup); sign(); S().days[Y] = { rest: true };
+  d = settle()[Y]; assert.equal(d.v, 'R'); assert.equal(d.cr.fm, undefined); assert.equal(d.cr.c, 0);
+});
+test('settling twice changes nothing', () => {
+  fresh(setup); sign(addDays(T, -3));
+  const a = deepClone(settle()), rep = E.scoreboard().rep;
+  E.settlePending(); E.invalidate();
+  assert.deepEqual(S().game.days, a); assert.equal(E.scoreboard().rep, rep); assert.equal(Object.keys(a).length, 3);
+});
+test('past-midnight window deadlines sit on the working day', () => {
+  fresh(st => { setup(st); st.settings.window = { start: '10:00', end: '02:00' }; });
+  sign(addDays(T, -2), { rules: { start: 30, floor: 360, debrief: true } });
+  work(addDays(T, -2), 10, 20, 10, 40); work(Y, 24, 30, 25, 0);
+  const d = settle();
+  assert.ok(!d[addDays(T, -2)].cr.b.includes('start')); assert.ok(d[Y].cr.b.includes('start'));
+});
+test('signing for tomorrow keeps today scored', () => {
+  fresh(setup);
+  assert.equal(E.startCampaign({ preset: 'hard', len: 30, start: addDays(T, 1), name: 'x', rules: { start: 30, floor: 360, debrief: true }, pledge: { text: 'a', ifThen: 'b' } }), '');
+  assert.equal(S().game.start, T);
+  assert.equal(E.startCampaign({ preset: 'hard', len: 30, start: addDays(T, 1), rules: {}, pledge: {} }), 'A campaign is already running.');
+});
+test('signing today after the first third is refused; day one skips deadlines that had passed', () => {
+  fresh(setup);
+  const rules = { start: 30, floor: 360, debrief: true };
+  assert.match(E.startCampaign({ preset: 'hard', len: 30, start: T, name: 'x', rules, pledge: { text: 'a', ifThen: 'b' } }, at(T, 15)), /first third/);
+  sign(T); S().game.campaign.pledge.at = at(T, 9, 50); E.invalidate();
+  const r = E.ruleStatus('start', T, at(T, 10));
+  assert.equal(r.state, 'held'); assert.equal(r.skip, true); assert.equal(r.goal, 570);
+});
+test('the start flow refuses bad input', () => {
+  fresh(setup);
+  const ok = { preset: 'hard', len: 30, start: T, name: 'x', rules: { start: 30, floor: 360, debrief: true }, pledge: { text: 'a', ifThen: 'b' } };
+  assert.match(E.startCampaign({ ...ok, len: 3 }), /7 to 120/);
+  assert.match(E.startCampaign({ ...ok, start: addDays(T, 5) }), /today or tomorrow/);
+  assert.match(E.startCampaign({ ...ok, pledge: { text: '', ifThen: 'b' } }), /pledge/);
+  assert.match(E.startCampaign({ ...ok, rules: { start: 30 } }), /at least three rules/);
+  assert.equal(E.isV2(), false);
+});
+test('legacy campaign settles as before', () => {
+  fresh(st => { setup(st); st.game.campaign = { on: true, name: 'War Mode', start: Y, len: 60, no: 1 }; st.game.start = Y; });
+  const d = settle()[Y];
+  assert.ok(d); assert.equal(d.cr, undefined); assert.equal(E.isV2(), false);
+});

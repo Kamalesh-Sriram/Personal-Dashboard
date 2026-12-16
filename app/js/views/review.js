@@ -180,8 +180,8 @@ function recordsHtml() {
     <section class="card"><div class="card-h"><span class="eyebrow">Personal records</span></div><div class="list">
       ${Object.keys(E.RECORD_DEFS).map(k => `<div class="li"><span class="grow muted">${E.RECORD_DEFS[k].label}</span><span style="text-align:right"><b>${rec[k] ? E.fmtRecord(k, rec[k].v) : '-'}</b>${rec[k] && rec[k].d ? `<div class="tiny dim">${fmtD(rec[k].d)}</div>` : ''}</span></div>`).join('')}</div></section>
     <section class="card"><div class="card-h"><span class="eyebrow">Campaign history</span></div>
-      ${st.game.campaigns.length ? `<div class="list">${st.game.campaigns.slice().reverse().map(c => `<div class="li"><div class="grow"><b>${esc(c.name || 'Campaign')} ${String(c.n).padStart(2, '0')}</b>
-          <div class="tiny dim">${fmtD(c.start)} to ${fmtD(c.end)} · ${c.w}-${c.l} · ${c.execAvg}% exec · ${c.hours}h</div></div><span class="pill ${c.verdict === 'Victory' ? 'good' : 'bad'}">${c.verdict}</span></div>`).join('')}</div>`
+      ${st.game.campaigns.length ? `<div class="list">${st.game.campaigns.slice().reverse().map(c => `<div class="li" ${c.outcome ? `data-act="campaign.record" data-n="${c.n}" role="button" tabindex="0" style="cursor:pointer"` : ''}><div class="grow"><b>${esc(c.name || 'Campaign')} ${String(c.n).padStart(2, '0')}</b>
+          <div class="tiny dim">${fmtD(c.start)} to ${fmtD(c.end)} · ${c.outcome ? `${c.held} of ${c.len} days held, ${esc(c.outcome)}` : `${c.w}-${c.l} · ${c.execAvg}% exec`} · ${c.hours}h</div></div><span class="pill ${c.verdict === 'Victory' ? 'good' : 'bad'}">${esc(c.outcome || c.verdict)}</span></div>`).join('')}</div>`
         : `<div class="empty">No campaigns finished yet.${st.game.campaign.on ? '' : '<br><button class="btn sm" data-act="nav.go" data-tab="settings" data-sub="game">Start a campaign</button>'}</div>`}</section>
   </div>`;
 }

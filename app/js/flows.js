@@ -243,6 +243,18 @@ let escTimer = null;
 function escapeChallenge(a) {
   const g = S().game, wk = E.breakWeek(), until = g.notif.holdUntil || 0, holding = until > Date.now();
   const at = ts => fmtClock(ts, S().settings.clock24 !== false);
+  const camp = E.campLive() && (E.foodOpen() || 'folds' in E.campaignRules());
+  if (camp) {
+    // a signed campaign: his own if-then line, the day's folds against the limit, and a five minute start instead of the 15 minute hold
+    const lim = E.campaignRules().folds, say = E.foodOpen() ? (E.say('campaign-escape', E.campaignVars()) || lineText('escape')) : lineText('escape');
+    openModal({
+      title: 'Taking a break already?', cancel: '', say,
+      body: `<div class="esc-meta"><b>${fmtDur(E.focusMsOn(today()))}</b> of focus today</div>`,
+      footer: `${lim !== undefined ? `<span class="esc-fold">Folds today ${(g.foldDay || {})[today()] || 0} of ${lim}</span>` : ''}<button type="button" class="btn ghost" data-act="escape.fold" data-id="${esc(a.id)}">Take the break</button>
+               <button type="button" class="btn primary" data-act="escape.start5" autofocus>Start five minutes</button>`
+    });
+    return;
+  }
   openModal({
     title: holding ? 'Your 15 minutes are not up yet' : 'Taking a break already?', cancel: '', say: lineText('escape'),
     body: `<div class="esc-score" style="--won:${wk.holds + wk.folds ? (wk.holds / (wk.holds + wk.folds) * 100).toFixed(1) : 50}%" title="This week, Monday to Sunday">
@@ -254,6 +266,20 @@ function escapeChallenge(a) {
     footer: `<button type="button" class="btn ghost" data-act="escape.fold" data-id="${esc(a.id)}">Take it anyway</button>
              <button type="button" class="btn primary" data-act="escape.hold" autofocus>${holding ? 'Keep going' : 'Work 15 minutes first'}</button>`
   });
+}
+
+/** Hold the line: 15 minutes of work, then the break is yours. `quiet`: the caller starts the work itself, so no toast. */
+async function holdLine(quiet = false) {
+    closeModal();
+    const g = S().game, now = Date.now();
+    if ((g.notif.holdUntil || 0) > now) { if (!quiet) toast('Good', 'Your break is yours when the 15 minutes are up.', { kind: 'good', ms: 4000 }); return; }
+    g.holds++; E.breakWeek().holds++; g.notif.holdUntil = now + E.HOLD_MS; save();
+    // the follow-up arrives at the right time even with the app closed; while open, the page says it too
+    const title = '15 minutes done', body = 'Take your break now if you still want it.';
+    const pushed = await pushEvent(`hold:${now}`, title, body, { tag: 'hq-break', at: now + E.HOLD_MS });
+    clearTimeout(escTimer);
+    escTimer = setTimeout(() => (pushed ? toast(title, body, { kind: 'good', ms: 11000 }) : notify(title, body, { kind: 'good', tag: 'hq-break' })), E.HOLD_MS);
+    if (!quiet) toast('Good call', 'Do 15 minutes of work, then the break is yours.', { kind: 'good', ms: 5000 });
 }
 
 /* ══════════════════════ REST DAY ══════════════════════ */
@@ -412,23 +438,14 @@ registerActions({
   'brief.open': openBrief,
   'channel.toggle': (d, e, el) => toggleChannel(el, shadowName()),
   'mission.toggle': d => { toggleObjective(d.path); refreshDebrief(); },
-  'escape.hold': async () => {
-    closeModal();
-    const g = S().game, now = Date.now();
-    if ((g.notif.holdUntil || 0) > now) { toast('Good', 'Your break is yours when the 15 minutes are up.', { kind: 'good', ms: 4000 }); return; }
-    g.holds++; E.breakWeek().holds++; g.notif.holdUntil = now + E.HOLD_MS; save();
-    // the follow-up arrives at the right time even with the app closed; while open, the page says it too
-    const title = '15 minutes done', body = 'Take your break now if you still want it.';
-    const pushed = await pushEvent(`hold:${now}`, title, body, { tag: 'hq-break', at: now + E.HOLD_MS });
-    clearTimeout(escTimer);
-    escTimer = setTimeout(() => (pushed ? toast(title, body, { kind: 'good', ms: 11000 }) : notify(title, body, { kind: 'good', tag: 'hq-break' })), E.HOLD_MS);
-    toast('Good call', 'Do 15 minutes of work, then the break is yours.', { kind: 'good', ms: 5000 });
-  },
+  'escape.hold': async () => holdLine(),
+  'escape.start5': async () => { await holdLine(true); lockIn(); },
   'escape.fold': d => {
     closeModal(); E.addFold(); save();
     E.logFriction();
     E.startActivity(d.id);
-    toast('Break started', 'Your combo has been reset.', { ms: 5000 });
+    const cf = E.campLive() && 'folds' in E.campaignRules();
+    toast('Break started', cf ? E.voice('campaign-fold', E.campaignVars()) || 'Your combo has been reset.' : 'Your combo has been reset.', { ms: cf ? 8000 : 5000 });
   },
   'rest.toggle': d => toggleRest(d.date || today()),
   'log.sleep': d => openSleep(d.date || today()),

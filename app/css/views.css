@@ -1802,3 +1802,23 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .cmp.cz .cmp-rule.end { border-top: 1px solid var(--line); }
 .cw .modal-f, .cz .modal-f { padding-top: 14px; }
 @media (max-width: 760px) { .cmp-r { grid-template-columns: minmax(0, 1fr) 76px 84px; gap: 10px; } }
+
+/* the break challenge in a campaign, and the record */
+.esc-fold { margin-right: auto; align-self: center; font: 400 12px var(--font-mono); color: var(--text-3); }
+.modal.cmp.rec { width: min(640px, 100%); }
+.cmp-hbs { margin-top: 18px; }
+.cmp-hb { display: grid; grid-template-columns: 200px minmax(0, 1fr) 48px; gap: 14px; align-items: center; margin-top: 9px; font-size: 13px; color: var(--text-2); }
+.cmp-hbar { height: 8px; border-radius: 2px; background: rgb(255 255 255 / .05); overflow: hidden; }
+.cmp-hbar i { display: block; height: 100%; background: linear-gradient(90deg, transparent, var(--c)); transform-origin: left; animation: cmp-growx .8s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 40ms) both; }
+@keyframes cmp-growx { from { transform: scaleX(0); } }
+:root[data-motion="off"] .cmp-hbar i { animation: none; }
+.cmp-hb b { font: 500 12px var(--font-mono); text-align: right; color: var(--text); }
+.cmp-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.cmp-tiles > div { display: grid; gap: 3px; }
+.cmp-tiles b { font: 600 17px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.cmp-tiles span { font: 12px var(--font-sans); color: var(--text-3); }
+.cmp-notes { margin-top: 16px; font: 12px/1.6 var(--font-mono); color: var(--text-2); }
+.cmp-notes p { margin: 0; }
+.cmp-pledge { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.cmp-pledge span { display: block; margin-top: 4px; font: 12px var(--font-mono); color: var(--text-3); }
+@media (max-width: 760px) { .cmp-hb { grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 8px; } .cmp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

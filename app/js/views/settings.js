@@ -384,6 +384,7 @@ function importV4() {
 }
 
 async function concludeCampaign() {
+  if (S().game.campaign.rules) { runAction('campaign.end'); return; }
   const s = E.campaignStats(), c = S().game.campaign;
   if (!(await confirmDialog({ title: `Conclude ${c.name}?`, ok: 'Conclude', body: `${s.w}-${s.l} over ${s.days} scored days · ${s.execAvg}% execution · ${s.hours}h focused. It is archived under Review, the red theme lifts, and a fresh scoreboard starts today.` }))) return;
   const verdict = E.concludeCampaign();

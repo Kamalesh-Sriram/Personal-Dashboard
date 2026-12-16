@@ -236,3 +236,9 @@ test('settings writes to locked paths are refused while signed', () => {
   fresh(st => { setup(st); st.game.campaign = { on: true, name: 'War Mode', start: Y, len: 60, no: 1 }; });
   assert.equal(E.campaignRed(), true); assert.equal(E.lockedPath('settings.window.start'), false);
 });
+
+test('the escape line reads the if-then back', () => {
+  fresh(st => { setup(st); st.settings.shadow.voice = 'cold'; });
+  sign(addDays(T, -3), { pledge: { text: 'I will.', ifThen: 'stand up, drink water, and begin with five minutes' } });
+  assert.equal(E.say('campaign-escape', E.campaignVars()), 'You asked for a break before your first block. You wrote that when you feel hungry or tired you would stand up, drink water, and begin with five minutes. Begin now.');
+});

@@ -3,11 +3,11 @@
 import { S } from './store.js';
 import * as E from './engine.js';
 import * as CC from './campcalc.js';
-import { openModal, registerActions, runAction, switchHtml, segHtml, toast, retype } from './ui.js';
+import { openModal, registerActions, runAction, switchHtml, segHtml, toast, retype, confirmDialog } from './ui.js';
 import { swHtml, redrawSegs } from './segslide.js';
 import * as Orb from './orb.js';
 import * as fx from './fx.js';
-import { esc, today, addDays, fmtDate, fmtMinOfDay, clamp } from './util.js';
+import { esc, today, addDays, fmtDate, fmtMinOfDay, clamp, dateOf, daysBetween } from './util.js';
 
 const h24 = () => S().settings.clock24 !== false;
 const long = d => fmtDate(d, { day: 'numeric', month: 'long' });
@@ -299,3 +299,40 @@ registerActions({
   'cmp.end': () => { if (ez) { ez.end = !ez.end; paintEz(); } },
   'cmp.fmday': d => { if (fmPick) fmPick(d.v); }
 });
+
+/* ══════════════════════ CONCLUDING AND THE RECORD ══════════════════════ */
+async function conclude() {
+  const c = S().game.campaign;
+  if (!c.rules) { runAction('campaign.conclude'); return; }
+  const st = E.campaignStanding();
+  if (!(await confirmDialog({ title: `Conclude ${c.name}?`, ok: 'Conclude', body: `${st.held} of ${c.len} days held, ${Math.round(st.used * 10) / 10} of ${c.slips} slips used. It goes to Review and your own theme returns.` }))) return;
+  if (cw) cw.close();
+  E.concludeCampaign();
+  const g = S().game; openRecord(g.campaigns[g.campaigns.length - 1].n);
+}
+function openRecord(n) {
+  const e = S().game.campaigns.find(x => x.n === n && x.outcome); if (!e) return;
+  const title = E.cueLine('campaign-end', E.campaignEndVars(e));
+  const ids = CC.RULES.map(r => r.id).filter(id => e.byRule && e.byRule[id]);
+  const w0 = E.winMinutes().start, bars = ids.map((id, i) => {
+    const r = e.byRule[id], pct = r.n ? Math.round(r.held / r.n * 100) : 0, lbl = CC.dailyLabel(id, e.rules[id], { w0, h24: h24(), crit: e.preset === 'war' });
+    return `<div class="cmp-hb"><span>${esc(lbl)}</span><span class="cmp-hbar"><i style="--c:${pct < 70 ? 'var(--bad)' : 'var(--good)'};width:${pct}%;--i:${i}"></i></span><b>${pct}%</b></div>`;
+  }).join('');
+  const tile = (k, v) => `<div><b>${v}</b><span>${k}</span></div>`;
+  const fm = Object.keys(e.fmUsed || {}).sort().map(d => `<p>${esc(fmtDate(d))}: ${esc(e.fmUsed[d])}</p>`).join('');
+  const eased = (e.eased || []).map(x => {
+    const day = daysBetween(e.start, dateOf(x.at)) + 1, r = CC.rule(x.id);
+    return `<p>${x.id === 'end' ? `You asked to stand down on day ${day}.` : `${esc(r ? r.pick : x.id)} eased on day ${day}.`}</p>`;
+  }).join('');
+  openModal({
+    title, wide: true, footer: '<button type="button" class="btn primary" data-act="modal.close">Close</button>',
+    body: `<p class="cmp-st">Campaign ${e.n} · ${esc(e.outcome)}</p>
+      <div class="cmp-big"><span class="cmp-figure">${e.held}</span><small>of ${e.len} days held</small></div>
+      <div class="cmp-hbs">${bars}</div>
+      <div class="cmp-tiles">${tile('Locked in', Math.round(e.hours) + 'h')}${tile('Longest run', `${e.best} days`)}${tile('Slips', `${Math.round(e.slips.used * 10) / 10} of ${e.slips.allowed}`)}${tile('Rest', e.rest)}${tile('Force majeure', e.fm)}</div>
+      ${fm || eased ? `<div class="cmp-notes">${fm}${eased}</div>` : ''}
+      <div class="cmp-pledge">${esc(e.pledge.text)}<span>Signed ${esc(long(dateOf(e.pledge.at)))}</span></div>`,
+    onMount: el => el.classList.add('lvm', 'cmp', 'rec')
+  });
+}
+registerActions({ 'campaign.end': conclude, 'campaign.record': d => openRecord(+d.n) });

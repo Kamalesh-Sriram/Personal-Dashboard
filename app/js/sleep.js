@@ -8,6 +8,7 @@ import { openSleep } from './flows.js';
 import { openSleepWindow, openSleepSetup, closeSleepWindows } from './sleep-view.js';
 import * as SC from './sleepcalc.js';
 import { ui } from './bus.js';
+import { notify } from './notify.js';
 
 const h24 = () => S().settings.clock24 !== false;
 const say = (text, opts = {}) => toast('Sleep', text, { ms: 9000, ...opts });
@@ -62,6 +63,21 @@ function cues(ts) {
   }
 }
 
+/** Nap: a planned one (13:00 to 15:00) starts with no challenge and has an alarm; any other goes through the break challenge. */
+function nap() {
+  const cfg = S().settings.sleep, a = E.napActivity(false);
+  if (a && a.isRunning) {
+    const { id, lastStart: start, runPlan } = a;
+    runAction('track.stop');
+    const s = (E.napActivity(false).sessions || []).find(x => x.start === start); if (!s) return;
+    if (runPlan === 'nap' && s.dur > cfg.napMax * 60000) E.splitSession(id, start, start + cfg.napMax * 60000);
+    if (s.dur > 90 * 60000) say('That nap ran past an hour and a half. Was that your night?', { buttons: [{ label: 'Log it as a night', run: () => openSleep(SC.nightOfTs(start), { start: fmtClock(start), end: fmtClock(s.end) }) }] });
+  } else if (SC.napAllowed(Date.now(), cfg)) {
+    E.startActivity(E.napActivity(true).id, { plan: 'nap' });
+    say('Nap started. The alarm is set for 25 minutes.');
+  } else runAction('activity.toggle', { id: E.napActivity(true).id });
+}
+
 /** Housekeeping, every 20 seconds: the plan moves once a night (the first run after noon). */
 export function tick(ts = Date.now()) {
   const st = S(); if (!st.settings.sleep) return;
@@ -78,6 +94,11 @@ export function tick(ts = Date.now()) {
     }
   }
   cues(ts);
+  const na = E.napActivity(false);
+  if (na && na.isRunning && na.runPlan === 'nap' && ts - na.lastStart >= SC.NAP_ALARM_MIN * 60000 && S().game.notif.napAlarm !== na.lastStart) {
+    S().game.notif.napAlarm = na.lastStart; saveQuiet();
+    notify('Nap', SC.NAP_ALARM_BODY, { tag: 'hq-sleep', planned: true, buttons: [{ label: 'Stop the nap', run: () => runAction('sleep.nap') }] });
+  }
   const month = today().slice(0, 7);
   if (SC.manyShortNights(st.days, today()) && st.game.notif.sleepDoc !== month) {
     st.game.notif.sleepDoc = month; saveQuiet();
@@ -89,6 +110,7 @@ registerActions({
   'sleep.open': () => (S().sleep.plan && S().sleep.plan.on ? openSleepWindow() : openSleepSetup()),
   'sleep.setup': () => openSleepSetup(),
   'sleep.edit': () => { closeSleepWindows(); openSleep(today()); },
+  'sleep.nap': () => { closeSleepWindows(); nap(); },
   'sleep.bed': () => { closeSleepWindows(); goToBed(); },
   'sleep.up': () => { closeSleepWindows(); wakeUp(); },
   'sleep.forgotYes': () => {

@@ -839,3 +839,13 @@ test('napActivity: found by id, created on request, fresh id after a tombstone',
   fresh(st => { st.tomb[slug('act', 'Nap')] = Date.now(); });
   assert.notEqual(E.napActivity(true).id, slug('act', 'Nap'));
 });
+
+test('a planned nap that ran long splits at the cap: the first part keeps plan nap, the rest does not', () => {
+  fresh(() => {});
+  const a = E.napActivity(true), start = Date.now() - 3 * 3600000, min = 60000;
+  a.sessions.push({ date: T, start, end: start + 40 * min, dur: 40 * min, plan: 'nap' });
+  assert.equal(E.splitSession(a.id, start, start + 30 * min), true);
+  assert.equal(a.sessions.length, 2);
+  assert.equal(a.sessions[0].plan, 'nap'); assert.equal(a.sessions[0].dur, 30 * min);
+  assert.equal(a.sessions[1].plan, undefined); assert.equal(a.sessions[1].dur, 10 * min);
+});

@@ -10,7 +10,7 @@
                 one actually being used when two copies are merged.
    ══════════════════════════════════════════════════════════════════════ */
 import { today, uid, slug, deepClone, setDayOffset, dayOffsetFor } from './util.js';
-import { mergeStates } from './merge.js';
+import { mergeStates, pruneNotes } from './merge.js';
 import { DEFAULT_CATS } from './fincalc.js';
 
 export const APP_VERSION = '5.7.2';
@@ -129,6 +129,7 @@ export function defaultState() {
     columns: deepClone(DEFAULT_COLUMNS),
     cards,
     tags: [],
+    notes: [],                     // quick notes { id, t, at, ed?, del? }: merge.js mergeNotes
     activities: [],
     habits: [],
     goals: [],
@@ -213,6 +214,7 @@ export function normalize(st) {
   const d = defaultState();
   const fresh = fill(st || {}, d);
   // Maps whose keys are data, not schema, must not be "filled": but they must exist.
+  if (Array.isArray(fresh.notes)) fresh.notes = pruneNotes(fresh.notes);
   fresh.columns.forEach(c => { if (!fresh.cards[c.id]) fresh.cards[c.id] = []; });
   const order = fresh.settings.tabs.order.filter(t => ALL_TABS.includes(t));
   ALL_TABS.forEach(t => { if (!order.includes(t)) order.push(t); });

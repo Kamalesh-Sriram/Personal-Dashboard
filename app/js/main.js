@@ -17,6 +17,7 @@ import { VIEWS, TAB_META } from './views/index.js';
 import { focusOpen, stopAndRate } from './flows.js';
 import { initNotify, nudgeTick, pomoReminderTick, notify, deviceNotify, pushState, enableNotifications, testNotification, pomoRows } from './notify.js';
 import * as Sync from './sync.js';
+import * as Notes from './views/notes.js';
 import { startOnboarding } from './views/onboarding.js';
 import * as fx from './fx.js';
 import { dragging } from './drag.js';
@@ -82,9 +83,9 @@ function renderTop() {
   const syncTitle = { idle: 'Synced', syncing: 'Syncing…', error: 'Sync problem: ' + sy.error, offline: 'Offline: changes are saved on this device', off: 'Sync is off' }[sy.state];
   $('top').innerHTML = `
     <button class="icon-btn menu-btn" data-act="nav.toggle" aria-label="Open menu">${icon('menu')}</button>
-    ${st.settings.modules.rank && st.profile.onboarded ? (() => { const lv = E.levelState();
+    <div class="top-lv">${st.settings.modules.rank && st.profile.onboarded ? (() => { const lv = E.levelState();
       return `<button class="lv-chip" data-act="level.open" style="--rk:${safeColor(lv.rank.cur.color, 'var(--accent)')}" title="Level ${lv.level}, ${esc(lv.rank.cur.name)}: ${lv.level >= E.LEVEL_MAX ? 'the top level' : `${lv.into} of ${lv.need} level XP to the next`}. Press for your stats." aria-label="Level ${lv.level}, ${esc(lv.rank.cur.name)}">
-        <span class="lv-n"><i>LV</i><b id="lv-num">${lv.level}</b></span><span class="lv-r"><span class="lv-name ell">${esc(lv.rank.cur.name)}</span><span class="lv-bar"><i style="width:${lv.pct}%"></i></span></span></button>`; })() : ''}
+        <span class="lv-n"><i>LV</i><b id="lv-num">${lv.level}</b></span><span class="lv-r"><span class="lv-name ell">${esc(lv.rank.cur.name)}</span><span class="lv-bar"><i style="width:${lv.pct}%"></i></span></span></button>`; })() : ''}${st.profile.onboarded ? Notes.chipHtml() : ''}</div>
     <h1 class="top-name">${esc(st.profile.name || 'Dashboard')}</h1>
     <span class="orb-slot"></span>
     <div class="top-meta"><button class="clk-t" id="clock" data-act="clock.toggle" title="${S().settings.clock24 !== false ? 'Switch to the 12-hour clock' : 'Switch to the 24-hour clock'}">${clockText()}</button>
@@ -346,7 +347,7 @@ function openProfile() {
   root.querySelector('#prof-rm')?.addEventListener('click', () => { pic = ''; show(); });
 }
 function shortcutsModal() {
-  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
+  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'Open your notes'], ['C', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
   openModal({ title: 'Keyboard shortcuts', cancel: 'Close', body: `<div class="list">${rows.map(([k, v]) => `<div class="li"><span class="kbd">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>` });
 }
 registerActions({
@@ -381,7 +382,8 @@ document.addEventListener('keydown', e => {
     '0': () => go('settings'),
     o: () => runAction('orb.press'),
     l: () => E.runningActivity() ? runAction('focus.show') : document.querySelector('[data-act="lock.in"]') ? document.querySelector('[data-act="lock.in"]').click() : (go('home')),
-    n: () => VIEWS.board.newCard('today'),
+    n: () => Notes.toggle(),
+    c: () => VIEWS.board.newCard('today'),
     s: () => { if (E.runningActivity()) stopAndRate(); },
     '[': () => document.querySelector('.side-toggle').click(),
     '?': shortcutsModal

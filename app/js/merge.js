@@ -87,6 +87,20 @@ export function mergeCards(pc, sc, tomb, columns) {
   return out;
 }
 
+/** Quick notes: union by id; the later of edit, creation or deletion wins (a tie goes to the deletion). */
+const noteStamp = n => Math.max(n.at || 0, n.ed || 0, n.del || 0);
+export function mergeNotes(a, b) {
+  const out = new Map();
+  [...(b || []), ...(a || [])].forEach(n => {
+    if (!n || n.id == null) return;
+    const mine = out.get(n.id);
+    if (!mine || noteStamp(n) > noteStamp(mine) || (noteStamp(n) === noteStamp(mine) && n.del)) out.set(n.id, n);
+  });
+  return [...out.values()];
+}
+/** Deleted notes keep a tombstone for 30 days so another device cannot bring them back. */
+export const pruneNotes = notes => (notes || []).filter(n => !n.del || n.del > Date.now() - 30 * 86400000);
+
 const mergeMap = (p, s) => ({ ...(s || {}), ...(p || {}) });
 const mergeMapDeep = (p, s) => {
   const out = { ...(s || {}) };
@@ -155,6 +169,7 @@ export function mergeStates(local, remote, deviceId = '') {
   const pf = p.finance || {}, sf = s.finance || {};
   out.finance = { ...sf, ...pf, cats: mergeById(pf.cats, sf.cats, tomb), rules: mergeById(pf.rules, sf.rules, tomb) };
   out.days = mergeMapDeep(p.days, s.days);
+  out.notes = pruneNotes(mergeNotes(p.notes, s.notes));
   out.journal = mergeMap(p.journal, s.journal);
   out.weekRatings = mergeMap(p.weekRatings, s.weekRatings);
   // a half-year review: the copy written to last wins, whole, so a cleared answer stays cleared

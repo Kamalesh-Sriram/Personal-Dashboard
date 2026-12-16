@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { esc, today, addDays, parseYmd, fmtDate, fmtMins, fmtDur, avg, clamp } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { L } from '../flows.js';
+import { renderNotes } from './notes.js';
 
 /** ISO week key, e.g. 2026-W46: ratings are kept per week. */
 function weekKey(date = today()) {
@@ -226,7 +227,7 @@ function recordsHtml() {
 export default {
   render() {
     return `<div class="view-h"><h2>Review</h2></div>${weekHtml()}
-      <div class="grid g2">${ratingsHtml()}${journalHtml()}</div>${halfHtml()}${recordsHtml()}`;
+      <div class="grid g2">${ratingsHtml()}${journalHtml()}</div>${halfHtml()}${recordsHtml()}<div style="margin-top:var(--gap)">${renderNotes()}</div>`;
   },
   mount(root) {
     const f = root.querySelector('form[data-journal]');

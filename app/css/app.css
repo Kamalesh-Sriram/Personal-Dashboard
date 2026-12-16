@@ -787,3 +787,37 @@ html:has(#focus.open) { overflow: hidden; }
 .ss-fly-layer { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
 .ss-fly-layer span { position: fixed; margin: 0; transform-origin: 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; will-change: transform; }
 .ss-fly { opacity: 0; }
+
+/* quick notes: the chip under the Level bar, the pad, and the Review window */
+.top-lv { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.nt-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; font: 600 12px/1 var(--font-sans); color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--accent) 12%, #000); border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); border-radius: 8px; transition: background-color .15s, transform .12s; }
+.nt-chip svg { width: 13px; height: 13px; color: var(--accent); }
+.nt-chip .nt-n { font: 600 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.nt-chip:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .nt-chip:hover { background: color-mix(in srgb, var(--accent) 18%, #000); } }
+.nt-pad { position: fixed; z-index: 60; width: 340px; padding: 16px; border-radius: 14px; transform-origin: 0 0; opacity: 0; transform: scale(.96); pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / .06), transparent 90px), radial-gradient(110% 48px at 50% 100%, color-mix(in srgb, var(--accent) 5%, transparent), transparent), #000;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, rgb(255 255 255 / .04)); border-top-color: color-mix(in srgb, var(--accent) 35%, rgb(255 255 255 / .32));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), inset 0 -1px 0 color-mix(in srgb, var(--accent) 17%, transparent), 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent), var(--glow-low);
+  transition: opacity 180ms cubic-bezier(.22, 1, .36, 1), transform 180ms cubic-bezier(.22, 1, .36, 1); }
+.nt-pad.on { opacity: 1; transform: none; pointer-events: auto; }
+.nt-pad.off { opacity: 0; transform: scale(.96); pointer-events: none; transition-duration: 120ms; }
+:root[data-motion="off"] .nt-pad { transition: none; }
+.nt-pad.nt-sheet { position: static; width: auto; padding: 0; opacity: 1; transform: none; pointer-events: auto; background: none; border: 0; box-shadow: none; }
+.nt-in { display: block; width: 100%; box-sizing: border-box; resize: none; min-height: 52px; padding: 9px 11px; font: 14px/1.4 var(--font-sans); color: var(--text); background: rgb(255 255 255 / .04); border: 1px solid var(--line-2); border-radius: 10px; }
+.nt-in:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.nt-list { margin-top: 10px; }
+.nt-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--line); transition: opacity .16s, transform .16s; }
+.nt-row.gone { opacity: 0; transform: translateX(6px); }
+.nt-t { font: 14px/1.4 var(--font-sans); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nt-card .nt-t { -webkit-line-clamp: unset; display: block; }
+.nt-at { font: 11.5px/1.6 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-3); white-space: nowrap; transition: opacity .12s; }
+.nt-x { position: absolute; right: 0; top: 9px; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; color: var(--text-2); background: #000; border: 1px solid var(--line-2); border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.nt-x svg { width: 12px; height: 12px; }
+@media (hover: hover) and (pointer: fine) { .nt-row:hover .nt-x { opacity: 1; } .nt-row:hover .nt-at { opacity: 0; } }
+@media (hover: none) { .nt-x { position: static; opacity: .7; grid-column: 2; grid-row: 2; justify-self: end; } }
+.nt-all { margin-top: 10px; padding: 4px 0; font: 500 12.5px/1 var(--font-sans); color: var(--text-3); background: none; border: 0; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .nt-all:hover { color: var(--text); } }
+.nt-day h4 { margin: 14px 0 2px; font: 600 13px/1.2 var(--font-sans); color: var(--text-2); }
+.nt-day:first-of-type h4 { margin-top: 0; }

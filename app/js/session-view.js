@@ -205,7 +205,7 @@ const multTone = m => 'focus-mult ' + (m > 1 ? 'tone-good' : m < 1 ? 'tone-bad' 
 const multHtml = card => { const m = E.paceMult(card); return `<span class="${multTone(m)}" id="ss-mult" title="Task XP multiplier if you finish now">${E.fmtMult(m)}</span>`; };
 function nowHtml(e, n) {
   if (!e) return `<div class="ss-now" style="--c:${blkVar(n)}"><div class="grow"><h4>No task picked. Just work.</h4></div></div>`;
-  const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [];
+  const x = entryInfo(e), est = x.card && x.card.est, subs = (x.card && x.card.subs) || [], openSubs = subs.filter(s => !s.done);
   // a milestone shows the tasks under it; ticking the last one finishes the milestone (pomo.done), so the session moves on
   const f = !x.card && E.findGoalTask(e.id), ms = f && f.t === f.m ? f.m.tasks || [] : [];
   const open = ms.filter(t => !t.done);   // the card shows three open steps; the rest are one click away in Browse
@@ -215,7 +215,7 @@ function nowHtml(e, n) {
         <h4>${esc(e.text)}</h4>
         <div class="ss-meta"><span id="ss-spent">${fmtDur(x.ms)}</span></div>
         ${est ? `<div class="focus-pace ss-pace"><span title="Estimated time">${icon('clock')} ${fmtMins(est)}</span>${multHtml(x.card)}</div>` : ''}
-        ${subs.length ? `<div class="ss-steps">${subs.map(s => `<button type="button" class="focus-sub ${s.done ? 'done' : ''}" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq ${s.done ? 'on' : ''}">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}</div>` : ''}
+        ${openSubs.length ? `<div class="ss-steps">${openSubs.slice(0, 3).map(s => `<button type="button" class="focus-sub" data-act="card.subToggle" data-id="${esc(x.card.id)}" data-sub="${esc(s.id)}"><span class="check sq">${icon('check')}</span><span>${esc(s.t)}</span></button>`).join('')}${openSubs.length > 3 ? `<button type="button" class="focus-sub ss-more" data-act="pomo.edit" data-id="${esc(x.card.id)}"><span>${openSubs.length - 3} more steps</span>${icon('right')}</button>` : ''}</div>` : ''}
         ${open.length ? `<div class="ss-steps">${open.slice(0, 3).map(t => `<button type="button" class="focus-sub" data-act="${open.length === 1 ? 'pomo.done' : 'goal.taskToggle'}" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}" data-task="${esc(t.id)}" aria-pressed="false"><span class="check sq">${icon('check')}</span><span>${esc(t.name)}</span></button>`).join('')}${open.length > 3 ? `<button type="button" class="focus-sub ss-more" data-act="pomo.browse" data-goal="${esc(f.g.id)}" data-ms="${esc(f.m.id)}"><span>${open.length - 3} more in Browse</span>${icon('right')}</button>` : ''}</div>` : ''}
       </div>
       <button type="button" class="check ss-tick" data-act="pomo.done" title="Mark as done" aria-label="Mark ${esc(e.text)} as done">${icon('check')}</button>

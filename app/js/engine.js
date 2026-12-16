@@ -39,6 +39,10 @@ export const HABIT_DIFF = {
   medium:  { label: 'Medium',  gain: 25, loss: 8,  days: 45 },
   hard:    { label: 'Hard',    gain: 15, loss: 5,  days: 66 }
 };
+/** When in the day a habit belongs. Missing means Unscheduled. Before bed is the routine the wind-down cue names. */
+export const HABIT_GROUPS = [['morning', 'Morning'], ['evening', 'Evening'], ['bed', 'Before bed'], ['none', 'Unscheduled']];
+export const groupOf = h => (HABIT_GROUPS.some(g => g[0] === h.group) ? h.group : 'none');
+export const groupRank = h => HABIT_GROUPS.findIndex(g => g[0] === groupOf(h));
 export const HABIT_LEVELS = [
   { level: 1, name: 'Starting', min: 0 },
   { level: 2, name: 'Building', min: 200 },
@@ -630,6 +634,8 @@ export function isHabitDueOn(h, date) {
 }
 /** Due on a date, leaving out a habit frozen that day: a frozen habit is asked nothing. */
 export const habitsDue = date => S().habits.filter(h => isHabitDueOn(h, date) && h.history[date] !== 'rest');
+/** The Before bed habits still to do on a date, in list order. */
+export const bedRoutine = date => habitsDue(date).filter(h => groupOf(h) === 'bed' && h.history[date] !== 'done').map(h => h.name);
 /** Frozen for a day with a reason (ill, an emergency): no miss, the streak holds. */
 export const frozenReason = (h, date = today()) => (h.history[date] === 'rest' && h.frozen && h.frozen[date]) || '';
 export function freezeHabit(id, reason, date = today()) {

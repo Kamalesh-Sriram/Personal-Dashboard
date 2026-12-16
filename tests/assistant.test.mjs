@@ -116,3 +116,10 @@ test('a due review is said first, stays until acted on, and waits while a timer 
   assert.equal(msgLifeMs(out[0]), null);
   assert.equal(quiet(out, true).some(m => m.review), true);
 });
+
+test('habits left follow the group order', () => {
+  const st = _setStateForTests(defaultState()); st.profile.onboarded = true;
+  const t = today(), h = (name, group) => ({ id: name, name, emoji: '', difficulty: 'easy', schedule: { type: 'daily' }, color: '#fff', startDate: addDays(t, -3), history: {}, ...(group ? { group } : {}) });
+  st.habits.push(h('Read', 'bed'), h('Walk', 'morning'), h('Water')); E.invalidate();
+  assert.deepEqual(gather().habitsLeft, ['Walk', 'Read', 'Water']);
+});

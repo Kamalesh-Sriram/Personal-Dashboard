@@ -193,13 +193,16 @@ export function starterContent() {
     tag('Health', '#5FCB8B', 'Exercise'),
     tag('Admin', '#A9A8A2', 'Admin')
   ];
-  const hab = (name, emoji, difficulty, color, schedule = { type: 'daily' }) =>
-    ({ id: slug('hab', name), name, emoji, difficulty, color, schedule, startDate: t, history: {} });
+  const hab = (name, difficulty, color, group, notes) =>
+    ({ id: slug('hab', name), name, emoji: '', difficulty, color, schedule: { type: 'daily' }, startDate: t, history: {}, group, ...(notes ? { notes } : {}) });
   const habits = [
-    hab('Up on the first alarm', '', 'easy', '#F0A44B'),
-    hab('Phone-free first hour', '', 'medium', '#5FCB8B'),
-    hab('Move for 20 minutes', '', 'hard', '#F26D63'),
-    hab('Read 10 pages', '', 'easy', '#6FB1F0')
+    hab('Get morning sunlight', 'easy', '#F0A44B', 'morning', '10 minutes outside within an hour of waking.'),
+    hab('Move for 20 minutes', 'medium', '#F26D63', 'morning'),
+    hab('Plan tomorrow', 'easy', '#8B7CF6', 'evening'),
+    hab('Tidy up for 10 minutes', 'easy', '#56CFB2', 'evening'),
+    hab('Screens off an hour before bed', 'medium', '#6FB1F0', 'bed'),
+    hab('Read a book', 'easy', '#2BC4E0', 'bed'),
+    hab('Drink 2 litres of water', 'easy', '#5FCB8B', 'none')
   ];
   return { activities, tags, habits };
 }

@@ -85,7 +85,7 @@ export function gather() {
     today: now,
     task: top ? { id: top.id, text: top.text, deadline: top.deadline || '' } : null,
     late: open.filter(c => c.deadline && c.deadline <= now).map(c => ({ id: c.id, text: c.text, deadline: c.deadline })),
-    habitsLeft: rest ? [] : E.habitsDue(now).filter(h => h.history[now] !== 'done').map(h => h.name),
+    habitsLeft: rest ? [] : E.habitsDue(now).filter(h => h.history[now] !== 'done').sort((a, b) => E.groupRank(a) - E.groupRank(b)).map(h => h.name),
     shadow: sh ? { name: st.settings.labels.shadow || 'The Shadow', gap: E.dayScore(now).total - E.shadowPaceNow() } : null,
     taskXp: st.settings.xp.task,
     review: reviewOffer({ date: now, min: E.nowMinutes() }, fmtClock(Date.now(), st.settings.clock24 !== false))

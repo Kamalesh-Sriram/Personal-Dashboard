@@ -816,3 +816,15 @@ test('review settings default in for an old backup', () => {
 test('goalUnits counts tasks, or the milestone itself when it has none', () => {
   assert.deepEqual(E.goalUnits({ milestones: [{ tasks: [{ done: true }, { done: false }] }, { done: true }] }), { tot: 3, done: 2, pct: 67 });
 });
+
+test('habit groups: missing means Unscheduled; the starter set and the bed routine', async () => {
+  const { starterContent } = await import('../app/js/store.js');
+  assert.equal(E.groupOf({}), 'none'); assert.equal(E.groupOf({ group: 'bed' }), 'bed'); assert.equal(E.groupOf({ group: 'x' }), 'none');
+  const h = starterContent().habits;
+  assert.deepEqual(h.map(x => [x.name, x.group]), [['Get morning sunlight', 'morning'], ['Move for 20 minutes', 'morning'], ['Plan tomorrow', 'evening'], ['Tidy up for 10 minutes', 'evening'], ['Screens off an hour before bed', 'bed'], ['Read a book', 'bed'], ['Drink 2 litres of water', 'none']]);
+  assert.ok(h.every(x => x.id.startsWith('hab')));
+  fresh(st => { st.habits = starterContent().habits; });
+  assert.deepEqual(E.bedRoutine(T), ['Screens off an hour before bed', 'Read a book']);
+  S().habits.find(x => x.name === 'Read a book').history[T] = 'done'; E.invalidate();
+  assert.deepEqual(E.bedRoutine(T), ['Screens off an hour before bed']);
+});

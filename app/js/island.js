@@ -14,7 +14,7 @@ import { icon } from './icons.js';
 import { registerActions, runAction, modalOpen } from './ui.js';
 import * as fx from './fx.js';
 import * as Orb from './orb.js';
-import { messages, msgLifeMs } from './assistant.js';
+import { messages, msgLifeMs, quiet } from './assistant.js';
 import { ui } from './bus.js';
 
 const $ = id => document.getElementById(id);
@@ -65,6 +65,11 @@ export function sync() {
   const w = $('islw'), isl = $('isl');
   if (!w || !isl) return;
   if (onHome()) opened = false;
+  if (running()) {   // a timer started with a task message up or queued: that message is dismissed, quietly
+    if (msg?.card) msg = null;
+    if (held?.card) held = null;
+    msgQ = quiet(msgQ, true);
+  }
   readout();
   Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
   Orb.setAnimated(animates());   // motion can change without the accent changing
@@ -177,14 +182,18 @@ export function place(how = 'keep') {
 }
 
 /* ── what the assistant says ── */
+/** Null when nothing may be said now (every message offers a task while a timer runs). */
 function fresh() {
-  const list = messages();
-  const m = list.length ? list[said++ % list.length] : { text: 'You are all caught up. Nothing needs you right now.', card: null };
-  return { ...m, id: ++msgId };
+  const all = messages();
+  if (!all.length) return { text: 'You are all caught up. Nothing needs you right now.', card: null, id: ++msgId };
+  const list = quiet(all, !!running());
+  if (!list.length) return null;
+  return { ...list[said++ % list.length], id: ++msgId };
 }
 /** `auto`: the message would pop up by itself. Off Home it waits for the orb's click, and the orb pulses once. */
 function say(auto = false) {
   const next = fresh();
+  if (!next) return;
   if (auto && hold()) { msgQ.push(next); if (msgQ.length > MAX_Q) msgQ.shift(); Orb.pulse(); return; }
   if (auto && !onHome()) { held = next; Orb.pulse(); return; }
   msg = next; held = null;
@@ -292,7 +301,8 @@ registerActions({
     if (hold() && queued()) return startPlay();   // a timer runs and items wait: they show first
     if (onHome()) return say();
     if (opened) return collapse();
-    msg = held || msg || fresh(); held = null; opened = true; sync();   // off Home: the latest message drops down
+    const next = held || msg || fresh(); if (!next) return;
+    msg = next; held = null; opened = true; sync();   // off Home: the latest message drops down
   },
   'island.dismiss': dismiss,
   'island.go': () => {

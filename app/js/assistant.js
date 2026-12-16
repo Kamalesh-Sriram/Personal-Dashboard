@@ -15,6 +15,9 @@ const lowerThe = s => s.replace(/^The /, 'the ');
 export const AUTO_CLOSE_MS = 12000;
 export const msgLifeMs = m => (m && !m.card ? AUTO_CLOSE_MS : null);
 
+/** While a timer runs, no message may offer a task (one with a card): the island shows the timer only. */
+export const quiet = (list, timerRunning) => (timerRunning ? list.filter(m => !m.card) : list);
+
 /** One due date, said the way a person would: today, tomorrow, or the day. */
 function dueWords(date, now) {
   if (date === now) return 'today';

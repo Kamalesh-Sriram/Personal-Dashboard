@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { defaultState, _setStateForTests } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { today, addDays } from '../app/js/util.js';
-import { buildMessages, gather } from '../app/js/assistant.js';
+import { buildMessages, gather, quiet } from '../app/js/assistant.js';
 import { springAt, springEase, paletteFrom, env } from '../app/js/orb.js';
 
 const T = '2026-12-14';
@@ -101,4 +101,11 @@ test('msgLifeMs: a message with no Start it button closes itself after 12 s, one
   assert.equal(msgLifeMs({ text: 'You are all caught up.', card: null }), 12000);
   assert.equal(msgLifeMs({ text: 'Your next task is X.', card: 'c1' }), null);
   assert.equal(msgLifeMs(null), null);
+});
+
+test('while a timer runs, messages that offer a task are dropped; the rest stay', () => {
+  const list = [{ text: 'Your next task is X. Want to start on it now?', card: 'c1' }, { text: 'Two habits are left today.', card: null }];
+  assert.deepEqual(quiet(list, true), [list[1]]);
+  assert.equal(quiet(list, false), list);
+  assert.deepEqual(quiet([list[0]], true), []);
 });

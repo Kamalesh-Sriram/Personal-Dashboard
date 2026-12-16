@@ -299,6 +299,15 @@ export function breakActivity(create = false) {
   touch(a); acts.push(a); invalidate(); save();
   return a;
 }
+/** The Nap activity planned naps are logged against: by id, else the first escape named Nap, else (when asked to) a fresh one. */
+export function napActivity(create = false) {
+  const acts = S().activities, id = slug('act', 'Nap');
+  const found = acts.find(x => x.id === id) || acts.find(x => isEscape(x) && x.name === 'Nap');
+  if (found || !create) return found || null;
+  const a = { id: S().tomb[id] ? uid() : id, name: 'Nap', emoji: '', color: '#7C86C8', weight: 'tracked', isEscape: true, isRunning: false, lastStart: 0, sessions: [] };
+  touch(a); acts.push(a); invalidate(); save();
+  return a;
+}
 /** Cut the session starting at `start` in two at `at`. The first half keeps its plan tag, the second
  *  does not (a break that overran stops being planned). A running activity is closed at `at` and
  *  carries on unplanned. */

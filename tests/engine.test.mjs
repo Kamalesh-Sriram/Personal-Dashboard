@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultState, _setStateForTests, S, resyncClock, normalize } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
+import { slug } from '../app/js/util.js';
 import { mergeStates } from '../app/js/merge.js';
 import { today, addDays, parseYmd, ymd, deepClone } from '../app/js/util.js';
 
@@ -827,4 +828,14 @@ test('habit groups: missing means Unscheduled; the starter set and the bed routi
   assert.deepEqual(E.bedRoutine(T), ['Screens off an hour before bed', 'Read a book']);
   S().habits.find(x => x.name === 'Read a book').history[T] = 'done'; E.invalidate();
   assert.deepEqual(E.bedRoutine(T), ['Screens off an hour before bed']);
+});
+
+test('napActivity: found by id, created on request, fresh id after a tombstone', () => {
+  fresh(() => {});
+  assert.equal(E.napActivity(false), null);
+  const a = E.napActivity(true);
+  assert.equal(a.name, 'Nap'); assert.equal(a.id, slug('act', 'Nap')); assert.equal(a.isEscape, true);
+  assert.equal(E.napActivity(true), a); assert.equal(S().activities.filter(x => x.name === 'Nap').length, 1);
+  fresh(st => { st.tomb[slug('act', 'Nap')] = Date.now(); });
+  assert.notEqual(E.napActivity(true).id, slug('act', 'Nap'));
 });

@@ -11,6 +11,7 @@ import { duelDial, monthDots, radarChart, weekColumns } from '../charts.js';
 import { rollHtml, rollIn } from '../roll.js';
 import { L, lockLabel, objectiveRows } from '../flows.js';
 import { makeSortable } from '../drag.js';
+import { phaseNow } from '../sleep.js';
 import { priHtml } from './board.js';
 import * as fx from '../fx.js';
 import { swHtml, wireSegs, adoptSegs, settleSegs } from '../segslide.js';
@@ -194,9 +195,13 @@ function lockHtml() {
 function logbookHtml() {
   const lb = E.logStatus(), day = S().days[today()] || {};
   const item = (ok, label, act, ico, hint, val = '') => `<button class="log ${ok ? 'ok' : ''}" data-act="${act}" title="${esc(hint)}">${icon(ok ? 'check' : ico)}<span>${label}</span>${val ? `<i>${esc(val)}</i>` : ''}</button>`;
-  return `<div class="card-h"><span class="eyebrow wt">Logbook</span></div>
+  const ph = phaseNow();
+  const sleepItem = ph === 'inbed' ? `<button class="log act" data-act="sleep.up">${icon('sun')}<span>I'm up</span></button>`
+    : ph === 'evening' ? `<button class="log act" data-act="sleep.bed">${icon('moon')}<span>Going to bed</span></button>`
+    : item(lb.sleep, 'Sleep', 'sleep.open', 'bed', "Log last night's sleep", lb.sleep && day.sleep && day.sleep.hrs ? day.sleep.hrs + 'h' : '');
+  return `<div class="card-h" data-phase="${ph}"><span class="eyebrow wt">Logbook</span><button class="btn sm ghost" data-act="sleep.open">Sleep</button></div>
     <div class="logbook">
-      ${item(lb.sleep, 'Sleep', 'log.sleep', 'bed', "Log last night's sleep", lb.sleep && day.sleep && day.sleep.hrs ? day.sleep.hrs + 'h' : '')}
+      ${sleepItem}
       ${item(lb.rated, lb.unrated ? `${lb.unrated} to rate` : 'Sessions rated', 'home.rate', 'gauge', 'Rate how focused each deep work session was')}
       ${item(lb.efficacy, 'Efficacy', 'log.efficacy', 'goals', 'Set how much of today you got done', lb.efficacy && day.efficacy != null ? day.efficacy + '%' : '')}
       ${item(lb.journal, 'Debrief', 'debrief.open', 'note', 'Write up the day')}
@@ -217,7 +222,7 @@ function todayBodyHtml() {
   return `<div class="rad-box" data-slot="radar">${radarChart(ms, { id: 'home' })}</div>
     <div class="mets" data-slot="mets">${ms.map(m => {
       const go = m.tab ? { act: 'nav.go', tab: m.tab, to: m.tab === 'board' ? 'Tasks' : m.tab === 'track' ? 'Track' : 'Habits' }
-        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : m.key === 'efficacy' ? { act: 'log.efficacy', to: 'efficacy' } : m.key === 'sleep' ? { act: 'log.sleep', to: 'sleep' } : null;
+        : m.key === 'mission' ? { act: 'brief.open', to: 'the mission' } : m.key === 'level' ? { act: 'level.open', to: 'your level' } : m.key === 'efficacy' ? { act: 'log.efficacy', to: 'efficacy' } : m.key === 'sleep' ? { act: 'sleep.open', to: 'sleep' } : null;
       const label = `${esc(m.label)}: ${esc(m.shown)}`;
       return `<${go ? 'button' : 'div'} class="met"${go ? ` data-act="${go.act}"${go.tab ? ` data-tab="${go.tab}"` : ''} aria-label="${label}. Open ${go.to}"` : ''}>
         <span class="ml">${esc(m.label)}</span><b>${rollHtml('m-' + m.key, m.shown)}</b>${deltaLine(m)}${go ? icon('right') : ''}</${go ? 'button' : 'div'}>`;
@@ -294,7 +299,7 @@ export default {
       <section class="card home-focus" id="home-focus" aria-label="Focus today">${focusHtml()}</section>
       <section class="card home-today" id="home-today" aria-label="Today at a glance">${todayHtml()}</section>
       <div class="home-row">
-        <section class="card" aria-label="Logbook">${logbookHtml()}</section>
+        <section class="card" id="home-log" aria-label="Logbook">${logbookHtml()}</section>
         <section class="card">${weekHtml()}</section>
         <section class="card">${deadlinesHtml()}</section>
       </div>
@@ -338,6 +343,8 @@ export default {
     if (combo) { combo.innerHTML = comboHtml(); combo.classList.toggle('up', E.dayScore(today()).combo.mult > 1); }
     const run = root.querySelector('#home-run'), a = E.runningActivity();
     if (run && a) run.textContent = fmtTimer(Date.now() - a.lastStart);
+    const lg = root.querySelector('#home-log');
+    if (lg && lg.firstElementChild.dataset.phase !== phaseNow()) lg.innerHTML = logbookHtml();   // bed time came round, or he got up
     const ff = root.querySelector('#home-focus .ff');
     if (ff) { const f = focusNow(); setField(ff, f.pct, f.target, !!f.run);
       const v = root.querySelector('#home-focus-v'), fig = focusFig(f); if (v && v.innerHTML !== fig) v.innerHTML = fig;

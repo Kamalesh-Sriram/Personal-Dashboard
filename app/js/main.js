@@ -25,6 +25,7 @@ import { finishLink } from './fin.js';
 import { expireItems } from './shop.js';
 import * as Points from './snapshots.js';
 import * as Pomo from './pomo.js';
+import * as Sleep from './sleep.js';
 import * as Island from './island.js';
 import { redrawSegs, wireSegs } from './segslide.js';
 
@@ -317,6 +318,7 @@ function housekeeping() {
   if (!S().profile.onboarded) return;
   if (ui.day !== today()) { dayStart(); renderAll(); }
   nudgeTick();
+  Sleep.tick();
   E.checkLiveRecords().forEach(b => {
     const def = E.RECORD_DEFS[b.key];
     if (S().settings.notify.records === false) return;

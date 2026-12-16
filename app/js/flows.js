@@ -273,8 +273,9 @@ async function toggleRest(date = today()) {
 }
 
 /* ══════════════════════ LOGBOOK ENTRIES ══════════════════════ */
-function openSleep(date = today()) {
-  const day = S().days[date] || {}, sl = day.sleep || {};
+/** `pre` ({ start, end }) fills the two times instead of the stored ones (a tap that did not look like a night). */
+export function openSleep(date = today(), pre = null) {
+  const day = S().days[date] || {}, sl = pre || day.sleep || {};
   openModal({
     title: `Sleep: night before ${date === today() ? 'today' : fmtDate(date)}`,
     body: `<div class="form-row">

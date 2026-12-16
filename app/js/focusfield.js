@@ -8,7 +8,8 @@ import { motion } from './fx.js';
 import { esc } from './util.js';
 
 /** Markup for one field. `pct` 0..1 of the goal, `goal` in hours, `live` while a timer runs on the day shown. */
-export function fieldHtml(pct, goal, live, label) {
+export function fieldHtml(pct, goal, live, label, { ambient = false } = {}) {
+  if (ambient) return `<div class="ff rvw-ff" data-pct="${Math.max(0, Math.min(1, pct)).toFixed(4)}" data-goal="${goal}" data-live="0" data-ambient="1" aria-hidden="true"><canvas class="ff-cv" aria-hidden="true"></canvas></div>`;
   return `<div class="ff" data-pct="${Math.max(0, Math.min(1, pct)).toFixed(4)}" data-goal="${goal}" data-live="${live ? 1 : 0}" role="img" aria-label="${esc(label)}"><canvas class="ff-cv" aria-hidden="true"></canvas></div>`;
 }
 /** Updates a field in place (no redraw of the markup, so the motion carries on). */
@@ -45,7 +46,9 @@ const clk = { sweep: 0, spark: 0, load: 0 };
 const LAY = 16, STEP = 4.2, FADE = 34;
 
 function draw(cv, t, now) {
-  const box = cv.parentElement, dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  const box = cv.parentElement, amb = box.dataset.ambient === '1';
+  if (amb) t *= .4;                       // the Review window's field runs slow and faint
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
@@ -104,6 +107,7 @@ function draw(cv, t, now) {
     }
   }
   g.globalCompositeOperation = 'source-over';
+  if (amb) return;                       // no hour marks
   // hour marks along the base
   g.font = `10px ${monoFont}`; g.fillStyle = 'rgba(163,172,189,.45)'; g.textAlign = 'center';
   const every = goal > 8 ? 3 : goal > 6 ? 2 : 1;
@@ -117,12 +121,16 @@ function frame(now) {
   const list = all();
   if (!list.length) return;
   const still = motion() === 'off' || document.hidden;
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   if (still) { list.forEach(cv => { cv._wig = cv.parentElement.dataset.live === '1' ? 1 : 0; draw(cv, 0, now); }); return; }
   if (now - drawnAt >= 33) {
     const dt = Math.min(.1, (now - (last || now)) / 1000); last = now; drawnAt = now;
     const wig = list[0]._wig || 0;
     clk.sweep += dt * (.22 + wig * .18); clk.spark += dt * .35; clk.load += dt * .16;
-    list.forEach(cv => draw(cv, now / 1000, now));
+    list.forEach(cv => {
+      if (coarse && cv.parentElement.dataset.ambient === '1') { if (!cv._still) { cv._still = true; draw(cv, 0, now); } return; }   // a still frame on touch screens
+      draw(cv, now / 1000, now);
+    });
   }
   raf = requestAnimationFrame(frame);
 }

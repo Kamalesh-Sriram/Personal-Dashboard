@@ -178,9 +178,9 @@ registerActions({ 'modal.close': () => closeModal() });
 /* the top bar's orb, where it rests (null when hidden) */
 const orbRect = () => { const r = document.querySelector('#orb canvas')?.getBoundingClientRect(); return r && r.width > 0 ? r : null; };
 /* the title and the line type in, one character at a time, on the window's orb. Each line takes at most 700ms; the text stays whole in the DOM for screen readers */
-function typeIn(form) {
+function typeIn(form, sel = '.m-say > h3, .m-say > .m-line') {
   let t = 0, words = 0;
-  form.querySelectorAll('.m-say > h3, .m-say > .m-line').forEach(el => {
+  form.querySelectorAll(sel).forEach(el => {
     const txt = el.textContent, chars = [...txt], gap = Math.min(18, 700 / Math.max(1, chars.length));
     words += txt.split(/\s+/).filter(Boolean).length;
     el.textContent = '';
@@ -188,7 +188,25 @@ function typeIn(form) {
     const vis = document.createElement('span'); vis.setAttribute('aria-hidden', 'true'); el.append(vis);
     chars.forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; vis.append(s); setTimeout(() => s.classList.add('on'), t); t += gap; });
   });
+  form._typeUntil = performance.now() + t;     // retype waits for this, so a new line never types over the title
   return { words, ms: t };
+}
+/** Sets a window's orb line and question (empty hides it), typing them in on the orb when motion is on. A newer call cancels an older one. */
+export function retype(form, { line = '', ask = '' }) {
+  const say = form.querySelector('.m-say'); if (!say) return;
+  const tok = form._typeTok = (form._typeTok || 0) + 1;
+  const ensure = (cls, after) => { let el = say.querySelector('.' + cls); if (!el) { el = document.createElement('p'); el.className = cls; if (after) after.after(el); else say.append(el); } return el; };
+  const lineEl = ensure('m-line', say.querySelector('h3')), askEl = ensure('m-ask', lineEl);
+  const typed = fx.motion() !== 'off' && form.querySelector('.m-orb');
+  const put = () => {
+    if (tok !== form._typeTok) return;
+    [[lineEl, line], [askEl, ask]].forEach(([el, txt]) => { el.hidden = !txt; el.textContent = txt; });
+    if (!typed) return;
+    const t = typeIn(form, '.m-say > .m-line:not([hidden]), .m-say > .m-ask:not([hidden])');
+    if (t.words) Orb.speak(t.words, t.ms / t.words);
+  };
+  const wait = Math.max(0, (form._typeUntil || 0) - performance.now());
+  if (wait > 0 && typed) setTimeout(put, wait); else put();
 }
 
 /** Named form fields → plain object. Checkboxes become booleans. */

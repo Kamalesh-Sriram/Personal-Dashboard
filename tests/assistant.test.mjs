@@ -123,3 +123,7 @@ test('habits left follow the group order', () => {
   st.habits.push(h('Read', 'bed'), h('Walk', 'morning'), h('Water')); E.invalidate();
   assert.deepEqual(gather().habitsLeft, ['Walk', 'Read', 'Water']);
 });
+test('campaign lines come first', () => {
+  const out = buildMessages({ today: '2026-12-16', task: { id: 'c1', text: 'Write', deadline: '' }, late: [], habitsLeft: [], shadow: null, taskXp: 10, campaign: [{ text: 'Day 2 of 30.', card: 'c1' }] });
+  assert.equal(out[0].text, 'Day 2 of 30.'); assert.equal(out[0].card, 'c1');
+});

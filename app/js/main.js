@@ -320,6 +320,7 @@ function housekeeping() {
   if (!S().profile.onboarded) return;
   if (ui.day !== today()) { dayStart(); renderAll(); }
   nudgeTick();
+  const cue = E.campaignCue(); if (cue) Island.speak(cue);
   Sleep.tick();
   E.checkLiveRecords().forEach(b => {
     const def = E.RECORD_DEFS[b.key];

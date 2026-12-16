@@ -32,7 +32,7 @@ function dueWords(date, now) {
  * Returns [{ text, card }] in the order they matter. Empty when nothing applies.
  */
 export function buildMessages(f) {
-  const out = [];
+  const out = (f.campaign || []).map(m => ({ text: m.text, card: m.card || null }));   // the campaign speaks first
   const now = f.today;
   // 0. a review that is due: said first, and it stays until acted on
   if (f.review) out.push({ text: f.review.text, card: null, review: f.review.scale, rkey: f.review.key });
@@ -88,6 +88,7 @@ export function gather() {
     habitsLeft: rest ? [] : E.habitsDue(now).filter(h => h.history[now] !== 'done').sort((a, b) => E.groupRank(a) - E.groupRank(b)).map(h => h.name),
     shadow: sh ? { name: st.settings.labels.shadow || 'The Shadow', gap: E.dayScore(now).total - E.shadowPaceNow() } : null,
     taskXp: st.settings.xp.task,
+    campaign: E.campaignLines(),
     review: reviewOffer({ date: now, min: E.nowMinutes() }, fmtClock(Date.now(), st.settings.clock24 !== false))
   };
 }

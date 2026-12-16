@@ -1214,6 +1214,8 @@ export const LOCKED_PATHS = ['settings.targets.hours', 'settings.targets.tasks',
 /** A setting a signed campaign holds still until it ends. */
 export const lockedPath = path => isV2() && LOCKED_PATHS.includes(path);
 const fmDay = date => !!(campCovers(date) && (S().game.campaign.fmUsed || {})[date]);
+/** A campaign day that is being judged: a signed campaign, today inside it, not a rest day, not excused. */
+export const campLive = () => { const t = today(); return isV2() && campCovers(t) && !isRest(t) && !fmDay(t); };
 
 /** Rest days inside a campaign: never for a past day, declared before a third of the window has gone, and capped. '' = allowed. */
 export function restBlock(date, on, now = Date.now()) {
@@ -1275,6 +1277,76 @@ export function canConclude() {
   if (!c.rules) return campaignDay() > c.len;
   const e = CC.endEff(c);
   return today() > campEnd(c) || !!(e && e <= today());
+}
+/* ── campaign voice: the orb's lines. Spoken lines follow the rival's voice setting like every other line (Silent says nothing);
+   timed cues (a deadline closing) fall back to the Direct register so a deadline is never missed in silence. ── */
+/** voice(), but a Silent rival still gets the Direct line. For deadline cues and window titles. */
+export function cueLine(kind, vars = {}) {
+  const t = voice(kind, vars);
+  if (t) return t;
+  const pool = voicePreset('cold', kind);
+  return pool.length ? pool[0].replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m)) : '';
+}
+const full = s => { s = String(s || '').trim(); return /[.!?]$/.test(s) ? s : s + '.'; };
+const BROKE = { start: 'The start window has closed', mission: 'The mission deadline has passed', food: 'You took a break before your first block', breaks: 'Your breaks went over the limit',
+  folds: 'You folded past your limit', social: 'Social media went over the limit', long: 'No block reached the length you set', debrief: 'The debrief was not saved', habits: 'Your habits fell short', bed: 'You went to bed after the plan' };
+const dailyIds = rules => CC.RULES.map(r => r.id).filter(id => id in rules && id !== 'lock');
+/** Every variable the campaign lines use, worked out from the live state. `over` replaces any of them. */
+export function campaignVars(over = {}) {
+  const c = S().game.campaign, t = today(), st = campaignStanding(), rules = campaignRules(t), ids = dailyIds(rules), h24 = S().settings.clock24 !== false;
+  const w0 = winMinutes().start, day = Math.max(1, daysBetween(c.start, t) + 1), left = Math.max(0, c.len - day + 1);
+  const first = 'start' in rules ? `a block started by ${fmtMinOfDay(w0 + rules.start, h24)}` : 'mission' in rules ? `your mission declared by ${fmtMinOfDay(w0 + rules.mission, h24)}` : `${CC.spokenHours(rules.floor || 0)} of focus`;
+  const Y = addDays(t, -1), yr = (S().game.days[Y] || {}).cr, yids = yr ? yr.b : [];
+  const dailyOf = id => CC.dailyLabel(id, campaignRules(Y)[id], { w0, h24, crit: c.preset === 'war' });
+  const rule = yids.length > 1 ? `${CC.numWord(yids.length)} rules` : yids[0] === 'floor' ? 'the focus floor' : yids[0] === 'exec' ? 'your mission' : yids[0] ? dailyOf(yids[0]).replace(/^./, x => x.toLowerCase()) : '';
+  const cost = yr && yr.c === 1 ? 'a slip' : 'half a slip';
+  const f = campaignFacts(t), fl = rules.floor || 0, folds = f.folds, limit = rules.folds;
+  const broken = campaignToday().rows.filter(r => r.state === 'broken').map(r => r.id);
+  const v = {
+    day, len: c.len, n: CC.numWord(ids.length), first, ifthen: full(c.pledge && c.pledge.ifThen), pledge: full(c.pledge && c.pledge.text),
+    fold: `${CC.numWord(folds)} fold${folds === 1 ? '' : 's'}`, limit: limit === 0 ? 'zero' : CC.numWord(limit ?? 0),
+    broke: BROKE[broken[0]] || BROKE.start, tleft: CC.spokenMins(Math.max(0, winMinutes().end - nowMinutes())), need: CC.spokenMins(Math.max(0, fl - f.focusMin)),
+    streak: st.run >= 2 ? `, ${CC.numWord(st.run)} days in a row` : '', rule, cost, left: CC.spokenNum(st.left), allowed: CC.spokenNum(c.slips),
+    days: String(left), used: CC.spokenSlips(st.used), held: st.held, verdict: st.past ? 'That is a defeat, and the record shows the truth.' : 'That is a victory.', ...over
+  };
+  ['n', 'fold', 'tleft', 'cost', 'days'].forEach(k => { v[CC.cap(k)] = CC.cap(String(v[k])); });
+  return v;
+}
+/** The record's own numbers for `campaign-end`. */
+export function campaignEndVars(e) {
+  const verdict = e.outcome === 'Victory' ? 'That is a victory.' : e.outcome === 'Defeat' ? 'That is a defeat, and the record shows the truth.' : `You stood down on day ${e.day}.`;
+  return { held: e.held, len: e.len, verdict };
+}
+/** What the orb says about the campaign, in order: yesterday read back, today opened, the last days. */
+export function campaignLines() {
+  const c = S().game.campaign, t = today(), g = S().game;
+  if (!campLive()) return [];
+  const out = [], Y = addDays(t, -1), yr = campCovers(Y) && g.days[Y] && g.days[Y].v !== 'R' ? g.days[Y].cr : null;
+  const top = (S().cards.today || [])[0], vars = campaignVars();
+  if (yr) {
+    const n = CC.numWord(dailyIds(CC.rulesOn(c, Y)).length);
+    const text = yr.c === 0 ? say('campaign-held', { ...vars, n, N: CC.cap(n) }) : say('campaign-broken', vars);
+    if (text) out.push({ text, card: null });
+  }
+  const open = say('campaign-open', vars);
+  if (open) out.push({ text: open, card: top ? top.id : null });
+  if (+vars.days <= 3) { const late = say('campaign-late', vars).replace(/\b(One|one) days\b/, '$1 day'); if (late) out.push({ text: late, card: null }); }
+  return out;
+}
+/** A timed cue that is due now and not yet said (once a day; out of slips once a campaign). Marks it said. */
+export function campaignCue(now = Date.now()) {
+  const g = S().game, c = g.campaign, t = today();
+  if (!campLive()) return null;
+  const stamp = k => g.notif['cmp:' + k], mark = (k, v = t) => { g.notif['cmp:' + k] = v; saveQuiet(); };
+  const rules = campaignRules(t), vars = () => campaignVars(), min = minOfDay(now, t), w = winMinutes();
+  const say1 = (kind, v = vars()) => { const text = cueLine(kind, v); if (!text) return null; mark(kind, kind === 'campaign-out' ? c.no : t); return { kind, text, card: null }; };
+  if (campaignStanding().past && stamp('campaign-out') !== c.no) { const r = say1('campaign-out'); if (r) return r; }
+  const risky = id => id in rules && stamp(id === 'start' ? 'campaign-risk' : 'campaign-mrisk') !== t && (() => { const r = ruleStatus(id, t, now); return r.state === 'risk' && !r.skip; })();
+  if (risky('start')) return say1('campaign-risk');
+  if (risky('mission')) return say1('campaign-mrisk');
+  if (stamp('campaign-half') !== t && campaignToday(now).cost === 0.5) return say1('campaign-half');
+  if ('floor' in rules && stamp('campaign-evening') !== t && min >= w.end - 90 && min < w.end && focusMsOn(t) / 60000 < rules.floor) return say1('campaign-evening');
+  return null;
 }
 /** Archive the campaign and return to the owner's own theme. Returns the outcome. */
 export function concludeCampaign() {
@@ -1402,6 +1474,36 @@ const VOICE = {
     rest: ['Rest day. Earn the next one.']
   }
 };
+Object.assign(VOICE.cold, {
+  "campaign-open": ["Day {day} of {len}. {N} rules today, and the first one is {first}. Shall we start now?"],
+  "campaign-risk": ["Ten minutes left to start your first block. Food can wait until after it."],
+  "campaign-mrisk": ["Ten minutes left to declare your mission. One line is enough."],
+  "campaign-escape": ["You asked for a break before your first block. You wrote that when you feel hungry or tired you would {ifthen} Begin now."],
+  "campaign-fold": ["You took the break anyway. That is {fold} today, and your limit is {limit}."],
+  "campaign-half": ["{broke}, so today costs half a slip. The day is not lost. Your focus floor is still open, and that is the rule that matters most."],
+  "campaign-evening": ["You have {tleft} left in the window and {need} still to log. It is possible. Start now."],
+  "campaign-held": ["Yesterday held. All {n} rules{streak}."],
+  "campaign-broken": ["Yesterday broke {rule}. That is {cost}, and you have {left} of {allowed} left. Same rules today. You wrote: {pledge}"],
+  "campaign-late": ["{Days} days left. You have used {used}. You can still win this."],
+  "campaign-out": ["You are out of slips. This will end as a defeat, but finish it and the record will show the truth."],
+  "campaign-fm": ["Noted. Rest, and come back tomorrow."],
+  "campaign-end": ["Campaign over. {held} days held out of {len}. {verdict}"]
+});
+Object.assign(VOICE.harsh, {
+  "campaign-open": ["Day {day} of {len}. You signed {n} rules. The first is {first}. Stop reading and start."],
+  "campaign-risk": ["Ten minutes. Then the first rule breaks, and you will know exactly why."],
+  "campaign-mrisk": ["Ten minutes to say what today is for. If you cannot name it, you will not do it."],
+  "campaign-escape": ["You wrote this yourself: when you feel hungry or tired you would {ifthen} So do it."],
+  "campaign-fold": ["You folded. {Fold} today against a limit of {limit}. The record has it."],
+  "campaign-half": ["{broke}. Half a slip, gone. Do not throw the other half after it."],
+  "campaign-evening": ["{Tleft} left and {need} to go. Possible, if you stop negotiating. Start."],
+  "campaign-held": ["Yesterday held{streak}. Do not get comfortable."],
+  "campaign-broken": ["Yesterday broke {rule}. {Cost} gone, {left} of {allowed} left. You wrote: {pledge} Prove it."],
+  "campaign-late": ["{Days} days left and {used} used. Finish it properly."],
+  "campaign-out": ["Out of slips. It ends as a defeat. Finish anyway, or prove {rival} right."],
+  "campaign-fm": ["Noted. Use it for what it is for."],
+  "campaign-end": ["It is over. {held} of {len} days held. {verdict}"]
+});
 /** Every situation that speaks, in the order Settings lists them. */
 export const VOICE_KINDS = [
   ['idle', 'Nothing is running', 'Sent now and then when no timer has run for a while inside your window; less often as your focus adds up.'],
@@ -1414,7 +1516,20 @@ export const VOICE_KINDS = [
   ['escape', 'A break is requested early', 'Shown in the break challenge when you start a break. When you hold off, a notification says when the 15 minutes are up.'],
   ['pb', 'A record is broken', 'Sent with the new-record notification, while the app is open somewhere.'],
   ['social', 'Social media time logged', 'Shown on screen after a debrief that costs XP.'],
-  ['rest', 'Rest day', 'Shown on screen when you declare a rest day.']
+  ['rest', 'Rest day', 'Shown on screen when you declare a rest day.'],
+  ['campaign-open', 'A campaign day opens', 'Said when you open the app on a campaign day.'],
+  ['campaign-risk', 'Ten minutes to the start rule', 'Said ten minutes before your first block is due.'],
+  ['campaign-mrisk', 'Ten minutes to the mission rule', 'Said ten minutes before your mission is due.'],
+  ['campaign-escape', 'A break before the first block', 'Shown in the break challenge during a campaign. {ifthen} is your own line.'],
+  ['campaign-fold', 'A fold in a campaign', 'Said when you take the break anyway.'],
+  ['campaign-half', 'Half a slip', 'Said when one small rule breaks.'],
+  ['campaign-evening', 'Focus floor at risk', 'Said 90 minutes before your window closes with focus still to log.'],
+  ['campaign-held', 'Yesterday held', 'Said the morning after a clean day.'],
+  ['campaign-broken', 'Yesterday broke a rule', 'Said the morning after a slip.'],
+  ['campaign-late', 'The last three days', 'Said on each of the last three days.'],
+  ['campaign-out', 'Out of slips', 'Said once, when the slips run out.'],
+  ['campaign-fm', 'Force majeure', 'Said when you excuse a day.'],
+  ['campaign-end', 'Campaign over', 'The first line of the record.']
 ];
 export const voicePreset = (register, kind) => ((VOICE[register] || VOICE.cold)[kind] || []).slice();
 /** One line for a situation. The owner's own lines (Settings → Notifications)

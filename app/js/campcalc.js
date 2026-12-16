@@ -74,6 +74,11 @@ export function spokenMins(min) {
   if (!m) return `${h} hour${h === 1 ? '' : 's'}`;
   return h === 1 ? `1 hour ${m} minutes` : `${h} hours ${m}`;
 }
+/** "six hours", "four and a half hours", else minutes spoken out. */
+export function spokenHours(min) {
+  const h = min / 60;
+  return Number.isInteger(h) ? `${numWord(h)} hour${h === 1 ? '' : 's'}` : Number.isInteger(h - 0.5) ? `${numWord(Math.floor(h))} and a half hours` : spokenMins(min);
+}
 export function spokenNum(x) {
   if (!x) return 'none';
   const w = Math.floor(x), half = x % 1 >= 0.5;

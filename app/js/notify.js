@@ -315,6 +315,14 @@ function buildPlan() {
       if (cfg.brief && !E.hasMission(t) && nowMin < bAt + 180 && bAt + 180 < dAt) add({ dedupe_key: `nomission:${t}`, send_at: atMin(bAt + 180), title: 'No mission yet', body: E.voice('nomission') || 'Set one so the day has a target.', tag: 'hq-mission' });
       if (cfg.debrief && nowMin < dAt && g.notif.debrief !== t) add({ dedupe_key: `debrief:${t}`, send_at: atMin(dAt), title: 'Time to close the day', body: E.voice('night') || 'Write up the day and plan tomorrow.', tag: 'hq-debrief' });
     }
+    if (E.campLive()) {
+      // a campaign deadline: ten minutes before it (the floor: 90 minutes before the window closes), with the app closed too
+      const r = E.campaignRules(t), left = id => { const x = E.ruleStatus(id, t); return x.state !== 'held' && !x.skip && x.goal - 10 > nowMin ? x.goal - 10 : null; };
+      const cs = 'start' in r ? left('start') : null, cm = 'mission' in r ? left('mission') : null;
+      if (cs != null) add({ dedupe_key: `cstart:${t}`, send_at: atMin(cs), title: 'Ten minutes left', body: E.cueLine('campaign-risk'), tag: 'hq-campaign' });
+      if (cm != null) add({ dedupe_key: `cmission:${t}`, send_at: atMin(cm), title: 'Ten minutes left', body: E.cueLine('campaign-mrisk'), tag: 'hq-campaign' });
+      if ('floor' in r && nowMin < w.end - 90 && E.focusMsOn(t) / 60000 < r.floor) add({ dedupe_key: `cfloor:${t}`, send_at: atMin(w.end - 90), title: 'Your focus floor is still open', body: E.cueLine('campaign-evening', E.campaignVars({ tleft: 'an hour and a half' })), tag: 'hq-campaign' });
+    }
     if (cfg.habits && nowMin < hm(cfg.habitsAt)) {
       const open = E.habitsDue(t).filter(h => h.history[t] !== 'done').length;
       if (open > 0) add({ dedupe_key: `habits:${t}`, send_at: atMin(hm(cfg.habitsAt)), title: 'Habits left today', body: E.voice('habits', { n: open }) || `You still have ${open} habit${open > 1 ? 's' : ''} to check off today.`, tag: 'hq-habits' });
@@ -362,7 +370,7 @@ function buildPlan() {
 let lastPrint = '';
 function fingerprint() {
   const st = S(), t = today(), r = E.runningActivity();
-  return [t, st.game.campaign.on, st.settings.window.start, st.settings.window.end, st.settings.nudgeMins, JSON.stringify(st.settings.notify), Math.round(E.focusMsOn(t) / 900000),
+  return [t, st.game.campaign.on, st.game.campaign.no, E.campLive() ? ['start', 'mission', 'floor'].map(id => (id in E.campaignRules() ? E.ruleStatus(id).state : '-')).join('') : '-', st.settings.window.start, st.settings.window.end, st.settings.nudgeMins, JSON.stringify(st.settings.notify), Math.round(E.focusMsOn(t) / 900000),
     r ? r.id + '@' + r.lastStart + '@' + E.runningTaskName(r) : '-', E.hasMission(t), E.isRest(t), st.game.notif.debrief === t,
     E.habitsDue(t).filter(h => h.history[t] !== 'done').length, Math.round(E.dayXP(t) / 25), st.game.notif.ahead === t, Math.round(E.dayScore(t).combo.mult * 10),
     (st.subs || []).map(x => x.id + ':' + x.anchor + ':' + (x.remind !== false)).join(','),

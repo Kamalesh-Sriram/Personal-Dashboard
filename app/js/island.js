@@ -208,11 +208,17 @@ function say(auto = false) {
   const next = fresh();
   if (!next) return;
   if (next.review && (msgQ.some(m => m.review === next.review && m.rkey === next.rkey) || (held && held.rkey === next.rkey))) return;
+  put(next, auto);
+}
+/** Show or queue one message: queued while a timer runs, held off Home with an orb pulse, shown on Home. */
+function put(next, auto) {
   if (auto && hold()) { msgQ.push(next); if (msgQ.length > MAX_Q) msgQ.shift(); Orb.pulse(); return; }
   if (auto && !onHome()) { held = next; Orb.pulse(); return; }
   msg = next; held = null;
   sync();
 }
+/** A line the app says by itself at a set time (a campaign deadline closing): the same path as an automatic message, with the words given. */
+export function speak({ text, card = null }) { put({ text, card, id: ++msgId }, true); }
 /* ── notifications: the island says them on every tab; each lasts about 5s (3s and 40ms a character, 9s at most); hover holds it, a click ends it ── */
 const covered = () => modalOpen() || !!$('focus')?.classList.contains('shown');
 /** A notice from ui.js toast(): queued behind the one showing. */

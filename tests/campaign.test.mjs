@@ -192,3 +192,36 @@ test('concluding judges by what was signed', () => {
   fresh(setup); sign(addDays(T, -3)); S().game.campaign.eased.push({ id: 'end', to: true, at: 1, eff: T }); E.invalidate();
   assert.equal(E.canConclude(), true); assert.equal(E.concludeCampaign(), 'Stood down');
 });
+
+/* ── the voice ── */
+test('every campaign kind has a line in both registers', () => {
+  for (const [k] of E.VOICE_KINDS.filter(([k]) => k.startsWith('campaign-'))) for (const r of ['cold', 'harsh']) assert.ok(E.voicePreset(r, k).length, `${r} ${k}`);
+});
+test('a silent rival keeps the commentary quiet, but a deadline cue still speaks', () => {
+  fresh(st => { setup(st); st.settings.shadow.voice = 'off'; });
+  sign(addDays(T, -3));
+  assert.equal(E.voice('campaign-fm'), ''); assert.equal(E.voice('idle'), '');
+  assert.deepEqual(E.campaignLines(), []);
+  assert.equal(E.campaignCue(at(T, 9, 22)).text, 'Ten minutes left to start your first block. Food can wait until after it.');
+});
+test('the morning line reads yesterday back', () => {
+  fresh(st => { setup(st); st.settings.shadow.voice = 'cold'; });
+  sign(addDays(T, -3));
+  const D = S().game.days, held = { v: 'W', x: 9, s: 1, h: 5, cr: { b: [], c: 0 } };
+  D[addDays(T, -3)] = held; D[addDays(T, -2)] = held; D[Y] = { v: 'L', x: 0, s: 1, h: 1, cr: { b: ['floor'], c: 1 } }; E.invalidate();
+  assert.equal(E.campaignLines()[0].text, 'Yesterday broke the focus floor. That is a slip, and you have three of four left. Same rules today. You wrote: I will.');
+  assert.match(E.campaignLines()[1].text, /^Day 4 of 30\. Six rules today, and the first one is a block started by 09:30\./);
+});
+test('a held yesterday names the run', () => {
+  fresh(st => { setup(st); st.settings.shadow.voice = 'cold'; });
+  sign(addDays(T, -3));
+  const D = S().game.days, held = { v: 'W', x: 9, s: 1, h: 5, cr: { b: [], c: 0 } };
+  D[addDays(T, -3)] = held; D[addDays(T, -2)] = held; D[Y] = held; E.invalidate();
+  assert.equal(E.campaignLines()[0].text, 'Yesterday held. All six rules, three days in a row.');
+});
+test('a cue is said once a day', () => {
+  fresh(st => { setup(st); st.settings.shadow.voice = 'cold'; });
+  sign(addDays(T, -3));
+  assert.equal(E.campaignCue(at(T, 9, 22)).kind, 'campaign-risk');
+  const next = E.campaignCue(at(T, 9, 22)); assert.ok(!next || next.kind !== 'campaign-risk');
+});

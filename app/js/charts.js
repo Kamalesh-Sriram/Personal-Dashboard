@@ -157,6 +157,37 @@ export function weekColumns(rows, { showShadow = true } = {}) {
   }).join('')}</div>`;
 }
 
+/** Bars for any span (7 days, 6 months): rows [{ label, value, text, now, future }]. Same markup as weekColumns. */
+export function periodBars(rows) {
+  const max = Math.max(1, ...rows.map(r => fin(r.value)));
+  return `<div class="wkc" style="grid-template-columns:repeat(${rows.length},1fr)">${rows.map((r, i) => {
+    const v = fin(r.value), h = Math.max(2, v / max * 100);
+    const bar = r.future ? '' : `<i class="${r.now ? 'T' : ''}" style="height:${h}%"></i><b class="${r.now ? 'T' : ''}" style="bottom:calc(${h}% + 6px)">${esc(r.text || '·')}</b>`;
+    return `<div class="wd ${r.now ? 'today' : ''}" style="--i:${i}"><div class="wb">${bar}</div><span>${esc(r.label)}</span></div>`;
+  }).join('')}</div>`;
+}
+
+/** Thin trend lines for ratings (1 to 5): series [{ name, values: (n|null)[] }], one smooth path each. */
+export function trendLines(series, { keys }) {
+  if (!series.some(s => s.values.filter(v => v != null).length >= 2)) return '<div class="rvw-empty">Your trend appears after two weeks of ratings.</div>';
+  const W = 600, H = 160, px = 14, top = 12, bot = 26, n = Math.max(2, keys.length);
+  const X = i => px + (W - 2 * px) * i / (n - 1), Y = v => top + (H - top - bot) * (5 - v) / 4;
+  const path = vals => { let d = '', pen = false, prev = null;
+    vals.forEach((v, i) => { if (v == null) { pen = false; return; }
+      if (!pen) d += `M${X(i).toFixed(1)} ${Y(v).toFixed(1)}`;
+      else { const cx = (X(prev) + X(i)) / 2; d += `C${cx.toFixed(1)} ${Y(vals[prev]).toFixed(1)} ${cx.toFixed(1)} ${Y(v).toFixed(1)} ${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; }
+      pen = true; prev = i; });
+    return d; };
+  const col = i => `oklch(from var(--accent) l c calc(h + ${i * 55}))`;
+  return `<svg class="rvw-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend over the last weeks">
+    <defs>${series.map((_, i) => `<linearGradient id="rvwg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col(i)}" stop-opacity=".22"/><stop offset="1" stop-color="${col(i)}" stop-opacity="0"/></linearGradient>`).join('')}</defs>
+    ${[1, 2, 3, 4, 5].map(v => `<line x1="${px}" x2="${W - px}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgb(200 212 255 / .07)" stroke-width="1"/>`).join('')}
+    ${series.map((s, i) => { const d = path(s.values), pts = s.values.map((v, j) => (v == null ? null : j)).filter(j => j !== null);
+      return `<g data-n="${esc(s.name)}"><path d="${d}" fill="none" stroke="${col(i)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" data-n="${esc(s.name)}"/>${pts.length > 1 && !s.values.includes(null) ? `<path d="${d}L${X(s.values.length - 1).toFixed(1)} ${H - bot}L${X(0).toFixed(1)} ${H - bot}Z" fill="url(#rvwg${i})" stroke="none"/>` : ''}</g>`; }).join('')}
+    ${keys.map((k, i) => `<text x="${X(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text-3)">${esc(String(k).slice(-3))}</text>`).join('')}
+  </svg>`;
+}
+
 /** A bar with its free end rounded (r px) and the end on the baseline square; `down` for a bar that hangs below the baseline. */
 export function roundTop(x, y, w, h, r, down = false) {
   r = Math.min(r, w / 2, h);

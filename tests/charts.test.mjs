@@ -1,7 +1,7 @@
 /* Home chart builders: pure strings, no DOM.  npm test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roundTop, duelDial, radarChart, monthDots, weekColumns } from '../app/js/charts.js';
+import { roundTop, duelDial, radarChart, monthDots, weekColumns, periodBars, trendLines } from '../app/js/charts.js';
 
 const dial = (o = {}) => duelDial({ you: 80, shadow: 100, pace: 60, dayFrac: 0.5, ...o });
 const lit = s => (s.match(/class="gt"[^>]*>(.*?)<\/g>/)[1].match(/<line/g) || []).length;
@@ -128,4 +128,19 @@ test('duelDial: the XP ring is the accent from its start; from 60% of the sweep 
   const t = f => { const a = (135 + 270 * f) * Math.PI / 180, x = 150 + 108 * Math.cos(a), y = 150 + 108 * Math.sin(a); return ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / L2; };
   assert.ok(Math.abs(t(.6)) < .001 && Math.abs(t(1) - 1) < .001, '60% and 100% land on the ends');
   for (let f = .6; f < 1; f += .01) assert.ok(t(f + .01) >= t(f) - 1e-9, 'the colour moves one way along the overlay');
+});
+
+test('periodBars: any number of columns, no bar on a future day, never divides by zero', () => {
+  const html = periodBars([{ label: 'Mon', value: 0, text: '0m' }, { label: 'Tue', value: 0, text: '', future: true }]);
+  assert.match(html, /repeat\(2,1fr\)/); assert.doesNotMatch(html, /NaN|Infinity/);
+  assert.equal((html.match(/<i /g) || []).length, 1);
+});
+test('weekColumns output is unchanged by the new bars', () => {
+  const html = weekColumns([{ d: '2026-12-14', x: 50, s: 60, v: 'L' }]);
+  assert.equal(html, '<div class="wkc"><div class="wd " style="--i:0"><div class="wb"><i class="L" style="height:83.33333333333334%"></i><u style="bottom:100%"></u><b class="L" style="bottom:calc(100% + 6px)">50</b></div><span>Mon</span></div></div>');
+});
+test('trendLines draws one path per series and an empty sentence with too few points', () => {
+  const s = trendLines([{ name: 'Health', values: [3, 4, null, 5] }, { name: 'Sleep', values: [2, 2, 3, 3] }], { keys: ['2026-W48', '2026-W49', '2026-W50', '2026-W51'] });
+  assert.equal((s.match(/<path d="M[^>]*data-n="/g) || []).length, 2);
+  assert.match(trendLines([{ name: 'Health', values: [3, null] }], { keys: ['a', 'b'] }), /Your trend appears after two weeks of ratings\./);
 });

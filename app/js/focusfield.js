@@ -8,9 +8,9 @@ import { motion } from './fx.js';
 import { esc } from './util.js';
 
 /** Markup for one field. `pct` 0..1 of the goal, `goal` in hours, `live` while a timer runs on the day shown. */
-export function fieldHtml(pct, goal, live, label, { ambient = false } = {}) {
+export function fieldHtml(pct, goal, live, label, { ambient = false, tone = '' } = {}) {
   if (ambient) return `<div class="ff rvw-ff" data-pct="${Math.max(0, Math.min(1, pct)).toFixed(4)}" data-goal="${goal}" data-live="0" data-ambient="1" aria-hidden="true"><canvas class="ff-cv" aria-hidden="true"></canvas></div>`;
-  return `<div class="ff" data-pct="${Math.max(0, Math.min(1, pct)).toFixed(4)}" data-goal="${goal}" data-live="${live ? 1 : 0}" role="img" aria-label="${esc(label)}"><canvas class="ff-cv" aria-hidden="true"></canvas></div>`;
+  return `<div class="ff"${tone === 'night' ? ' data-tone="night"' : ''} data-pct="${Math.max(0, Math.min(1, pct)).toFixed(4)}" data-goal="${goal}" data-live="${live ? 1 : 0}" role="img" aria-label="${esc(label)}"><canvas class="ff-cv" aria-hidden="true"></canvas></div>`;
 }
 /** Updates a field in place (no redraw of the markup, so the motion carries on). */
 export function setField(el, pct, goal, live) {
@@ -47,23 +47,26 @@ const LAY = 16, STEP = 4.2, FADE = 34;
 
 function draw(cv, t, now) {
   const box = cv.parentElement, amb = box.dataset.ambient === '1';
+  const night = box.dataset.tone === 'night', k = night ? .35 : 1;   // the Sleep window's backdrop: slow, dim, blue, no hour marks
   if (amb) t *= .4;                       // the Review window's field runs slow and faint
+  if (night) t *= k;
   const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (night) { cv._wig = 0; g.globalAlpha = .45; }
   const goal = Math.max(.5, Number(box.dataset.goal) || 6), p = Number(box.dataset.pct) || 0, live = box.dataset.live === '1';
   if (cv._wig == null) cv._wig = live ? 1 : 0;
   cv._wig += ((live ? 1 : 0) - cv._wig) * Math.min(1, (now - (cv._at || now)) / 1000 * 1.6);
   cv._at = now;
   const wig = cv._wig;
-  const C = palette(now), axisY = h - 16, mid = (axisY - 4) * .5 + 2, A = (axisY - 4) * .36, L = 6, R = w - 6, cyc = goal / 2, xp = L + (R - L) * p;
+  const C = night ? { h: 228, s: .55, l: .5, h2: 258 } : palette(now), axisY = h - 16, mid = (axisY - 4) * .5 + 2, A = (axisY - 4) * .36, L = 6, R = w - 6, cyc = goal / 2, xp = L + (R - L) * p;
   const yOf = (u, d, j) => {
     const ph = d * 1.1 + Math.sin(t * .55 + d * 3) * .32 + Math.sin(t * .23 + u * 4) * .12 + wig * Math.sin(t * 2.3 + u * 10 + d * 4) * .5;
     const amp = A * (.45 + d * .55) * env(u) * (1 + .06 * Math.sin(t * .7 + j * .6) + wig * .12 * Math.sin(t * 1.7 + j));
     return mid + (d - .5) * (26 + 6 * Math.sin(t * .4 + u * 5)) - amp * Math.sin(2 * Math.PI * cyc * u + ph);
   };
-  const sweep = (clk.sweep % 1.4) - .2;     // a slow pulse of light runs along the lit part
+  const sweep = ((clk.sweep * k) % 1.4) - .2;     // a slow pulse of light runs along the lit part
   g.globalCompositeOperation = 'lighter';
   for (let j = 0; j < LAY; j++) {
     const d = j / (LAY - 1), core = Math.pow(1 - Math.abs(d - .5) * 2, 1.5), depth = .45 + d * .55;
@@ -91,7 +94,7 @@ function draw(cv, t, now) {
       g.globalAlpha = 1;
       // and a slow, quiet spray creeping ahead of it, like a bar still loading
       for (let i = 0; i < 14; i++) {
-        const life = (clk.load + hash(i * 3.9)) % 1, d = hash(i * 7.1);
+        const life = (clk.load * k + hash(i * 3.9)) % 1, d = hash(i * 7.1);
         const x = xp + 2 + life * (10 + 18 * hash(i * 4.4)), y = yOf(Math.min(1, p + (x - xp) / (R - L)), d, Math.round(d * 15)) + (hash(i * 6.2) - .5) * 4 * life;
         g.fillStyle = hsl(mixH(C.h, C.h2, .5 + d * .5), C.s, .76, Math.sin(Math.PI * life) * .55 * wig);
         g.beginPath(); g.arc(x, y, 1.3 * (1 - life * .5), 0, 6.2832); g.fill();
@@ -99,15 +102,15 @@ function draw(cv, t, now) {
     }
     if (wig < .99) {   // at rest: sparks peel off the front and drift ahead, fading
       for (let i = 0; i < 26; i++) {
-        const life = (clk.spark + hash(i * 13.7)) % 1, d = hash(i * 5.3);
+        const life = (clk.spark * k + hash(i * 13.7)) % 1, d = hash(i * 5.3);
         const x = xp + life * (16 + 40 * hash(i * 2.1)), y = yOf(p, d, Math.round(d * 15)) + (hash(i * 8.8) - .5) * 10 * life;
         g.fillStyle = hsl(mixH(C.h, C.h2, .5 + d * .5), C.s, .78, (1 - life) * .85 * (1 - wig));
         g.beginPath(); g.arc(x, y, 1.6 * (1 - life * .6), 0, 6.2832); g.fill();
       }
     }
   }
-  g.globalCompositeOperation = 'source-over';
-  if (amb) return;                       // no hour marks
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  if (amb || night) return;                       // no hour marks
   // hour marks along the base
   g.font = `10px ${monoFont}`; g.fillStyle = 'rgba(163,172,189,.45)'; g.textAlign = 'center';
   const every = goal > 8 ? 3 : goal > 6 ? 2 : 1;

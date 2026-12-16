@@ -3,7 +3,7 @@
 import { S } from './store.js';
 import * as E from './engine.js';
 import * as CC from './campcalc.js';
-import { openModal, registerActions, runAction, switchHtml, segHtml, toast } from './ui.js';
+import { openModal, registerActions, runAction, switchHtml, segHtml, toast, retype } from './ui.js';
 import { swHtml, redrawSegs } from './segslide.js';
 import * as Orb from './orb.js';
 import * as fx from './fx.js';
@@ -16,7 +16,7 @@ const CHIPS = ['stand up, drink water, and begin with five minutes.', 'eat after
 const PLEDGE = 'I will lock in, even when I am tired or hungry.';
 
 /* ══════════════════════ THE START FLOW ══════════════════════ */
-let draft = null, ctl = null, formEl = null, soft = null, softT = 0;
+let draft = null, ctl = null, formEl = null, soft = null, softT = 0, ez = null, ezEl = null;
 
 const ctx = () => E.campCtx();
 const startsToday = () => { const w = E.winMinutes(); return E.nowMinutes() < w.start + w.total / 3; };
@@ -40,8 +40,8 @@ const presetSw = () => swHtml(segHtml('cmp.preset', [['normal', 'Normal'], ['har
 const nav = (next = true) => `<div class="cmp-nav"><button type="button" class="btn ghost" data-act="cmp.back" ${draft.step === 1 ? 'hidden' : ''}>Back</button>${next ? `<button type="button" class="btn primary" data-act="cmp.next" ${draft.step === 2 && bad() ? 'disabled' : ''}>Next</button>` : ''}</div>`;
 
 function ruleRow(r) {
-  const on = r.id in draft.rules, v = draft.rules[r.id], core = r.core ? '<span class="cmp-core">CORE</span>' : '';
-  const sg = soft === r.id, c = ctx();
+  const tgt = ez || draft, on = r.id in tgt.rules, v = tgt.rules[r.id], core = r.core ? '<span class="cmp-core">CORE</span>' : '';
+  const sg = soft === r.id;
   const step = r.unit == null ? '<span class="cmp-step none"></span>'
     : `<div class="cmp-step"><button type="button" data-act="cmp.step" data-id="${r.id}" data-d="-1" aria-label="Less" ${on ? '' : 'disabled'}>-</button>${sg ? '<b class="cmp-soft">Too soft</b>' : `<b>${on ? CC.fmtVal(r.id, v) : CC.fmtVal(r.id, defaultOf(r.id))}</b>`}<button type="button" data-act="cmp.step" data-id="${r.id}" data-d="1" aria-label="More" ${on ? '' : 'disabled'}>+</button></div>`;
   return `<div class="cmp-rule ${on ? '' : 'off'}" data-rule="${r.id}"><span class="cmp-nm">${esc(r.pick)}${core}</span>${step}${switchHtml('cmp.rule', on, `data-id="${r.id}" aria-label="${esc(r.pick)}"`)}</div>`;
@@ -146,21 +146,156 @@ registerActions({
     paint();
   },
   'cmp.rule': d => {
-    if (!draft) return;
-    custom();
-    if (d.id in draft.rules) delete draft.rules[d.id]; else draft.rules[d.id] = defaultOf(d.id);
-    paint();
+    const t = ez || draft; if (!t) return;
+    if (!ez) custom();
+    if (d.id in t.rules) delete t.rules[d.id]; else t.rules[d.id] = defaultOf(d.id);
+    ez ? paintEz() : paint();
   },
   'cmp.step': d => {
-    if (!draft || !(d.id in draft.rules)) return;
-    const r = CC.rule(d.id), to = draft.rules[d.id] + (+d.d) * r.step;
+    const t = ez || draft; if (!t || !(d.id in t.rules)) return;
+    const r = CC.rule(d.id), to = t.rules[d.id] + (+d.d) * r.step, again = () => (ez ? paintEz() : paint(true));
     if (r.dir * (to - CC.softest(d.id, ctx())) < 0) {          // past the softest the preset allows
-      soft = d.id; clearTimeout(softT); softT = setTimeout(() => { soft = null; if (draft) paint(true); }, 1200); paint(true); return;
+      soft = d.id; clearTimeout(softT); softT = setTimeout(() => { soft = null; if (ez || draft) again(); }, 1200); again(); return;
     }
     if (to < r.min || to > r.max) return;
-    custom(); draft.rules[d.id] = to; paint(true);
+    if (!ez) custom();
+    t.rules[d.id] = to; again();
   },
   'cmp.len': d => { draft.len = +d.v; draft.lenTouched = true; paint(true); },
   'cmp.starts': d => { draft.starts = d.v; paint(true); },
   'cmp.chip': d => { draft.ifThen = d.t; const i = formEl.querySelector('[data-cmp="ifthen"]'); if (i) i.value = d.t; }
+});
+
+/* ══════════════════════ THE CAMPAIGN WINDOW ══════════════════════ */
+let cw = null, fmPick = null;
+const hmText = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}` : `${m}m`; };
+const BAR_RULES = ['floor', 'long', 'breaks', 'folds', 'exec', 'habits'];
+function cell(r, f) {
+  const n = r.n, clock = m => fmtMinOfDay(m, h24());
+  const pct = v => `<span class="cmp-pb"><i style="width:${clamp(n ? v / n * 100 : 0, 0, 100)}%"></i></span>`;
+  switch (r.id) {
+    case 'floor': return [pct(f.focusMin), hmText(f.focusMin)];
+    case 'long': return [pct(f.longestMin), hmText(f.longestMin)];
+    case 'breaks': return [pct(f.escapeMin).replace('<span class="cmp-pb">', '<span class="cmp-pb warn">'), hmText(f.escapeMin)];
+    case 'folds': return [pct(f.folds), `${f.folds} of ${n}`];
+    case 'exec': return [pct(f.exec || 0), `${f.exec || 0}%`];
+    case 'habits': return [pct(f.habitsPct || 0), f.habitsPct == null ? 'none due' : `${f.habitsPct}%`];
+    case 'start': return [`<span class="cmp-at">${r.now != null && !r.skip ? clock(r.now) : ''}</span>`, ''];
+    case 'social': return ['', `${f.social}m`];
+    default: return ['', ''];
+  }
+}
+const STATE = { held: ['Held', 'h'], open: ['Open', 'o'], risk: ['At risk', 'k'], broken: ['Broken', 'b'] };
+function yesterday() {
+  const c = S().game.campaign, Y = addDays(today(), -1), row = S().game.days[Y];
+  if (!row || !row.cr || Y < c.start) return '';
+  const [t, k] = row.cr.fm ? ['Excused', 'g'] : row.v === 'R' ? ['Rest', 'g'] : row.cr.c === 0 ? ['Held', 'h'] : [row.cr.c === 1 ? '-1' : '-0.5', 'b'];
+  return `<span class="cmp-d ${k}">${t}<span>yesterday</span></span>`;
+}
+function lineOf(td, st) {
+  if (st.past) return 'You are past the line. This ends as a defeat, so finish it honestly.';
+  if (td.cost === 1) return 'Today already costs a slip. Hold the rest anyway, because the record shows everything.';
+  const broke = td.rows.find(r => r.state === 'broken');
+  if (td.cost === 0.5 && broke) return `${broke.label} broke, so today costs half a slip. The day is not lost.`;
+  const open = td.rows.filter(r => r.state === 'open' || r.state === 'risk');
+  const core = open.find(r => r.id === 'floor' || r.id === 'exec');
+  if (core) return core.id === 'floor' ? 'Your focus floor is still open.' : 'Your mission is still open.';
+  return open.length ? `${open[0].label} is still open.` : 'That is the day done right.';
+}
+function pending() {
+  const c = S().game.campaign, t = today();
+  return (c.eased || []).filter(e => e.eff > t).map(e => {
+    const d = fmtDate(e.eff);
+    if (e.id === 'end') return `The campaign stands down on ${d}.`;
+    const r = CC.rule(e.id); if (!r) return '';
+    return e.to === false ? `${r.pick} is dropped on ${d}.` : `${r.pick} eases to ${r.unit == null ? 'on' : CC.fmtVal(e.id, e.to)} on ${d}.`;
+  }).filter(Boolean);
+}
+function cwHtml() {
+  const g = S().game, c = g.campaign, t = today(), td = E.campaignToday(), st = E.campaignStanding(), f = E.campaignFacts(t);
+  const kinds = CC.dayKinds(c, g.days, t), ti = kinds.findIndex(k => k.k === 't');
+  const rows = td.rows.map(r => { const [bar, val] = cell(r, f), [w, k] = STATE[r.state] || STATE.open;
+    return `<div class="cmp-r"><span>${esc(r.label)}</span><span class="cmp-mid">${bar}</span><span class="cmp-val"><b>${esc(val)}</b><em class="${k}">${w}</em></span></div>`; }).join('');
+  return `<div class="cmp-top"><div class="cmp-big"><span class="cmp-figure" id="cmp-fig">${Math.round(st.left * 10) / 10}</span><small>of ${c.slips} slips left</small></div>${yesterday()}</div>
+    <p class="cmp-line">${esc(lineOf(td, st))}</p>
+    <div class="cmp-bars" style="--n:${kinds.length}" role="img" aria-label="One bar for each day of the campaign">${kinds.map((k, i) => `<i class="${k.k}" style="--i:${i}" title="${esc(fmtDate(k.date))}"></i>`).join('')}</div>
+    <div class="cmp-axis"><span>${esc(fmtDate(c.start, { day: 'numeric', month: 'short' }))}</span>${ti >= 0 ? `<span class="cmp-today" style="left:${(ti + 0.5) / kinds.length * 100}%">Today</span>` : ''}<span>${esc(fmtDate(E.campEnd(c), { day: 'numeric', month: 'short' }))}</span></div>
+    <div class="cmp-rows">${rows}</div>${pending().map(p => `<p class="cmp-pend">${esc(p)}</p>`).join('')}`;
+}
+function openCampaign() {
+  const c = S().game.campaign;
+  if (!c.on) { runAction('campaign.new'); return; }
+  if (!c.rules) { runAction('campaign.conclude'); return; }
+  if (cw) cw.close();
+  const td = E.campaignToday(), st = E.campaignStanding(), day = td.day;
+  const title = day < 1 ? `Your campaign starts on ${fmtDate(c.start)}.` : td.held === td.total ? `Day ${Math.min(day, c.len)} of ${c.len}. All ${td.total} rules held.` : `Day ${Math.min(day, c.len)} of ${c.len}. ${td.held} of ${td.total} rules held so far.`;
+  const left = E.fmLeft();
+  cw = openModal({
+    title, wide: true, body: `<div id="cmp-cw">${cwHtml()}</div>`,
+    footer: `<button type="button" class="btn" data-act="campaign.fm" ${left ? '' : 'disabled title="No force majeure left"'}>Declare force majeure</button><button type="button" class="btn" data-act="campaign.ease">Ask to ease a rule</button>${E.canConclude() ? '<button type="button" class="btn primary" data-act="campaign.conclude">Conclude campaign</button>' : ''}`,
+    onMount: el => { el.classList.add('lvm', 'cmp', 'cw'); },
+    onClose: () => { cw = null; }
+  });
+}
+
+/* ══════════════════════ EASE AND FORCE MAJEURE ══════════════════════ */
+/** A sub-window opens over nothing: the Campaign window shuts first and comes back when it closes. */
+const reopenAfter = open => { const was = !!cw; if (cw) cw.close(); return { was, back: () => { if (was && S().game.campaign.on) openCampaign(); } }; };
+
+function openEase() {
+  const c = S().game.campaign; if (!E.isV2()) return;
+  const r = reopenAfter(), t = today();
+  const eff = CC.easeEffective({ today: t, now: Date.now(), signedAt: c.pledge.at, end: E.campEnd(c), past: E.campaignStanding().past });
+  const line = eff === t ? 'Every change takes effect now.' : `Harder takes effect now. Easier takes effect on ${fmtDate(eff)}.`;
+  ez = { rules: { ...E.campaignRules(t) }, end: false };
+  const html = () => `<p class="cmp-status">${esc(line)}</p><div class="cmp-rules">${CC.offered(ctx()).map(ruleRow).join('')}
+    <div class="cmp-rule end"><span class="cmp-nm">End the campaign early</span><span class="cmp-step none"></span>${switchHtml('cmp.end', ez.end, 'aria-label="End the campaign early"')}</div></div>`;
+  ezEl = null;
+  openModal({
+    title: 'Which rule do you want to change?', submit: 'Ask', cancel: 'Cancel', wide: true, body: `<div id="cmp-ez">${html()}</div>`,
+    onMount: el => { ezEl = el; el.classList.add('lvm', 'cmp', 'cz'); redrawSegs(el.querySelector('#cmp-ez'), html(), true); ezEl._html = html; },
+    onSubmit: (d, form) => {
+      const cur = E.campaignRules(t), changes = {};
+      CC.offered(ctx()).forEach(rule => {
+        const id = rule.id, was = cur[id], now = ez.rules[id];
+        if (was !== undefined && now === undefined) changes[id] = false;
+        else if (now !== undefined && now !== was) changes[id] = now;
+      });
+      const res = E.requestChange(changes, ez.end);
+      if (res.err) { retype(form, { line: res.err }); return false; }
+      const ends = ez.end, d2 = fmtDate(res.eff);
+      if (res.eff === t && !ends) toast('Done', 'Your rules are harder from now on.', { kind: 'good', ms: 6000 });
+      else if (ends) toast('Asked', `The campaign stands down on ${d2}. Until then, every rule still counts.`, { ms: 8000 });
+      else toast('Asked', `That takes effect on ${d2}. Until then, the rules stand.`, { ms: 8000 });
+    },
+    onClose: () => { clearTimeout(softT); soft = null; ez = null; ezEl = null; r.back(); }
+  });
+}
+const paintEz = () => { if (ezEl) redrawSegs(ezEl.querySelector('#cmp-ez'), ezEl._html(), true); };
+
+function openFm() {
+  const c = S().game.campaign; if (!E.isV2() || E.fmLeft() <= 0) return;
+  const r = reopenAfter(), t = today(), Y = addDays(t, -1);
+  const canY = E.fmYesterdayOpen() && E.campCovers(Y) && !c.fmUsed[Y];
+  let which = 'today'; fmPick = v => { which = v; };
+  const seg = () => swHtml(segHtml('cmp.fmday', [['today', 'Today'], ['yesterday', 'Yesterday']], which).replace('data-v="yesterday"', canY ? 'data-v="yesterday"' : 'data-v="yesterday" disabled'), 'cmp-fm');
+  openModal({
+    title: 'Force majeure is for real emergencies. What happened?', submit: 'Excuse the day', cancel: 'Cancel', wide: false,
+    body: `<p class="cmp-status">You have ${CC.numWord(E.fmLeft())} left in this campaign.</p><div class="cmp-f"><div id="cmp-fmsw">${seg()}</div></div>
+      <div class="cmp-f"><label>What happened</label><input class="input" name="why" maxlength="140" required autofocus></div>`,
+    onMount: el => { el.classList.add('lvm', 'cmp', 'cf'); },
+    onSubmit: (d, form) => {
+      if (!String(d.why || '').trim()) { retype(form, { line: 'Write what happened first.' }); return false; }
+      const err = E.declareForceMajeure(which === 'today' ? t : Y, d.why);
+      if (err) { retype(form, { line: err }); return false; }
+      toast('Noted', E.voice('campaign-fm'), { ms: 6000 });
+    },
+    onClose: () => { fmPick = null; r.back(); }
+  });
+}
+
+registerActions({
+  'campaign.open': openCampaign, 'campaign.ease': openEase, 'campaign.fm': openFm,
+  'cmp.end': () => { if (ez) { ez.end = !ez.end; paintEz(); } },
+  'cmp.fmday': d => { if (fmPick) fmPick(d.v); }
 });

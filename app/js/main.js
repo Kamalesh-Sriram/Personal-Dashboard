@@ -425,7 +425,7 @@ async function boot() {
     if (kind === 'sync' && S().profile.onboarded && $('onb-root').firstChild) { $('onb-root').innerHTML = ''; dayStart(); }   // a dashboard arrived from the account
     if (kind === 'sync' || kind === 'replace') { E.invalidate(); if (S().profile.onboarded) announceSettlement(E.settlePending()); }
     if (kind === 'sync' || kind === 'replace' || kind === 'save') Pomo.reconcile();   // the running timer is the source of truth
-    if (kind !== 'quiet') scheduleRender(kind);
+    if (kind !== 'quiet' && ui.inPlace) renderTop(); else if (kind !== 'quiet') scheduleRender(kind);
     if (kind !== 'quiet') setTimeout(checkLevel, 60);
   });
   window.addEventListener('hashchange', route);

@@ -2,6 +2,7 @@
    own module so views never import main.js (which imports them). */
 
 export const ui = {
+  inPlace: false,         // set while a change patches its own DOM: onChange then skips the view redraw
   tab: 'home',
   day: null,              // the calendar day the app last rendered for
   drawer: false,          // sidebar open while in drawer mode

@@ -489,13 +489,18 @@ registerActions({
     if (dd) { dd.efficacy = null; E.invalidate(); save(); }   // null, not deleted: a missing key would let the synced copy bring the old value back
     closeModal();
   },
-  'session.rate': d => {
+  'session.rate': (d, e, el) => {
     const a = S().activities.find(x => x.id === d.id);
     const s = a && (a.sessions || []).find(x => String(x.start) === d.start);
     if (!s) return;
     const v = +d.v / 5;
     s.eff = s.eff === v ? null : v;
-    touch(a); E.invalidate(); save();
+    touch(a); E.invalidate();
+    ui.inPlace = true; try { save(); } finally { ui.inPlace = false; }   // no redraw: the focus wave keeps its motion
+    const row = el && el.closest('.sess');
+    if (!row) return;
+    row.querySelectorAll('.rate button').forEach((b, i) => b.classList.toggle('on', s.eff != null && s.eff * 5 >= i + 1 - 0.01));
+    const eff = row.querySelector('.sess-eff'); if (eff) eff.textContent = s.eff != null ? `${Math.round(s.eff * 5)}/5` : '';
   }
 });
 

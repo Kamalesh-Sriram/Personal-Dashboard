@@ -11,6 +11,7 @@ export const ui = {
   trackDate: null,        // Track: day being viewed
   habOpen: new Set(),     // Habits: expanded maps
   habNotes: new Set(),    // Habits: notes open
+  habScroll: null,        // Habits: a group key to scroll to on the next mount (the wind-down cue's Show me)
   habMore: new Set(),     // Habits: the row's More menu open
   habEdit: false,
   calMonth: null,         // Calendar: 'YYYY-MM'

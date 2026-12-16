@@ -174,8 +174,9 @@ function todayRing() {
 function openHabit(h) {
   const isNew = !h;
   const cur = h || { name: '', emoji: '', difficulty: 'easy', schedule: { type: 'daily' }, color: COLORS[S().habits.length % COLORS.length], startDate: today() };
-  let diff = cur.difficulty, sch = JSON.parse(JSON.stringify(cur.schedule || { type: 'daily' })), color = cur.color;
+  let group = E.groupOf(cur), diff = cur.difficulty, sch = JSON.parse(JSON.stringify(cur.schedule || { type: 'daily' })), color = cur.color;
   const body = () => `
+    <div class="field"><label>When</label><div data-g="grp">${swHtml(segHtml('habit.grp', E.HABIT_GROUPS, group), 'habit-grp')}</div></div>
     <div class="field"><label>Difficulty</label><div data-g="diff">${swHtml(segHtml('habit.diff', Object.keys(E.HABIT_DIFF).map(k => [k, E.HABIT_DIFF[k].label]), diff), 'habit-diff')}</div>
       <div class="hint">${E.HABIT_DIFF[diff].label}: +${E.HABIT_DIFF[diff].gain} XP per check-off, -${E.HABIT_DIFF[diff].loss} for a miss. ${E.HABIT_DIFF[diff].days} days to master this habit</div></div>
     <div class="field"><label>Schedule</label><div data-g="sch">${swHtml(segHtml('habit.sch', [['daily', 'Every day'], ['interval', 'Every N days'], ['weekdays', 'Chosen weekdays']], sch.type), 'habit-sch')}</div>
@@ -198,6 +199,7 @@ function openHabit(h) {
       dyn.addEventListener('click', e => {
         const b = e.target.closest('[data-v]'); if (!b) return;
         const g = b.closest('[data-g]').dataset.g, v = b.dataset.v;
+        if (g === 'grp') group = v;
         if (g === 'diff') diff = v;
         if (g === 'color') color = v;
         if (g === 'sch') sch = v === 'interval' ? { type: v, every: sch.every || 2 } : v === 'weekdays' ? { type: v, days: sch.days || [1, 2, 3, 4, 5] } : { type: 'daily' };
@@ -208,7 +210,7 @@ function openHabit(h) {
     },
     onSubmit: d => {
       const name = d.name.trim(); if (!name) return false;
-      const fields = { name, emoji: d.emoji.trim(), difficulty: diff, schedule: sch, color, startDate: d.startDate || today(), lvXp: clamp(parseInt(d.lvXp) || 0, 0, 500) };
+      const fields = { name, emoji: d.emoji.trim(), difficulty: diff, group, schedule: sch, color, startDate: d.startDate || today(), lvXp: clamp(parseInt(d.lvXp) || 0, 0, 500) };
       if (isNew) S().habits.push(touch({ id: uid(), ...fields, history: {} }));
       else {
         const cur = S().habits.find(x => x.id === h.id);
@@ -248,21 +250,33 @@ export default {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); inp.value = S().habits.find(x => x.id === id)?.notes || ''; ui.habNotes.delete(id); refresh(); }
     });
     if (lists) makeSortable(lists, {
-      item: '.hab', container: '.habs',
-      onDrop({ to }) {
-        const st = S();
-        st.habits = reorderWithin(st.habits, [...to.querySelectorAll(':scope > .hab')].map(el => el.dataset.id));
-        save();
+      item: '.hab', container: '.habs', zone: '.hab-grp', group: true,
+      onDrop({ el, to }) {
+        const st = S();                                   // read fresh on drop, never held across the drag
+        const h = st.habits.find(x => x.id === el.dataset.id), key = to.closest('.hab-grp').dataset.group;
+        if (h && E.groupOf(h) !== key) { h.group = key; touch(h); }
+        st.habits = reorderWithin(st.habits, [...to.querySelectorAll(':scope > .hab')].map(x => x.dataset.id));
+        E.invalidate(); save();
       }
     });
+    if (ui.habScroll) {
+      root.querySelector(`[data-group="${ui.habScroll}"]`)?.scrollIntoView({ block: 'start', behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth' });
+      ui.habScroll = null;
+    }
   },
   render() {
     const st = S(), t = today();
-    const due = st.habits.filter(h => E.isHabitDueOn(h, t)), off = st.habits.filter(h => !E.isHabitDueOn(h, t) && h.history[t] !== 'done');
-    // a habit that has been ticked moves down to its own section, out of the way of what is left;
-    // one done on a day it was not due joins it there
-    const iced = E.isRest(t) ? [] : due.filter(h => h.history[t] === 'rest');
-    const todo = due.filter(h => h.history[t] !== 'done' && !iced.includes(h)), done = st.habits.filter(h => h.history[t] === 'done');
+    const iced = E.isRest(t) ? [] : st.habits.filter(h => E.isHabitDueOn(h, t) && h.history[t] === 'rest');
+    const isDone = h => h.history[t] === 'done';
+    // inside a group: to do, frozen today, not due today, then done (a done habit sinks out of the way)
+    const band = h => isDone(h) ? 3 : iced.includes(h) ? 1 : E.isHabitDueOn(h, t) ? 0 : 2;
+    const group = key => st.habits.filter(h => E.groupOf(h) === key).map((h, i) => [h, i]).sort((x, y) => band(x[0]) - band(y[0]) || x[1] - y[1]).map(x => x[0]);
+    const allDone = E.habitsDue(t).length > 0 && !E.habitsDue(t).some(h => !isDone(h));
+    const section = ([key, label]) => {
+      const hs = group(key), total = hs.filter(h => (E.isHabitDueOn(h, t) && h.history[t] !== 'rest') || isDone(h)).length;
+      return `<section class="hab-grp${hs.length ? '' : ' is-empty'}" data-group="${key}"><div class="hab-sec-row"><span class="eyebrow hab-sec">${label}</span><span class="hab-cnt">${hs.filter(isDone).length}/${total}</span></div>
+        <div class="habs">${hs.map(h => habitHtml(h, E.isHabitDueOn(h, t))).join('')}</div></section>`;
+    };
     if (!st.habits.length) return `<div class="view-h"><h2>Habits</h2></div>
       <div class="card empty" style="padding:48px 16px">No habits yet. Start with one or two you can actually keep.<br><button class="btn primary" data-act="habit.new">${icon('plus')} Add a habit</button></div>`;
     return `<div class="view-h"><h2>Habits</h2><button class="btn sm primary" data-act="habit.new">${icon('plus')} Habit</button></div>
@@ -273,11 +287,8 @@ export default {
         <div class="hab-top-map">${overallMap()}</div>
         <div class="hab-today">${todayRing()}</div></section>
       <div id="hab-lists">
-        ${todo.length ? `<div class="habs">${todo.map(h => habitHtml(h, true)).join('')}</div>`
-          : due.length > iced.length ? `<div class="card empty hab-clear">${icon('check')} Every habit due today is done.</div>` : ''}
-        ${done.length ? `<div class="eyebrow hab-sec">Done today · ${done.length}</div><div class="habs">${done.map(h => habitHtml(h, E.isHabitDueOn(h, t))).join('')}</div>` : ''}
-        ${iced.length ? `<div class="eyebrow hab-sec">Frozen today · ${iced.length}</div><div class="habs">${iced.map(h => habitHtml(h, true)).join('')}</div>` : ''}
-        ${off.length ? `<div class="eyebrow hab-sec">Not due today</div><div class="habs">${off.map(h => habitHtml(h, false)).join('')}</div>` : ''}
+        ${allDone ? `<div class="card empty hab-clear">${icon('check')} Every habit due today is done.</div>` : ''}
+        ${E.HABIT_GROUPS.map(section).join('')}
       </div>`;
   }
 };

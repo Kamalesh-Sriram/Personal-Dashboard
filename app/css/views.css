@@ -455,7 +455,13 @@ html.dragging-on .tier.is-empty { display: block; }
 .hab.off:not(.done) { opacity: .62; }
 
 .hab { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.hab-sec { margin: 22px 0 10px; }
+/* a section per time of day; an empty one shows only while a habit is dragged */
+.hab-sec { margin: 0; }
+.hab-sec-row { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 10px; }
+.hab-cnt { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.hab-grp.is-empty { display: none; }
+html.dragging-on .hab-grp.is-empty { display: block; }
+.hab-grp.is-empty .habs { min-height: 64px; border: 1px dashed var(--line-2); border-radius: var(--r-ctl); }
 .view .eyebrow.hab-sec { font: 600 11px/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .hab-clear { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--good); padding: 18px; }
 .hab-clear svg { width: 18px; height: 18px; }

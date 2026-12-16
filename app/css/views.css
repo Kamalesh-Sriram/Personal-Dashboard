@@ -1712,3 +1712,55 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 .slm-set .conf p { margin: 0; font-size: 15px; }
 .slm-set .conf .conf-t { margin-bottom: 8px; font: 600 17px/1.3 var(--font-sans); }
 .slm-set .conf .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* ── Campaign (campaign-view.js) ── */
+.modal.cmp { width: min(920px, 100%); }
+.modal.cmp.s4 { width: min(620px, 100%); }
+.cmp .modal-b { padding-top: 14px; gap: 0; }
+.cmp-st { margin: 0 0 12px; font: 500 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.cmp-status { margin: 12px 0 18px; font: 400 13px/1.5 var(--font-mono); color: var(--text-2); }
+.cmp-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; }
+.cmp-rules { display: grid; align-content: start; }
+.cmp-rule { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); }
+.cmp-rule:first-child { border-top: 0; }
+.cmp-nm { font-size: 14px; color: var(--text); transition: opacity .2s; }
+.cmp-core { margin-left: 8px; padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 99px; font: 500 11px var(--font-mono); letter-spacing: .1em; color: var(--accent-text); vertical-align: 1px; }
+.cmp-rule.off .cmp-nm, .cmp-rule.off .cmp-step { opacity: .4; }
+.cmp-step { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; height: 32px; border: 1px solid var(--line-2); border-radius: 9px; background: #05060A; transition: opacity .2s; }
+.cmp-step.none { border-color: transparent; background: none; }
+.cmp-step button { height: 100%; border: 0; background: none; color: var(--text-2); font: 15px var(--font-mono); }
+.cmp-step button:disabled { cursor: default; }
+@media (hover: hover) { .cmp-step button:not(:disabled):hover { color: var(--text); } }
+.cmp-step button:not(:disabled):active { transform: scale(.97); }
+.cmp-step b { text-align: center; font: 500 13px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp-step b.cmp-soft { font-size: 11px; color: var(--warn); }
+.cmp-sum { display: flex; flex-direction: column; min-width: 0; padding-left: 28px; border-left: 1px solid var(--line); }
+.cmp-big { display: flex; align-items: baseline; }
+.cmp-figure { font: 500 56px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.cmp-big small { margin-left: 6px; font: 400 18px var(--font-sans); color: var(--text-2); }
+.cmp-sum dl { display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; margin: 22px 0 0; font-size: 13px; color: var(--text-2); }
+.cmp-sum dt, .cmp-sum dd { margin: 0; }
+.cmp-sum dd { font: 500 13px var(--font-mono); color: var(--text); text-align: right; }
+.cmp-lockl { margin: auto 0 0; padding-top: 22px; font-size: 13px; color: var(--text-2); }
+.cmp-nav { display: flex; gap: 10px; justify-content: space-between; margin-top: 18px; }
+.cmp-nav .btn:last-child:not(:first-child) { margin-left: auto; }
+.cmp-nav [hidden] { display: block; visibility: hidden; }
+.cmp-f { margin-top: 16px; }
+.cmp-f:first-of-type { margin-top: 0; }
+.cmp-f > label { display: block; margin-bottom: 6px; font: 500 12px var(--font-sans); color: var(--text-2); }
+.cmp-f .input { width: 100%; height: 44px; padding: 0 14px; border-radius: 11px; background: #05060A; border: 1px solid var(--line-2); font: 15px var(--font-sans); }
+.cmp-f .input:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.cmp-len { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cmp-f .cmp-lenin { width: 84px; text-align: center; font-family: var(--font-mono); }
+.cmp-unit, .cmp-end { font: 400 13px var(--font-mono); color: var(--text-2); }
+.cmp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cmp-chips button { padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 99px; background: none; font: 12px var(--font-sans); color: var(--text-2); text-align: left; }
+@media (hover: hover) { .cmp-chips button:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); } }
+.cmp-hold { position: relative; width: 100%; height: 54px; margin-top: 4px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 12%, #000); color: var(--text); font: 600 15px var(--font-sans); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background-color .2s; }
+.cmp-hold span { position: relative; }
+.cmp-hold svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cmp-hold rect { x: 1.25px; y: 1.25px; width: calc(100% - 2.5px); height: calc(100% - 2.5px); rx: 12px; fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 1 1; stroke-dashoffset: 1; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px var(--accent)); }
+.cmp-hold.drain rect { transition: stroke-dashoffset .3s ease-out; }
+:root[data-motion="off"] .cmp-hold.drain rect { transition: none; }
+.cmp-hold.signed { background: color-mix(in srgb, var(--accent) 24%, #000); }
+@media (max-width: 760px) { .cmp-cols { grid-template-columns: minmax(0, 1fr); } .cmp-sum { padding-left: 0; border-left: 0; padding-top: 18px; border-top: 1px solid var(--line); } .cmp-rule { grid-template-columns: minmax(0, 1fr) 128px 44px; gap: 10px; } }

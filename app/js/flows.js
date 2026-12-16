@@ -224,65 +224,13 @@ export function objectiveRows(m) {
 }
 
 /* ══════════════════════ MISSION: DEBRIEF ══════════════════════ */
-function debriefExecHtml() {
+export function debriefExecHtml(date = today()) {
   if (!S().settings.modules.mission) return '';
-  const ex = E.execScoreFor(today()), xp = E.levelState().today.parts.mission;
-  if (E.isRest(today())) return `<div class="pill">It's a rest day, so nothing is scored.</div>`;
+  const ex = E.execScoreFor(date), xp = E.levelState().today.parts.mission;
+  if (E.isRest(date)) return `<div class="pill">It's a rest day, so nothing is scored.</div>`;
   return ex === null
     ? `<div class="pill bad">No mission was set, so it earned no level XP</div>`
     : `<div class="pill ${ex >= 60 ? 'good' : ex >= 40 ? 'warn' : 'bad'}">Execution ${ex}% · +${xp} level XP</div>`;
-}
-function openDebrief() {
-  const t = today(), st = S(), sc = E.dayScore(t), m = E.missionFor(t);
-  const j = st.journal[t] || {}, day = st.days[t] || {};
-  const tm = E.missionFor(addDays(t, 1)) || {};
-  const x = st.settings.xp;
-  const modal = openModal({
-    title: 'Close the day', submit: 'Save', wide: true,
-    body: `<div class="telemetry">
-        <div><span>Focus</span><b>${fmtDur(E.focusMsOn(t))}</b></div>
-        <div><span>Tasks</span><b>${E.tasksDoneOn(t)}</b></div>
-        <div><span>Habits</span><b>${E.habitsDoneOn(t)}/${E.habitsDue(t).length}</b></div>
-        <div><span>XP vs ${esc(shadowName())}</span><b>${sc.total} / ${E.shadowXP(t)}</b></div>
-        <div><span>Start delay</span><b>${fmtMins(E.ttfbFor(t))}</b></div>
-        <div><span>Hesitations</span><b>${st.game.friction[t] || 0}</b></div>
-      </div>
-      ${m && st.settings.modules.mission ? `<div><div class="label" style="margin-bottom:6px">Tick off what you finished</div><div id="debrief-obj">${objectiveRows(m)}</div></div>` : ''}
-      <div id="debrief-exec">${debriefExecHtml()}</div>
-      <div class="form-row">
-        <div class="field"><label>What went right</label><textarea class="input" name="w" maxlength="2000">${esc(j.w || '')}</textarea></div>
-        <div class="field"><label>What went wrong</label><textarea class="input" name="l" maxlength="2000">${esc(j.l || '')}</textarea></div>
-      </div>
-      <div class="field"><label>The fix for tomorrow</label><input class="input" name="f" value="${esc(j.f || '')}" maxlength="300"></div>
-      <div class="form-row">
-        <div class="field"><label>Efficacy</label><div id="debrief-eff" class="eff-line">${effLineHtml(t)}</div></div>
-        <div class="field"><label>Energy (1-5)</label><input class="input" type="number" min="1" max="5" name="e" value="${j.e || ''}"></div>
-        <div class="field"><label>Minutes lost to social media</label><input class="input" type="number" min="0" max="1440" name="sm" value="${j.sm || ''}">
-          <div class="hint">First ${x.socialFreeMins} min free, then ${x.socialPerMin} XP per minute.</div></div>
-      </div>
-      ${st.settings.modules.mission ? `<div class="sep" style="margin:2px 0"></div>
-      <div class="form-row">
-        <div class="field"><label>Tomorrow's critical objective</label><input class="input" name="tc" value="${esc((tm.c && tm.c.t) || '')}" maxlength="140"></div>
-        <div class="field"><label>Tomorrow's fallback</label><input class="input" name="tf" value="${esc((tm.f && tm.f.t) || '')}" maxlength="140"></div>
-      </div><div class="hint">Set these tonight and tomorrow starts with a plan.</div>` : ''}`,
-    onSubmit: d => {
-      const st = S();                        // the state may have been replaced while this was open
-      const e = {};
-      ['w', 'l', 'f'].forEach(k => { if (d[k].trim()) e[k] = d[k].trim(); });
-      const sm = clamp(parseInt(d.sm) || 0, 0, 1440), en = clamp(parseInt(d.e) || 0, 0, 5);
-      if (sm) e.sm = sm; if (en) e.e = en;
-      st.journal[t] = e;               // kept even when empty, so a merge cannot bring an old entry back
-      if (st.settings.modules.mission && (d.tc.trim() || d.tf.trim())) {
-        const tom = addDays(t, 1), ex = E.missionFor(tom) || {};
-        st.game.missions[tom] = { c: { t: d.tc.trim(), done: false }, p: ex.p || [], f: { t: d.tf.trim(), done: false }, src: 'night', at: Date.now() };
-      }
-      st.game.notif.debrief = t;
-      E.invalidate(); save();
-      const pen = E.socialPenalty(t);
-      toast('Day saved', pen ? `${sm} minutes of social media cost you ${pen} XP. ${E.voice('social')}`.trim() : (d.tc && d.tc.trim() ? 'Tomorrow starts with: ' + d.tc.trim() : 'See you tomorrow.'), { kind: 'good' });
-    }
-  });
-  modal.el.dataset.debrief = '1';
 }
 function refreshDebrief() {
   const o = document.getElementById('debrief-obj'), e = document.getElementById('debrief-exec'), m = E.missionFor(today());
@@ -345,7 +293,7 @@ function openSleep(date = today()) {
   });
 }
 /** "Efficacy: 67%, worked out from your tasks" for the day log form, with the button that opens the dial. */
-function effLineHtml(date) {
+export function effLineHtml(date) {
   const saved = Number.isFinite((S().days[date] || {}).efficacy), v = E.efficacyOn(date);
   return `<span>${v == null ? 'Efficacy: not set yet' : `Efficacy: ${v}%, ${saved ? 'set by you' : 'worked out from your tasks'}`}</span>
     <button type="button" class="btn sm" data-act="log.efficacy" data-date="${date}">${saved ? 'Change' : 'Set'}</button>`;
@@ -459,7 +407,6 @@ registerActions({
     else if (nx) toast(nx.line, '', { ms: 9000, buttons: nx.buttons });
   },
   'brief.open': openBrief,
-  'debrief.open': openDebrief,
   'channel.toggle': (d, e, el) => toggleChannel(el, shadowName()),
   'mission.toggle': d => { toggleObjective(d.path); refreshDebrief(); },
   'escape.hold': async () => {
@@ -601,4 +548,4 @@ registerActions({
   'level.settings': () => { closeModal(); ui.settingsTab = 'game'; location.hash = '#/settings'; refresh(); }
 });
 
-export { openBrief, openDebrief, stopAndRate };
+export { openBrief, stopAndRate };

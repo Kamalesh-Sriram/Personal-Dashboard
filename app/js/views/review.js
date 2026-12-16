@@ -7,6 +7,7 @@ import { esc, today, addDays, parseYmd, fmtDate, fmtMins, fmtDur, avg, clamp } f
 import { ui, refresh } from '../bus.js';
 import { L } from '../flows.js';
 import { renderNotes } from './notes.js';
+import './reviewflow.js';
 import { weekKey, HALF_AREAS, HALF_QS, halfText, halfOf, halfShift, halfName, halfDefault, halfDue, halfStats } from '../reviewcalc.js';
 
 function halfHtml() {

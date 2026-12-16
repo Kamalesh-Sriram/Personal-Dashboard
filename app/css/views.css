@@ -1511,3 +1511,67 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
   -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
 .rvw-ff .ff-cv { width: 100%; height: 100%; display: block; }
 .rvw-flow .modal-h, .rvw-flow .modal-b, .rvw-flow .modal-f { position: relative; z-index: 1; }
+.rvw-flow, .rvw-form { position: relative; }
+.rvw-flow { width: min(640px, 100%); }
+.modal-h .m-ask { margin: 4px 0 0; font: 600 20px/1.35 var(--font-sans); color: var(--text); }
+.rvw-flow .m-line { font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.rvw-flow .modal-b { gap: 12px; padding-top: 14px; }
+.rvw-flow .modal-f { align-items: center; padding-top: 14px; }
+.rvw-flow .modal-f .grow, .rvw-form .modal-f .grow { flex: 1; }
+.rvw-in { animation: rvw-rise .32s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes rvw-rise { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
+:root[data-motion="off"] .rvw-in { animation: none; }
+.rvw-ans { display: grid; gap: 12px; }
+.rvw-ta { min-height: 96px; resize: none; background: #05060A; border-radius: 12px; padding: 14px 16px; font: 15px/1.55 var(--font-sans); }
+.rvw-ta:focus, .rvw-flow .input:focus { border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent); outline: none; }
+.rvw-recall { margin: 0; font-size: 13px; color: var(--text-3); }
+.rvw-recall button, .rvw-days button { border: 0; background: none; color: var(--text-2); font: italic 13px var(--font-sans); padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; text-align: left; }
+.rvw-days { font-size: 13px; color: var(--text-3); }
+.rvw-days summary { cursor: pointer; }
+.rvw-days button { display: block; margin-top: 6px; font-style: normal; text-decoration: none; }
+.rvw-days b { font: 500 12px var(--font-mono); color: var(--text-2); margin-right: 6px; }
+.rvw-rates { display: grid; gap: 10px; }
+.rvw-rr { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 14px; font-size: 14px; color: var(--text-2); }
+.rvw-rk { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.rvw-rk button { height: 38px; border-radius: 9px; border: 1px solid var(--line-2); background: #05060A; color: var(--text-2); font: 500 14px var(--font-mono); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, transform .1s; }
+.rvw-rk button:active { transform: scale(.97); }
+.rvw-rk button.was { border-style: dashed; border-color: color-mix(in srgb, var(--text-2) 50%, transparent); }
+.rvw-rk button.on { color: #fff; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, #000); box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent); }
+.rvw-choice { display: flex; gap: 8px; }
+.rvw-choice button { flex: 1; height: 44px; border-radius: 10px; border: 1px solid var(--line-2); background: #05060A; color: var(--text); font: 500 14px var(--font-sans); cursor: pointer; transition: background-color .15s, border-color .15s, transform .1s; }
+.rvw-choice button:active { transform: scale(.97); }
+.rvw-choice .y.on, .rvw-choice .y:hover { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, #000); }
+.rvw-choice .p.on, .rvw-choice .p:hover { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, #000); }
+.rvw-choice .n.on, .rvw-choice .n:hover { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, #000); }
+.rvw-dots { display: flex; gap: 8px; align-items: center; }
+.rvw-dots button { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: 1px solid rgb(200 212 255 / .32); background: none; cursor: pointer; transition: background-color .2s, border-color .2s, box-shadow .2s; }
+.rvw-dots button:disabled { cursor: default; opacity: .5; }
+.rvw-dots button.done { background: var(--accent); border-color: var(--accent); }
+.rvw-dots button.cur { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.rvw-rb { display: grid; gap: 12px; }
+.rvw-rb > div { border-top: 1px solid var(--line); padding-top: 10px; }
+.rvw-rb h3 { margin: 0 0 4px; font: 500 12px var(--font-sans); color: var(--text-3); }
+.rvw-rb p { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.rvw-rbr { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; }
+.rvw-rbr span { width: 150px; }
+.rvw-d5 { display: inline-flex; gap: 5px; vertical-align: middle; }
+.rvw-d5 b { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--line-2); }
+.rvw-d5 b.on { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 6px -1px var(--accent); }
+.rvw-d5 b.was { box-shadow: 0 0 0 2px #000, 0 0 0 3px color-mix(in srgb, var(--text-2) 60%, transparent); }
+.rvw-empty { color: var(--text-3); font-size: 13px; margin: 0; }
+/* the manual form */
+.rvw-per { display: flex; align-items: center; gap: 8px; font: 13px var(--font-mono); color: var(--text-2); }
+.rvw-pd { position: relative; cursor: pointer; } .rvw-pd input { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }
+.rvw-tele { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.rvw-tele > div { font-size: 12px; color: var(--text-3); display: flex; flex-direction: column; gap: 2px; }
+.rvw-tele b { font: 500 16px var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.rvw-fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+.rvw-fgrid > div { min-width: 0; } .rvw-fgrid .full { grid-column: 1 / -1; }
+.rvw-fgrid label { display: block; font: 500 12px var(--font-sans); color: var(--text-2); margin-bottom: 6px; text-transform: none; letter-spacing: 0; }
+.rvw-fgrid .rvw-ta { min-height: 72px; font-size: 14px; }
+.rvw-saved { font: 12px var(--font-mono); color: var(--text-3); }
+@media (max-width: 760px) {
+  .modal-h .m-ask { font-size: 24px; }
+  .rvw-flow .modal-f { position: sticky; bottom: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: #000; border-top: 1px solid var(--line); }
+  .rvw-rr { grid-template-columns: 1fr; gap: 6px; } .rvw-fgrid { grid-template-columns: 1fr; }
+}

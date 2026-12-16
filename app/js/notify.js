@@ -132,7 +132,7 @@ export function nudgeTick() {
     const bAt = E.briefMin(), dAt = E.debriefMin();
     if (cfg.brief && n.brief !== t && nowMin >= bAt && nowMin <= bAt + 120 && nowMin < dAt && !modalOpen()) { n.brief = t; dirty = true; runAction('brief.open'); }
     if (cfg.brief && !E.hasMission(t) && n.nomission !== t && nowMin >= bAt + 180 && nowMin < dAt) { n.nomission = t; dirty = true; notify('No mission yet', E.voice('nomission') || 'Set one so the day has a target.', { tag: 'hq-mission', planned: true }); }
-    if (cfg.debrief && nowMin >= dAt && n.debrief !== t && !modalOpen()) { n.debrief = t; dirty = true; notify('Time to close the day', E.voice('night') || 'Write up the day and plan tomorrow.', { tag: 'hq-debrief', planned: true }); runAction('debrief.open'); }
+    if (cfg.debrief && nowMin >= dAt && n.debrief !== t && !modalOpen()) { n.debrief = t; dirty = true; notify('Time to close the day', E.voice('night') || 'Write up the day and plan tomorrow.', { tag: 'hq-debrief', planned: true }); }
   }
   // A payment leaving tomorrow, said once, at 10:00 or the first time the app is open after that.
   if (cfg.subs && nowMin >= 10 * 60) {

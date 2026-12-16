@@ -91,3 +91,13 @@ test('every other rule has its check', () => {
   assert.equal(C.ruleState('habits', 90, { ...base, final: true, now: Infinity, habitsPct: 80 }).state, 'broken');
   assert.equal(C.ruleState('social', 30, { ...base, social: 31 }).state, 'broken');
 });
+test('bed: held up to the goal plus 30 minutes, judged in night minutes', () => {
+  const night = hm => { const [h, m] = hm.split(':').map(Number); return (h * 60 + m - 720 + 1440) % 1440; };
+  const f = (hm, goal) => ({ ...base, bedMin: night(hm), bedGoal: night(goal) });
+  assert.equal(C.ruleState('bed', true, f('00:15', '23:45')).state, 'held');
+  assert.equal(C.ruleState('bed', true, f('00:16', '23:45')).state, 'broken');
+  assert.equal(C.ruleState('bed', true, f('23:10', '23:45')).state, 'held');
+  assert.equal(C.ruleState('bed', true, { ...base, bedGoal: night('23:45') }).state, 'open');
+  assert.equal(C.ruleState('bed', true, { ...base, final: true, now: Infinity, bedGoal: night('23:45') }).state, 'broken');
+  assert.equal(C.dailyLabel('bed', true, { h24: true, goal: night('23:45') }), 'In bed by 00:15 last night');
+});

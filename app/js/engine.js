@@ -11,6 +11,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 import { S, save, saveQuiet, touch, tombstone, onChange } from './store.js';
 import * as CC from './campcalc.js';
+import { nightMin } from './sleepcalc.js';
 import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur, fmtMins, fmtMinOfDay } from './util.js';
 
 /* ── constants ── */
@@ -1162,8 +1163,13 @@ export function campaignFacts(date, final = false, now = Date.now()) {
     debrief: !!(j && (hasJournal(j) || j.m || j.e)), exec: st.settings.modules.mission ? execScoreFor(date) : null,
     critDone: !!(m && m.c && m.c.t && m.c.done), crit: c.preset === 'war',
     habitsPct: due.length ? Math.round(due.filter(h => h.history[date] === 'done').length / due.length * 100) : null,
-    social: socialMinsOn(date)
+    social: socialMinsOn(date), ...bedFacts(date)
   };
+}
+/** The night before `date` (it is logged under the date he wakes): when he went to bed, and the goal in force that night. */
+function bedFacts(date) {
+  const st = S(), sl = (st.days[date] || {}).sleep, plan = st.sleep && st.sleep.plan;
+  return { bedMin: sl && sl.start ? nightMin(sl.start) : null, bedGoal: sl && sl.goal != null ? sl.goal : plan && plan.on ? plan.step : null };
 }
 /** One rule's state now, with its number and its sentence. */
 export function ruleStatus(id, date = today(), now = Date.now()) {

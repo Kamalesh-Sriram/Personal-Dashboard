@@ -316,7 +316,7 @@ export function openSleep(date = today(), pre = null) {
       let mins = hmToMin(d.end) - hmToMin(d.start);
       if (mins <= 0) mins += 1440;
       const dd = S().days[date] || (S().days[date] = {});
-      dd.sleep = { start: d.start, end: d.end, hrs: Math.round(mins / 6) / 10 };
+      dd.sleep = { start: d.start, end: d.end, hrs: Math.round(mins / 6) / 10, ...(S().sleep.plan && S().sleep.plan.on ? { goal: dd.sleep && dd.sleep.goal != null ? dd.sleep.goal : S().sleep.plan.step } : {}) };
       E.invalidate(); save();
     }
   });

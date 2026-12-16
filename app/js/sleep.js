@@ -19,11 +19,13 @@ const clearStamp = () => { S().sleep.now = touch({ at: null }); };
 export function goToBed() {
   const at = S().sleep.now && S().sleep.now.at;
   if (at && Date.now() - at < 4 * 3600000) return;
-  S().sleep.now = touch({ at: Date.now() }); save();
+  const plan = S().sleep.plan;
+  S().sleep.now = touch({ at: Date.now(), ...(plan && plan.on ? { goal: plan.step } : {}) }); save();   // the step in force tonight: a campaign judges the night against it
   say('Sleep well. I will log you when you are up.');
 }
 export function wakeUp() {
   const at = S().sleep.now && S().sleep.now.at; if (!at) return;
+  const goal = S().sleep.now.goal;
   const up = Date.now(), n = SC.nightFromTaps(at, up);
   clearStamp();
   if (!n) {
@@ -32,7 +34,7 @@ export function wakeUp() {
     return;
   }
   const dd = S().days[n.date] || (S().days[n.date] = {});
-  dd.sleep = { start: n.start, end: n.end, hrs: n.hrs, via: n.via };
+  dd.sleep = { start: n.start, end: n.end, hrs: n.hrs, via: n.via, ...(goal != null ? { goal } : {}) };
   E.invalidate(); save();
   const T = now(up).T, line = SC.upLine(up, SC.tsAtNight(n.date, T.wake), T.wake, h24(), { rest: E.isRest(n.date), winter: SC.isWinter(n.date) });
   if (line) say(line);

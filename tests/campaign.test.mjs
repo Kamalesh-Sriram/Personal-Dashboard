@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultState, _setStateForTests, S } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
+import * as CC from '../app/js/campcalc.js';
 import { mergeStates, mergeCampaign } from '../app/js/merge.js';
 import { today, addDays, parseYmd, deepClone } from '../app/js/util.js';
 
@@ -241,4 +242,17 @@ test('the escape line reads the if-then back', () => {
   fresh(st => { setup(st); st.settings.shadow.voice = 'cold'; });
   sign(addDays(T, -3), { pledge: { text: 'I will.', ifThen: 'stand up, drink water, and begin with five minutes' } });
   assert.equal(E.say('campaign-escape', E.campaignVars()), 'You asked for a break before your first block. You wrote that when you feel hungry or tired you would stand up, drink water, and begin with five minutes. Begin now.');
+});
+
+test('the bed rule joins Hard and War with a sleep plan, and judges against the step in force that night', () => {
+  fresh(st => { setup(st); st.sleep.plan = { on: true, step: 705, extra: 0 }; });
+  const c = E.campCtx(); assert.equal(c.sleep, true);
+  const off = { ...c, sleep: false };
+  assert.equal(Object.keys(CC.presetRules('hard', c)).length, Object.keys(CC.presetRules('hard', off)).length + 1);
+  assert.equal(Object.keys(CC.presetRules('war', c)).length, Object.keys(CC.presetRules('war', off)).length + 1);
+  fresh(st => { setup(st); st.journal[Y] = { w: 'ok' }; st.sleep.plan = { on: true, step: 705, extra: 0 }; });
+  sign(addDays(T, -1), { rules: { start: 30, floor: 360, debrief: true, bed: true } });
+  work(Y, 9, 10, 15, 30); S().days[Y] = { sleep: { start: '00:40', end: '07:00', hrs: 6.3, goal: 705 } };
+  S().sleep.plan.step = 780; E.invalidate();                                   // the plan moved on since: the night keeps its own goal
+  assert.ok(settle()[Y].cr.b.includes('bed'));
 });

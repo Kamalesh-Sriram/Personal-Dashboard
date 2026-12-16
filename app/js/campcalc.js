@@ -115,7 +115,7 @@ export function dailyLabel(id, n, o = {}) {
     case 'habits': return `Do at least ${n}% of your habits`;
     case 'social': return `Social media at most ${n} min, by your own count`;
     case 'lock': return `Leaving a timer takes ${n / 60} min`;
-    case 'bed': return `In bed by ${clock((o.goal || 0) + 30)} last night`;
+    case 'bed': return `In bed by ${fmtMinOfDay(((o.goal || 0) + 30 + 720) % 1440, o.h24 !== false)} last night`;   // goal is in night minutes (after noon)
     default: return id;
   }
 }

@@ -119,7 +119,8 @@ function fit(instant) {
   const prev = isl.dataset.w, z = fx.zoom();
   isl.classList.remove('nogo');
   const cap = folded ? COMPACT_MAX : Math.min(WIDE_MAX, Math.max(MAX_W, isl.parentElement.getBoundingClientRect().width / z));   // a long line widens the island first, up to WIDE_MAX or the room the page has
-  isl.style.setProperty('--isl-cap', cap + 'px');
+  // a cap lower than the island's current width would clamp it at once (max-width is not transitioned): keep the old width's room while it animates
+  isl.style.setProperty('--isl-cap', (anim && prev ? Math.max(cap, +prev) : cap) + 'px');
   isl.style.transition = 'none'; isl.style.width = 'max-content';
   let natural = isl.getBoundingClientRect().width / z;
   if (folded && natural > COMPACT_MAX && isl.querySelector('.isl-go')) {   // the action stays only if the whole line fits

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultState, _setStateForTests, S } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { today, addDays, parseYmd } from '../app/js/util.js';
-import { weekKey, weekRange, weekShift, fmtRange, halfOf, halfShift, halfRange, halfDue, halfDefault, spokenDur, num, ordinal, clause, stepsFor, setAnswer, firstOpenStep, weekRatingAvg, lastWheel, recallFor } from '../app/js/reviewcalc.js';
+import { weekKey, weekRange, weekShift, fmtRange, halfOf, halfShift, halfRange, halfDue, halfDefault, spokenDur, num, ordinal, clause, stepsFor, setAnswer, firstOpenStep, weekRatingAvg, lastWheel, recallFor, dueReviews, reviewOffer, markOffered, weekRatingTrend, dayLog, periodStats } from '../app/js/reviewcalc.js';
 
 const T = today(), Y = addDays(T, -1);
 const at = (date, h, m = 0) => parseYmd(date).getTime() + (h * 60 + m) * 60000;
@@ -108,4 +108,55 @@ test('recall is the same question last time', () => {
   fresh(st => { st.journal[Y] = { l: 'Started late after the gym.' }; });
   assert.deepEqual(recallFor('day', T, 'l'), { label: 'Yesterday', text: 'Started late after the gym.' });
   assert.equal(recallFor('day', T, 'g'), null);
+});
+
+test('week due from Sunday 18:00, last week due until Monday noon, late day end respected', () => {
+  fresh(st => { st.settings.review = { weekDay: 0, weekAt: '18:00', island: true }; });
+  assert.equal(dueReviews({ date: '2026-12-20', min: 17 * 60 }).week, null);
+  assert.equal(dueReviews({ date: '2026-12-20', min: 18 * 60 }).week, '2026-W51');
+  assert.equal(dueReviews({ date: '2026-12-21', min: 11 * 60 }).week, '2026-W51');
+  assert.equal(dueReviews({ date: '2026-12-21', min: 12 * 60 }).week, null);
+  assert.equal(dueReviews({ date: '2026-12-20', min: 1440 + 90 }).week, '2026-W51');
+  setAnswer('week', '2026-W51', '_w', 'Shipped it');
+  assert.equal(dueReviews({ date: '2026-12-20', min: 19 * 60 }).week, null);
+});
+test('a Friday review day stays due over the weekend', () => {
+  fresh(st => { st.settings.review.weekDay = 5; });
+  assert.equal(dueReviews({ date: '2026-12-19', min: 600 }).week, '2026-W51');
+});
+test('the island offers each review once, and not when switched off', () => {
+  fresh(st => { st.settings.notify.debriefAt = '21:30'; });
+  const now = { date: '2026-12-16', min: 21 * 60 + 40 };
+  assert.deepEqual(reviewOffer(now, '21:40'), { scale: 'day', key: '2026-12-16', text: 'It is 21:40. Want to close the day? It takes two minutes.' });
+  markOffered('day', '2026-12-16');
+  assert.equal(reviewOffer(now, '21:40'), null);
+  S().settings.review.island = false; S().game.notif.reviewDay = null;
+  assert.equal(reviewOffer(now, '21:40'), null);
+});
+test('week numbers cover the week and compare it with the week before; days after today are future', () => {
+  const k = weekShift(weekKey(T), -1), mon = weekRange(k).from, pm = addDays(mon, -7);
+  fresh(st => {
+    st.activities.push(activity('work'));
+    const s = st.activities[0].sessions, add = (d, mins) => s.push({ date: d, start: at(d, 9), end: at(d, 9) + mins * 60000, dur: mins * 60000, eff: 1 });
+    add(mon, 60); add(addDays(mon, 1), 30); add(pm, 30); add(addDays(pm, 1), 30);
+  });
+  const x = periodStats('week', k);
+  assert.equal(x.days.length, 7);
+  assert.equal(x.focus, 90 * 60000); assert.equal(x.prevFocus, 60 * 60000);
+  assert.equal(x.days.some(d => d.future), false);
+  assert.equal(periodStats('week', weekKey(T)).days.filter(d => d.future).length, 6 - ((new Date().getDay() + 6) % 7));
+});
+test('rating trend skips underscore keys and keeps names answered in old weeks', () => {
+  fresh(st => { st.settings.ratings = ['Health']; st.weekRatings['2026-W50'] = { Health: 3, Old: 2, _w: 'x', _wheel: { Money: 5 } }; });
+  const t = weekRatingTrend('2026-W51', 2);
+  assert.deepEqual(t.keys, ['2026-W50', '2026-W51']);
+  assert.deepEqual(t.series, [{ name: 'Health', values: [3, null] }, { name: 'Old', values: [2, null] }]);
+});
+test('day log: only sections with data, in order', () => {
+  fresh(st => { st.journal[Y] = { w: 'Early start', m: 4, f: 'Gym first', fd: 1 }; st.days[Y] = { sleep: { start: '23:40', end: '07:05', hrs: 7.4 }, tasksArchived: 3 }; st.notes = [{ id: 'n1', t: 'Idea', at: parseYmd(Y).getTime() + 3600e3 * 10 }, { id: 'n2', t: 'Gone', at: parseYmd(Y).getTime() + 3600e3 * 11, del: 1 }]; });
+  const log = dayLog(Y, { txs: [{ d: Y, n: 'Albert Heijn', a: -12.5 }] });
+  assert.deepEqual(log.sections.map(s => s.k), ['numbers', 'tasks', 'sleep', 'journal', 'notes', 'money']);
+  assert.deepEqual(log.sections.find(s => s.k === 'journal').items.map(i => i.label), ['Mood', 'What went right', 'The fix for tomorrow', 'The next day']);
+  assert.deepEqual(log.sections.find(s => s.k === 'notes').items.map(i => i.t), ['Idea']);
+  assert.deepEqual(dayLog(addDays(T, -400)).sections, []);
 });

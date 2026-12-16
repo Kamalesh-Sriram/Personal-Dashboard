@@ -1,7 +1,7 @@
 /* REVIEW CALC: period keys, question lists, answers, numbers, due logic and the day log. DOM-free. */
 import { S } from './store.js';
 import * as E from './engine.js';
-import { today, addDays, parseYmd, fmtDate, avg, daysBetween } from './util.js';
+import { today, addDays, parseYmd, fmtDate, avg, daysBetween, dateOf, minOfDay, clockToDayMin } from './util.js';
 
 /** ISO week key, e.g. 2026-W46: ratings are kept per week. */
 export function weekKey(date = today()) {
@@ -179,7 +179,24 @@ function weekStatsFor(key) {
 }
 export function periodStats(scale, key) {
   if (scale === 'week') return weekStatsFor(key);
-  throw new Error('periodStats: ' + scale);
+  const st = S();
+  if (scale === 'day') {
+    const due = E.habitsDue(key), v = st.game.days[key], j = st.journal[key] || {};
+    return { focus: E.focusMsOn(key), prevFocus: E.focusMsOn(addDays(key, -1)), tasks: E.tasksDoneOn(key),
+      habitsDone: due.filter(h => h.history[key] === 'done').length, habitsDue: due.length, rest: E.isRest(key), v: v ? v.v : null,
+      you: v ? v.x : E.dayScore(key).total, shadow: v ? v.s : (key <= today() ? E.shadowXP(key) : 0),
+      efficacy: (st.days[key] || {}).efficacy ?? (key === today() ? E.autoEfficacy(st, key) : null), mood: j.m || null, energy: j.e || null };
+  }
+  const x = halfStats(key), { from, to } = halfRange(key), end = to < today() ? to : today();
+  const n = Math.max(0, daysBetween(from, end) + 1), pFrom = halfRange(halfShift(key, -1)).from;
+  let prevFocus = 0; for (let i = 0; i < n; i++) prevFocus += E.focusMsOn(addDays(pFrom, i));
+  const months = [];
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(+from.slice(0, 4), +from.slice(5, 7) - 1 + i, 1), ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    let f = 0; if (ym + '-01' <= end) for (let c = ym + '-01'; c.slice(0, 7) === ym && c <= end; c = addDays(c, 1)) f += E.focusMsOn(c);
+    months.push({ ym, label: d.toLocaleDateString('en-GB', { month: 'short' }), focus: f, future: ym + '-01' > end });
+  }
+  return { ...x, prevFocus, months };
 }
 
 /* ── spoken beats ── */
@@ -392,4 +409,93 @@ export function ringFor(scale, key, k, sub) {
   if (scale === 'week' && k === 'ratings') { const v = (S().weekRatings[weekShift(key, -1)] || {})[sub]; return v > 0 ? v : null; }
   const start = scale === 'week' ? reviewDay(key) : halfRange(key).from, w = lastWheel(start);
   return w && w.marks[sub] ? w.marks[sub] : null;
+}
+
+/* ══════════════════════ TRENDS ══════════════════════ */
+const weekKeysEnding = (endKey, n) => Array.from({ length: n }, (_, i) => weekShift(endKey, i - n + 1));
+export function weekRatingTrend(endKey, n = 8) {
+  const keys = weekKeysEnding(endKey, n), names = [...S().settings.ratings];
+  keys.forEach(k => Object.keys(S().weekRatings[k] || {}).forEach(c => { if (!c.startsWith('_') && +S().weekRatings[k][c] > 0 && !names.includes(c)) names.push(c); }));
+  return { keys, series: names.map(name => ({ name, values: keys.map(k => { const v = +(S().weekRatings[k] || {})[name]; return v > 0 ? v : null; }) })) };
+}
+export function moodTrend(endKey, n = 8) {
+  const keys = weekKeysEnding(endKey, n), one = (k, f) => {
+    const { from } = weekRange(k), v = [];
+    for (let i = 0; i < 7; i++) { const j = S().journal[addDays(from, i)]; if (j && j[f]) v.push(j[f]); }
+    return v.length >= 3 ? r1(avg(v)) : null;
+  };
+  return { keys, series: [{ name: 'Mood', values: keys.map(k => one(k, 'm')) }, { name: 'Energy', values: keys.map(k => one(k, 'e')) }] };
+}
+
+/* ══════════════════════ WHAT IS DUE ══════════════════════ */
+/** now = { date, min }: min past 1440 on a late day. */
+export const nowObj = () => { const date = today(); return { date, min: minOfDay(Date.now(), date) }; };
+export function dueReviews(now) {
+  const { date, min } = now, rv = S().settings.review || {}, K = weekKey(date), rd = reviewDay(K);
+  let week = null;
+  if ((date > rd || (date === rd && min >= clockToDayMin(rv.weekAt || '18:00'))) && !isDone('week', K)) week = K;
+  else { const prev = weekShift(K, -1); if (date === weekRange(K).from && min < 720 && !isDone('week', prev)) week = prev; }
+  const hk = halfDefault(date);
+  return { day: min >= E.debriefMin() && !isDone('day', date) ? date : null, week, half: halfDue(hk, date) ? hk : null };
+}
+export function firstDue(now) {
+  const d = dueReviews(now);
+  return d.day ? { scale: 'day', key: d.day } : d.week ? { scale: 'week', key: d.week } : d.half ? { scale: 'half', key: d.half } : null;
+}
+const STAMP = { day: 'reviewDay', week: 'reviewWeek', half: 'reviewHalf' };
+export function reviewOffer(now, clock) {
+  const rv = S().settings.review || {};
+  if (rv.island === false) return null;
+  const d = dueReviews(now), n = S().game.notif;
+  for (const scale of ['day', 'week', 'half']) {
+    const key = d[scale]; if (!key || n[STAMP[scale]] === key) continue;
+    let text;
+    if (scale === 'day') text = `It is ${clock}. Want to close the day? It takes two minutes.`;
+    else if (scale === 'week') text = key === weekKey(now.date)
+      ? `It is ${weekdayLong(now.date)}${now.min >= 1020 ? ' evening' : ''}. Ready for your weekly review? It takes about ten minutes.`
+      : 'Last week is still open until noon. Want to close it now? It takes about ten minutes.';
+    else text = 'Your half-year review is open. Do you want to start it now?';
+    return { scale, key, text };
+  }
+  return null;
+}
+export function markOffered(scale, key) { S().game.notif[STAMP[scale]] = key; }
+
+/* ══════════════════════ THE DAY LOG ══════════════════════ */
+export function firstDay() {
+  const st = S(), all = [st.profile.createdAt, st.game.start, ...Object.keys(st.journal), ...Object.keys(st.days)].filter(d => /^\d{4}-\d\d-\d\d$/.test(d || ''));
+  return all.sort()[0] || today();
+}
+export function dayLog(date, { workouts = [], txs = [] } = {}) {
+  const st = S(), sec = [], t = today(), j = st.journal[date] || {}, day = st.days[date] || {}, p = periodStats('day', date);
+  if (date > t) return { date, sections: [] };
+  if (p.focus || p.you || p.efficacy) sec.push({ k: 'numbers', focus: p.focus, xp: p.you, v: p.v, shadow: p.shadow, efficacy: p.efficacy });
+  const m = E.missionFor(date);
+  if (st.settings.modules.mission && m) {
+    const items = [];
+    if (m.c && m.c.t) items.push({ tier: 'Critical', t: m.c.t, done: !!m.c.done });
+    (m.p || []).forEach(x => { if (x.t) items.push({ tier: 'Primary', t: x.t, done: !!x.done }); });
+    if (m.f && m.f.t) items.push({ tier: 'Fallback', t: m.f.t, done: !!m.f.done });
+    if (items.length) sec.push({ k: 'mission', items });
+  }
+  const ss = E.sessionsOn(date);
+  if (ss.length) sec.push({ k: 'timers', items: ss.map(({ a, s }) => ({ name: a.name, color: a.color, start: s.start, end: s.end, dur: s.dur, live: !!s.live, eff5: s.eff == null ? null : Math.round(s.eff * 5) })) });
+  const done = (st.cards.done || []).filter(c => c.doneAt === date).map(c => c.title || c.t || c.name || 'Task');
+  if (done.length || day.tasksArchived) sec.push({ k: 'tasks', items: done, archived: day.tasksArchived || 0 });
+  const due = E.habitsDue(date), dn = due.filter(h => h.history[date] === 'done').map(h => h.name);
+  if (due.length) sec.push({ k: 'habits', done: dn, missed: date < t ? due.filter(h => h.history[date] !== 'done').map(h => h.name) : [] });
+  if (day.sleep && day.sleep.hrs) sec.push({ k: 'sleep', start: day.sleep.start, end: day.sleep.end, hrs: day.sleep.hrs });
+  const items = [];
+  if (j.e) items.push({ label: 'Energy', text: `${j.e} out of 5` });
+  if (j.m) items.push({ label: 'Mood', text: `${j.m} out of 5` });
+  [['w', 'What went right'], ['g', 'Three good things'], ['l', 'What went wrong'], ['f', 'The fix for tomorrow']].forEach(([k, label]) => { if (j[k] && String(j[k]).trim()) items.push({ label, text: j[k] }); });
+  if (j.fd != null) items.push({ label: 'The next day', text: j.fd ? 'You did it.' : 'It did not happen.' });
+  if (items.length) sec.push({ k: 'journal', items });
+  const notes = (st.notes || []).filter(n => !n.del && dateOf(n.at) === date).sort((a, b) => a.at - b.at).map(n => ({ t: n.t, at: n.at }));
+  if (notes.length) sec.push({ k: 'notes', items: notes });
+  const gy = workouts.filter(w => dateOf(w.start) === date).map(w => ({ title: w.title, n: (w.ex || []).length, dur: Math.max(0, (w.end || w.start) - w.start) }));
+  if (gy.length) sec.push({ k: 'gym', items: gy });
+  const mx = txs.filter(x => x.d === date).map(x => ({ n: x.n, a: x.a }));
+  if (mx.length) sec.push({ k: 'money', items: mx, total: Math.round(mx.reduce((n, x) => n + x.a, 0) * 100) / 100 });
+  return { date, sections: sec };
 }

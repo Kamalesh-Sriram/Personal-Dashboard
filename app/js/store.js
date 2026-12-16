@@ -154,6 +154,7 @@ export function defaultState() {
       combo: {},                                         // date -> longest chain
       notif: {},                                         // rate-limit stamps
       holds: 0, folds: 0,
+      foldDay: {},                                       // date -> folds that day (a campaign judges it)
       focusActId: null,
       pomo: null,                                        // the running Pomodoro session, if any (see pomocalc.js)
       pomoLog: [],                                       // finished sessions

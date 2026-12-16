@@ -129,6 +129,18 @@ function mergeVerdicts(p, s) {
   });
   return out;
 }
+/** The signed campaign. The higher number is the newer campaign and wins whole; for the same one the later signing is
+ *  the base, easing requests and force majeure days are unions (nothing already asked for is lost). */
+export function mergeCampaign(a, b) {
+  if (!a || !b) return a || b;
+  if ((a.no || 0) !== (b.no || 0)) return (a.no || 0) > (b.no || 0) ? a : b;
+  const pa = (a.pledge && a.pledge.at) || 0, pb = (b.pledge && b.pledge.at) || 0;
+  const [base, other] = pb > pa ? [b, a] : [a, b];
+  if (!base.rules) return base;
+  const eased = new Map();
+  [...(other.eased || []), ...(base.eased || [])].forEach(e => eased.set(e.id + '@' + e.at, e));
+  return { ...base, eased: [...eased.values()].sort((x, y) => x.at - y.at), fmUsed: { ...(other.fmUsed || {}), ...(base.fmUsed || {}) } };
+}
 /** Rate-limit stamps. The one that says which settled day was last announced
  *  only moves forward, so an older copy cannot make it announce again. */
 function mergeNotif(p, s) {
@@ -188,6 +200,8 @@ export function mergeStates(local, remote, deviceId = '') {
     ...sg, ...pg,
     days: mergeVerdicts(pg.days, sg.days),
     missions: mergeMap(pg.missions, sg.missions),
+    campaign: mergeCampaign(pg.campaign, sg.campaign),
+    foldDay: mergeMax(pg.foldDay, sg.foldDay),
     friction: mergeMax(pg.friction, sg.friction),
     combo: mergeMax(pg.combo, sg.combo),
     notif: mergeNotif(pg.notif, sg.notif),

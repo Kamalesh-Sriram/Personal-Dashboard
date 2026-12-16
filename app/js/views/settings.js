@@ -138,8 +138,10 @@ function dayHtml() {
       ${xpRow('socialFreeMins', 'Social media: free minutes', 'A short check is not the problem; hours are.', 0, 600)}
       ${xpRow('socialPerMin', 'Social media: XP lost per minute over', '', 0, 5, 0.1)}
     </section>
-    <section class="card"><div class="card-h"><span class="eyebrow">Weekly check-in categories</span></div>
-      <div class="field"><textarea class="input" data-change="set.ratings" aria-label="Weekly check-in categories">${esc(s.ratings.join('\n'))}</textarea><div class="hint">One per line. You rate each from 1 to 5 on the Review tab every week.</div></div>
+    <section class="card"><div class="card-h"><span class="eyebrow">Reviews</span></div>
+      ${row('Weekly review day', 'The orb offers it from this time, and it stays open until Monday noon.', `<div class="row"><select class="input" data-change="set.text" data-path="settings.review.weekDay" aria-label="Weekly review day">${[[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday']].map(([v, n]) => `<option value="${v}" ${Number(s.review.weekDay) === v ? 'selected' : ''}>${n}</option>`).join('')}</select><input class="input" type="time" value="${esc(s.review.weekAt || '18:00')}" data-change="set.time" data-path="settings.review.weekAt" aria-label="Weekly review time"></div>`)}
+      ${row('The orb offers your reviews', 'It asks once a day for the day, once a week for the week.', toggle('settings.review.island', s.review.island !== false))}
+      <div class="field" style="margin-top:12px"><label>What you rate each week</label><textarea class="input" data-change="set.ratings" aria-label="What you rate each week">${esc(s.ratings.join('\n'))}</textarea><div class="hint">One per line.</div></div>
     </section>`;
 }
 function gameHtml() {

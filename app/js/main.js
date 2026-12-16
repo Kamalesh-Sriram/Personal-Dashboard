@@ -35,6 +35,7 @@ const visibleTabs = () => S().settings.tabs.order.filter(t => !S().settings.tabs
 /* ── shell ── */
 function badgeFor(tab) {
   if (tab === 'habits') { const n = E.habitsDue(today()).filter(h => h.history[today()] !== 'done').length; return n && !E.isRest(today()) ? n : 0; }
+  if (tab === 'review') return VIEWS.review.dueCount ? VIEWS.review.dueCount() : 0;
   if (tab === 'subs') return VIEWS.subs.dueSoon ? VIEWS.subs.dueSoon() : 0;
   return 0;
 }

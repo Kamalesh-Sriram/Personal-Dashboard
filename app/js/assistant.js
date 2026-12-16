@@ -3,7 +3,8 @@
    sentences and is tested in Node. A message that names one task carries its id, so "Start it" starts exactly that task. */
 import { S } from './store.js';
 import * as E from './engine.js';
-import { today, addDays, fmtDate } from './util.js';
+import { today, addDays, fmtDate, fmtClock } from './util.js';
+import { reviewOffer } from './reviewcalc.js';
 
 const WORDS = ['no', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 const num = n => WORDS[n] || String(n);
@@ -13,7 +14,7 @@ const lowerThe = s => s.replace(/^The /, 'the ');
 
 /** How long a message stays after its last word has appeared: null (until acted on) when it has a Start it button, else 12 s. */
 export const AUTO_CLOSE_MS = 12000;
-export const msgLifeMs = m => (m && !m.card ? AUTO_CLOSE_MS : null);
+export const msgLifeMs = m => (m && !m.card && !m.review ? AUTO_CLOSE_MS : null);
 
 /** While a timer runs, no message may offer a task (one with a card): the island shows the timer only. */
 export const quiet = (list, timerRunning) => (timerRunning ? list.filter(m => !m.card) : list);
@@ -33,6 +34,8 @@ function dueWords(date, now) {
 export function buildMessages(f) {
   const out = [];
   const now = f.today;
+  // 0. a review that is due: said first, and it stays until acted on
+  if (f.review) out.push({ text: f.review.text, card: null, review: f.review.scale, rkey: f.review.key });
   // 1. a deadline today or overdue
   const late = (f.late || []).slice().sort((a, b) => a.deadline.localeCompare(b.deadline));
   if (late.length) {
@@ -84,7 +87,8 @@ export function gather() {
     late: open.filter(c => c.deadline && c.deadline <= now).map(c => ({ id: c.id, text: c.text, deadline: c.deadline })),
     habitsLeft: rest ? [] : E.habitsDue(now).filter(h => h.history[now] !== 'done').map(h => h.name),
     shadow: sh ? { name: st.settings.labels.shadow || 'The Shadow', gap: E.dayScore(now).total - E.shadowPaceNow() } : null,
-    taskXp: st.settings.xp.task
+    taskXp: st.settings.xp.task,
+    review: reviewOffer({ date: now, min: E.nowMinutes() }, fmtClock(Date.now(), st.settings.clock24 !== false))
   };
 }
 export const messages = () => buildMessages(gather());

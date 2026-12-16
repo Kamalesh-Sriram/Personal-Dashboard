@@ -7,7 +7,7 @@
 
    The island is Home only. On every other tab the orb stays in the top bar, and while a timer runs a small time readout sits
    beside it (`.orb-time`); the timer window grows from that readout instead. */
-import { S } from './store.js';
+import { S, saveQuiet } from './store.js';
 import * as E from './engine.js';
 import { esc, fmtTimer, fmtClock, safeColor } from './util.js';
 import { icon } from './icons.js';
@@ -15,6 +15,7 @@ import { registerActions, runAction, modalOpen } from './ui.js';
 import * as fx from './fx.js';
 import * as Orb from './orb.js';
 import { messages, msgLifeMs, quiet } from './assistant.js';
+import { markOffered } from './reviewcalc.js';
 import { ui } from './bus.js';
 
 const $ = id => document.getElementById(id);
@@ -52,7 +53,7 @@ function box(m, a) {
   if (m === 'note') return `<span class="sr">${esc(note.title)}. ${esc(note.body)}</span><div class="isl-note" aria-hidden="true"><b class="isl-nt ${note.kind}">${esc(note.title)}</b>${note.body ? `<p class="isl-txt">${words(note.body)}</p>` : ''}</div>${note.buttons.map((b, i) => `<button class="isl-go" data-nb="${i}">${esc(b.label)}</button>`).join('')}`;
   if (m === 'msg') {
     return `<span class="sr">${esc(msg.text)}</span><p class="isl-txt" aria-hidden="true">${words(msg.text)}</p>
-      ${msg.card ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
+      ${msg.card || msg.review ? `<button class="isl-go" data-act="island.go">Start it</button>` : ''}
       <button class="isl-x" data-act="island.dismiss" aria-label="Dismiss the message">${icon('x')}</button>`;
   }
   if (onTrack()) return `<span class="isl-n" aria-hidden="true" style="--c:${safeColor(a.color)}"><b>${esc(a.name)}</b></span><b class="isl-c" aria-hidden="true">${fmtTimer(Date.now() - a.lastStart)}</b><button class="isl-go" data-act="track.stop">Stop</button>`;
@@ -70,6 +71,7 @@ export function sync() {
     if (held?.card) held = null;
     msgQ = quiet(msgQ, true);
   }
+  if (msg && msg.review && mode() === 'msg' && !msg.offered) { msg.offered = true; markOffered(msg.review, msg.rkey); saveQuiet(); }   // stamped once it is actually shown
   readout();
   Orb.setAccent(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
   Orb.setAnimated(animates());   // motion can change without the accent changing
@@ -188,12 +190,15 @@ function fresh() {
   if (!all.length) return { text: 'You are all caught up. Nothing needs you right now.', card: null, id: ++msgId };
   const list = quiet(all, !!running());
   if (!list.length) return null;
+  const rv = list.find(m => m.review);
+  if (rv) return { ...rv, id: ++msgId };           // a due review is said first, whatever the rotation is at
   return { ...list[said++ % list.length], id: ++msgId };
 }
 /** `auto`: the message would pop up by itself. Off Home it waits for the orb's click, and the orb pulses once. */
 function say(auto = false) {
   const next = fresh();
   if (!next) return;
+  if (next.review && (msgQ.some(m => m.review === next.review && m.rkey === next.rkey) || (held && held.rkey === next.rkey))) return;
   if (auto && hold()) { msgQ.push(next); if (msgQ.length > MAX_Q) msgQ.shift(); Orb.pulse(); return; }
   if (auto && !onHome()) { held = next; Orb.pulse(); return; }
   msg = next; held = null;
@@ -306,9 +311,10 @@ registerActions({
   },
   'island.dismiss': dismiss,
   'island.go': () => {
-    const id = msg && msg.card, f = id && E.findCard(id);
+    const id = msg && msg.card, f = id && E.findCard(id), rv = msg && msg.review ? { scale: msg.review, key: msg.rkey } : null;
     msg = null; opened = false;
-    if (f && f.col !== 'done') runAction('lock.in', { card: id });
+    if (rv) runAction('review.start', rv);
+    else if (f && f.col !== 'done') runAction('lock.in', { card: id });
     advance(); sync();
   }
 });

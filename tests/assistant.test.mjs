@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { defaultState, _setStateForTests } from '../app/js/store.js';
 import * as E from '../app/js/engine.js';
 import { today, addDays } from '../app/js/util.js';
-import { buildMessages, gather, quiet } from '../app/js/assistant.js';
+import { buildMessages, gather, quiet, msgLifeMs } from '../app/js/assistant.js';
 import { springAt, springEase, paletteFrom, env } from '../app/js/orb.js';
 
 const T = '2026-12-14';
@@ -108,4 +108,11 @@ test('while a timer runs, messages that offer a task are dropped; the rest stay'
   assert.deepEqual(quiet(list, true), [list[1]]);
   assert.equal(quiet(list, false), list);
   assert.deepEqual(quiet([list[0]], true), []);
+});
+
+test('a due review is said first, stays until acted on, and waits while a timer runs', () => {
+  const out = buildMessages({ today: '2026-12-20', review: { scale: 'week', key: '2026-W51', text: 'It is Sunday evening. Ready for your weekly review? It takes about ten minutes.' }, habitsLeft: ['Read'] });
+  assert.deepEqual(out[0], { text: 'It is Sunday evening. Ready for your weekly review? It takes about ten minutes.', card: null, review: 'week', rkey: '2026-W51' });
+  assert.equal(msgLifeMs(out[0]), null);
+  assert.equal(quiet(out, true).some(m => m.review), true);
 });

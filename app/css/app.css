@@ -170,7 +170,7 @@ a { color: var(--accent-text); }
 .strip { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 18px; width: fit-content; max-width: min(560px, calc(100% - 28px)); margin: -1px auto 0; padding: 8px 18px 12px; overflow: hidden; background: #040507; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px;
   transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), opacity 280ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
 #strip.tucked .strip { transform: translateY(-100%); opacity: 0; visibility: hidden; transition-duration: 240ms, 240ms, 0s; transition-delay: 0s, 0s, 240ms; }
-#top.stuck + #strip .strip { background: rgb(4 5 7 / .9); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
+#top.stuck ~ #strip .strip { background: rgb(4 5 7 / .9); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
 @media (prefers-reduced-motion: reduce) { #strip.tucked ~ .isl-wrap { transition: none; } .strip, #strip.tucked .strip { transform: none !important; transition: opacity 150ms linear, visibility 0s !important; } #strip.tucked .strip { transition-delay: 0s, 150ms !important; } }
 .st-n { font: 600 13px/1 var(--font-sans); color: var(--accent); }
 .st-d, .st-m, .st-l { font: 500 12px/1 var(--font-mono); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -790,6 +790,16 @@ html:has(#focus.open) { overflow: hidden; }
 
 /* quick notes: the chip under the Level bar, the pad, and the Review window */
 .top-lv { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+/* on a computer the chip hangs under the top bar in its own 27px row; the campaign strip hangs over that row, so the strip keeps its place and the page keeps the room */
+.nt-tab { display: none; position: relative; height: 27px; }
+@media (min-width: 761px) {
+  .top-lv .nt-chip { display: none; }
+  .nt-tab { display: block; }
+  .nt-tab .nt-chip { margin-top: -1px; height: 28px; padding: 0 12px; pointer-events: auto; background: #040507; border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: 0 0 var(--glow-r) var(--glow-s) color-mix(in srgb, var(--accent) 40%, transparent); }
+  @media (hover: hover) and (pointer: fine) { .nt-tab .nt-chip:hover { background: color-mix(in srgb, var(--accent) 10%, #040507); } }
+  #strip:not(:empty) { margin-top: -28px; }
+  #strip:not(:empty) .strip { margin-top: 0; }
+}
 .nt-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; font: 600 12px/1 var(--font-sans); color: var(--text); cursor: pointer;
   background: color-mix(in srgb, var(--accent) 12%, #000); border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent); border-radius: 8px; transition: background-color .15s, transform .12s; }
 .nt-chip svg { width: 13px; height: 13px; color: var(--accent); }

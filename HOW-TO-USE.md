@@ -595,7 +595,7 @@ The background image stays on the device you chose it on. It is never uploaded. 
 
 ![The light theme](docs/images/light.jpg)
 
-**Keyboard shortcuts:** `1` to `9` jump to a tab, `0` opens Settings, `L` locks in, `N` adds a task, `J` opens your notes, `S` stops the timer, `[` expands the sidebar, `?` shows the list.
+**Keyboard shortcuts:** `1` to `9` jump to a tab, `0` opens Settings, `L` locks in, `N` adds a task, `J` opens your quick notes, `S` stops the timer, `[` expands the sidebar, `?` shows the list.
 
 ## 10. Security and privacy
 

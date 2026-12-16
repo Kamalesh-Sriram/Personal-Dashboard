@@ -166,7 +166,7 @@ function journalFold() {
 }
 function foldsHtml() {
   const f = ui.reviewFold, tab = (k, label) => `<button class="card rvw-fold ${f === k ? 'open' : ''}" data-act="review.fold" data-k="${k}" aria-expanded="${f === k}"><span class="wt">${label}</span><span class="chev">${icon('right')}</span></button>`;
-  return `<div class="rvw-folds">${tab('journal', 'Journal')}${tab('notes', 'Notes')}${tab('records', 'Records')}</div>${f === 'journal' ? journalFold() : f === 'notes' ? renderNotes() : f === 'records' ? recordsHtml() : ''}`;
+  return `<div class="rvw-folds">${tab('journal', 'Journal')}${tab('notes', 'Quick notes')}${tab('records', 'Records')}</div>${f === 'journal' ? journalFold() : f === 'notes' ? renderNotes() : f === 'records' ? recordsHtml() : ''}`;
 }
 
 function recordsHtml() {
@@ -203,7 +203,7 @@ function logSection(s) {
   if (s.k === 'habits') return block('Habits', `<div class="cal-chips">${s.done.map(n => `<span class="cal-chip on">${icon('check')} ${esc(n)}</span>`).join('')}${s.missed.map(n => `<span class="cal-chip miss">${esc(n)}</span>`).join('')}</div>`);
   if (s.k === 'sleep') return block('Sleep', `<div class="rvw-lr"><b class="mono">${s.hrs}h</b><span class="grow mono">${esc(s.start)} to ${esc(s.end)}</span></div>`);
   if (s.k === 'journal') return block('Your review', s.items.map(i => `<div class="rvw-jr"><h4>${esc(i.label)}</h4>${i.text ? `<p>${esc(i.text)}</p>` : ''}</div>`).join(''));
-  if (s.k === 'notes') return block('Notes', s.items.map(n => `<div class="rvw-lr"><span class="mono dim">${fmtClock(n.at, h24())}</span><span class="grow">${esc(n.t)}</span></div>`).join(''));
+  if (s.k === 'notes') return block('Quick notes', s.items.map(n => `<div class="rvw-lr"><span class="mono dim">${fmtClock(n.at, h24())}</span><span class="grow">${esc(n.t)}</span></div>`).join(''));
   if (s.k === 'gym') return block('Gym', s.items.map(g => `<div class="rvw-lr"><span class="grow">${esc(g.title)}</span><span class="dim">${g.n} exercises</span><b class="mono">${fmtMins(Math.round(g.dur / 60000))}</b></div>`).join(''));
   if (s.k === 'money') { const cur = st.settings.currency || 'EUR'; return block('Money', s.items.map(m => `<div class="rvw-lr"><span class="grow">${esc(m.n)}</span><b class="mono ${m.a < 0 ? 'bad' : ''}">${money(m.a, cur)}</b></div>`).join('') + `<div class="rvw-lr tot"><span class="grow">Total</span><b class="mono ${s.total < 0 ? 'bad' : ''}">${money(s.total, cur)}</b></div>`); }
   return '';

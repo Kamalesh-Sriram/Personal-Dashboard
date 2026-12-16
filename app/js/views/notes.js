@@ -16,11 +16,13 @@ const row = (n, at) => `<div class="nt-row" data-id="${esc(n.id)}"><span class="
 
 let pad = null, modal = null;   // the open popover, or the phone sheet
 
-/** The chip under the Level bar. */
+/** The chip: hangs under the top bar on a computer (#ntab), and sits under the Level bar on a phone. */
 export function chipHtml() {
   const c = live().length;
-  return `<button type="button" class="nt-chip" data-act="notes.toggle" aria-label="Notes" title="Notes (J)" aria-expanded="${!!(pad || modal)}">${icon('edit')}<span>Notes</span>${c ? `<b class="nt-n">${c}</b>` : ''}</button>`;
+  return `<button type="button" class="nt-chip" data-act="notes.toggle" aria-label="Quick notes" title="Quick notes (J)" aria-expanded="${!!(pad || modal)}">${icon('edit')}<span>Quick notes</span>${c ? `<b class="nt-n">${c}</b>` : ''}</button>`;
 }
+/** The chip the reader can see (one copy is hidden by CSS at each width). */
+const visibleChip = () => [...document.querySelectorAll('.nt-chip')].find(c => c.offsetParent) || null;
 function padInner() {
   const l = live().slice(0, 6);
   return `<textarea class="nt-in" rows="2" maxlength="${MAX}" placeholder="Jot it down." aria-label="New note"></textarea>
@@ -31,7 +33,7 @@ function padInner() {
 /** The Review window: all notes by day, newest first (the day is the heading, rows show the time). */
 export function renderNotes() {
   const l = live(), days = [...new Set(l.map(dayOf))];
-  return `<section class="card nt-card" id="review-notes"><div class="card-h"><span class="eyebrow">Notes</span></div>
+  return `<section class="card nt-card" id="review-notes"><div class="card-h"><span class="eyebrow">Quick notes</span></div>
     ${days.length ? days.map(d => `<div class="nt-day"><h4>${esc(fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${l.filter(n => dayOf(n) === d).map(n => row(n, fmtClock(n.at, h24()))).join('')}</div>`).join('') : '<div class="empty">No notes yet. Press J to jot one down.</div>'}</section>`;
 }
 
@@ -47,8 +49,8 @@ function addNote(text) {
 }
 /** Redraw whatever shows notes: the chip count, the open pad's list, the Review window. */
 function sync() {
-  const c = live().length, chip = document.querySelector('.nt-chip');
-  if (chip) { let b = chip.querySelector('.nt-n'); if (!c) b?.remove(); else { if (!b) { b = document.createElement('b'); b.className = 'nt-n'; chip.append(b); } b.textContent = c; } }
+  const c = live().length;
+  for (const chip of document.querySelectorAll('.nt-chip')) { let b = chip.querySelector('.nt-n'); if (!c) b?.remove(); else { if (!b) { b = document.createElement('b'); b.className = 'nt-n'; chip.append(b); } b.textContent = c; } }
   const r = root();
   if (r) { const inp = r.querySelector('.nt-in'), v = inp.value, f = document.activeElement === inp; r.innerHTML = padInner(); const n = r.querySelector('.nt-in'); n.value = v; wire(r); if (f) n.focus(); place(); }
   if (ui.tab === 'review') refresh();
@@ -63,13 +65,19 @@ function wire(r) {
   grow();
 }
 function place() {
-  const chip = document.querySelector('.nt-chip');
+  const chip = visibleChip();
   if (!pad || !chip) return;
   const z = fx.zoom(), r = chip.getBoundingClientRect();
   pad.style.left = Math.max(8, Math.min(r.left / z, innerWidth / z - 348)) + 'px';
   pad.style.top = (r.bottom / z + 8) + 'px';
 }
-const setExp = v => document.querySelector('.nt-chip')?.setAttribute('aria-expanded', String(v));
+/** Lines the hanging tab's left edge up with the Level bar (the bar moves when the sidebar menu button shows). */
+export function align() {
+  const tab = document.getElementById('ntab'), lv = document.querySelector('.top-lv'), stack = document.getElementById('topstack');
+  if (!tab || !lv || !stack) return;
+  tab.style.paddingLeft = ((lv.getBoundingClientRect().left - stack.getBoundingClientRect().left) / fx.zoom()).toFixed(1) + 'px';
+}
+const setExp = v => document.querySelectorAll('.nt-chip').forEach(c => c.setAttribute('aria-expanded', String(v)));
 const onDown = e => { if (pad && !pad.contains(e.target) && !e.target.closest('.nt-chip')) close(); };
 const onKey = e => { if (e.key === 'Escape' && pad) { e.preventDefault(); close(); } };
 
@@ -77,12 +85,12 @@ export const isOpen = () => !!(pad || modal);
 export function open() {
   if (isOpen()) return;
   if (isPhone()) {   // the house bottom sheet
-    const m = openModal({ title: 'Notes', cancel: '', orb: false, footer: '', body: `<div class="nt-pad nt-sheet">${padInner()}</div>`,
+    const m = openModal({ title: 'Quick notes', cancel: '', orb: false, footer: '', body: `<div class="nt-pad nt-sheet">${padInner()}</div>`,
       onMount: f => wire(f.querySelector('.nt-pad')), onClose: () => { modal = null; setExp(false); } });
     modal = { close: m.close, pad: m.el.querySelector('.nt-pad') }; setExp(true); return;
   }
   pad = document.createElement('div');
-  pad.className = 'nt-pad'; pad.setAttribute('role', 'dialog'); pad.setAttribute('aria-label', 'Notes');
+  pad.className = 'nt-pad'; pad.setAttribute('role', 'dialog'); pad.setAttribute('aria-label', 'Quick notes');
   pad.innerHTML = padInner(); document.body.appendChild(pad);
   wire(pad); place(); setExp(true);
   document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey);
@@ -98,7 +106,7 @@ export function close() {
   setTimeout(() => p.remove(), fx.motion() === 'off' ? 0 : 130);
 }
 export const toggle = () => (isOpen() ? close() : open());
-window.addEventListener('resize', place);
+window.addEventListener('resize', () => { align(); place(); });
 
 registerActions({
   'notes.toggle': toggle,

@@ -97,6 +97,8 @@ function renderTop() {
         : sy.lost ? `<button class="icon-btn tone-bad sync-lost" data-act="nav.go" data-tab="settings" data-sub="sync" title="Signed out of sync: changes on this device are not reaching your account. Press to sign in." aria-label="Signed out of sync">${icon('cloudOff')}</button>` : ''}
       <button class="icon-btn ${bellOn ? 'on' : ''}" data-act="notify.bell" title="${bellOn ? 'Notifications on: tap to send a test' : 'Turn on notifications'}" aria-label="Notifications">${icon(bellOn ? 'bell' : 'bellOff')}</button>
     </div>`;
+  $('ntab').innerHTML = st.profile.onboarded ? Notes.chipHtml() : '';   // the computer's hanging tab (the phone keeps its chip under the Level bar)
+  Notes.align();
   Island.readout();                     // the redrawn bar lost the time beside the orb
   Island.place();                       // the orb's slot may have moved
 }
@@ -350,7 +352,7 @@ function openProfile() {
   root.querySelector('#prof-rm')?.addEventListener('click', () => { pic = ''; show(); });
 }
 function shortcutsModal() {
-  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'New task'], ['J', 'Open your notes'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
+  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'New task'], ['J', 'Open your quick notes'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
   openModal({ title: 'Keyboard shortcuts', cancel: 'Close', body: `<div class="list">${rows.map(([k, v]) => `<div class="li"><span class="kbd">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>` });
 }
 registerActions({

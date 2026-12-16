@@ -19,7 +19,7 @@ let pad = null, modal = null;   // the open popover, or the phone sheet
 /** The chip under the Level bar. */
 export function chipHtml() {
   const c = live().length;
-  return `<button type="button" class="nt-chip" data-act="notes.toggle" aria-label="Notes" aria-expanded="${!!(pad || modal)}">${icon('edit')}<span>Notes</span>${c ? `<b class="nt-n">${c}</b>` : ''}</button>`;
+  return `<button type="button" class="nt-chip" data-act="notes.toggle" aria-label="Notes" title="Notes (J)" aria-expanded="${!!(pad || modal)}">${icon('edit')}<span>Notes</span>${c ? `<b class="nt-n">${c}</b>` : ''}</button>`;
 }
 function padInner() {
   const l = live().slice(0, 6);
@@ -32,7 +32,7 @@ function padInner() {
 export function renderNotes() {
   const l = live(), days = [...new Set(l.map(dayOf))];
   return `<section class="card nt-card" id="review-notes"><div class="card-h"><span class="eyebrow">Notes</span></div>
-    ${days.length ? days.map(d => `<div class="nt-day"><h4>${esc(fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${l.filter(n => dayOf(n) === d).map(n => row(n, fmtClock(n.at, h24()))).join('')}</div>`).join('') : '<div class="empty">No notes yet. Press N to jot one down.</div>'}</section>`;
+    ${days.length ? days.map(d => `<div class="nt-day"><h4>${esc(fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${l.filter(n => dayOf(n) === d).map(n => row(n, fmtClock(n.at, h24()))).join('')}</div>`).join('') : '<div class="empty">No notes yet. Press J to jot one down.</div>'}</section>`;
 }
 
 /* ── the pad ── */

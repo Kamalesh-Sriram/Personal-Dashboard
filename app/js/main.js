@@ -347,7 +347,7 @@ function openProfile() {
   root.querySelector('#prof-rm')?.addEventListener('click', () => { pic = ''; show(); });
 }
 function shortcutsModal() {
-  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'Open your notes'], ['C', 'New task'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
+  const rows = [['1 - 9, -, =', 'Jump to a tab'], ['0', 'Settings'], ['L', S().settings.labels.lockIn + ' on the top task, or open the running timer'], ['O', 'Press the orb for its next message'], ['N', 'New task'], ['J', 'Open your notes'], ['S', 'Stop the running timer'], ['[', 'Expand / collapse the sidebar'], ['?', 'This list'], ['Esc', 'Close a dialog']];
   openModal({ title: 'Keyboard shortcuts', cancel: 'Close', body: `<div class="list">${rows.map(([k, v]) => `<div class="li"><span class="kbd">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>` });
 }
 registerActions({
@@ -382,8 +382,8 @@ document.addEventListener('keydown', e => {
     '0': () => go('settings'),
     o: () => runAction('orb.press'),
     l: () => E.runningActivity() ? runAction('focus.show') : document.querySelector('[data-act="lock.in"]') ? document.querySelector('[data-act="lock.in"]').click() : (go('home')),
-    n: () => Notes.toggle(),
-    c: () => VIEWS.board.newCard('today'),
+    n: () => VIEWS.board.newCard('today'),
+    j: () => Notes.toggle(),
     s: () => { if (E.runningActivity()) stopAndRate(); },
     '[': () => document.querySelector('.side-toggle').click(),
     '?': shortcutsModal

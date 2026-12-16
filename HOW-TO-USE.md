@@ -193,6 +193,18 @@ Lock in is an open-ended timer. If you would rather work in blocks, switch under
 - **Alerts.** Phone alerts at the end of a block, the end of a break and the end of the grace need sync and notifications to be set up (see parts 4 and 5) and the **Pomodoro alerts** switch on under Settings > Notifications. While the app is open on screen they stay quiet; instead the app plays a sound and shows a message with a button that opens your session (unless the session screen is already showing). On an iPhone, notifications only work once the dashboard is added to your Home Screen (part 3).
 - **Keep the screen on.** Under the same card. It holds your phone awake during a block and lets go during breaks. Browsers that do not support it ignore it.
 
+## 6b. Sleep
+
+The sleep plan fixes your wake time to the start of your focus day and moves your bedtime earlier in small steps until it fits. It is not a treatment for insomnia. If you find it hard to sleep, talk to a doctor.
+
+- **Set it up.** Open Sleep from the radar, the logbook or **Settings > Day & scoring > Your day**. Say how much sleep you need (8 hours by default, 7 to 9 allowed). Your wake time is the start of your day, and your bed is worked back from it: your sleep need plus 15 minutes to fall asleep. If your day ends after that bedtime, you are offered to end the day earlier, plan for 7 hours, or keep both. Your hours never change by themselves.
+- **The ladder.** The plan starts from the time you usually go to bed. After three nights within 30 minutes of the plan, tonight moves one step earlier (10, 20 or 30 minutes: Gentle, Steady or Fast). It never moves later by itself. If you hold at one step for a week, the orb offers smaller steps.
+- **Logging.** At night tap **Going to bed** on the logbook or in the Sleep window, and in the morning **I'm up**. The night is saved for the date you woke. A gap under an hour or over 16 hours is not saved; the entry form opens instead so you can put the times in by hand. **Edit nights** opens the same form for last night. The calendar's Sleep button still opens it for any date.
+- **Regularity.** The chance, from -100 to 100, that you are asleep or awake at the same minute on consecutive days. It appears once you have logged four nights in the last week.
+- **Sleep debt.** What you are short of your need over your last 14 logged nights. If it passes 4 hours, tonight is 30 minutes earlier, for up to three nights in a row. Debt is repaid by an earlier night, never by a lie-in. Naps do not count against it.
+- **Naps.** Between 13:00 and 15:00, **Nap** starts a planned nap of up to 30 minutes with a 25 minute alarm, with no break challenge. At any other time Nap goes through the usual break challenge.
+- **Cues.** The orb says a wind-down line before bed that names your Before bed habits, a bed line at bed time, and a late line 90 minutes after it, once each a night. While a timer runs they wait. As a push they need sync and a signed-in device with notifications on (on an iPhone, the Home Screen install; see parts 4 and 5). An optional last-coffee reminder is off by default.
+
 ## 7. The tabs, one by one
 
 The tabs live in the strip on the left. Press the arrows at the top of the strip to show their names. On a phone, press the menu button.
@@ -213,7 +225,7 @@ Everything for today on one page: your main goals, you against the rival, the mi
 - The dial has three rings. The outer ticks are your working day, lit as it passes. The share of the day that is left, and the time, is written above the dial. The thick arc is your XP. The thin arc and the notch are the rival's pace now and his target. Each ring's colour can be changed under **Settings > Look > Home dial**.
 - **Rest day** (top of the dial card) marks today as not scored. See [rest days](#rest-days).
 - **Campaign** (top of the dial card) starts a campaign: give it a name, a start date and a length. While one runs the button reads **End campaign**, which concludes it after you confirm. It is the same as Settings > Game. See [campaign](#campaign).
-- The **logbook** has four entries: sleep, session ratings, efficacy, and the debrief. Each one you fill in earns a little XP. Tap any of them to fill it in.
+- The **logbook** has four entries: sleep, session ratings, efficacy, and the debrief. Each one you fill in earns a little XP. Tap any of them to fill it in. Sleep logs with one tap at night (Going to bed) and one in the morning (I'm up); see part 6b.
 
 ### Tasks
 
@@ -258,11 +270,12 @@ A break you have earned is not challenged: within 30 minutes of finishing a Deep
 
 - Each habit shows its **streak** and its **XP level** in full view, and what checking it today will earn.
 - **The streak changes as it grows.** Its colour climbs from the first day: amber for 1 to 2 days, orange from 3, red-orange from 7, pink from 14, blue from 30 and violet from 66. Its ring fills toward the next streak bonus (7, 14, 21, 30 and 66 days). Point at it for its name and how far the next bonus is.
-- **Freeze a habit for today.** Ill, an emergency, travelling? Press the snowflake on a habit that is due and give the reason (or pick Sick, Emergency, Travel or Injury). The habit moves to **Frozen today** with its reason, is no longer counted as due, and its streak holds instead of breaking. Press the snowflake again to unfreeze it. Ticking a frozen habit still counts.
-- **Not due today?** You can still tick it, and it still earns its XP. It moves to **Done today** marked "done on a day off". Unticking it leaves no miss behind.
+- **Freeze a habit for today.** Ill, an emergency, travelling? Press the snowflake on a habit that is due and give the reason (or pick Sick, Emergency, Travel or Injury). The habit shows its reason, is no longer counted as due, and its streak holds instead of breaking. Press the snowflake again to unfreeze it. Ticking a frozen habit still counts.
+- **Not due today?** You can still tick it, and it still earns its XP. It shows "done on a day off". Unticking it leaves no miss behind.
 - **Notes.** Press the page icon on a habit to open its notes: why it matters, how you do it, what makes it easier. They save when you click away. Once written, the first line shows faintly beside the habit's name; press it to open the notes.
 - A habit can also pay **level XP** directly. Open the habit's editor and fill in **Level XP when done**: that amount goes to your level every day you tick it, on top of the share for habits as a whole.
-- A habit you tick moves down to **Done today**. Drag a habit to change the order within its section. On a phone, press and hold first.
+- Habits are sorted into four groups: **Morning**, **Evening**, **Before bed** and **Unscheduled**. Set the group in the habit's editor under **When**, or drag a habit into another group (an empty group appears while you drag). A habit with no group sits under Unscheduled. **Before bed** is your bedtime routine: the wind-down line from the sleep plan names the first two of them still to do.
+- Inside a group a habit you tick moves to the bottom. Drag a habit to change the order within its group. On a phone, press and hold first.
 - The **clean-sweep chain** counts consecutive days on which you did every habit that was due. Each day in the chain adds to the bonus.
 - The **habit map** at the top shows all habits together, with a ring beside it for today: how many of the habits due are done, and how many are left. Press the calendar icon on a habit for its own map. Click any past day on a habit's own map to correct it.
 - Longer streaks multiply the XP of a check-off: 1.1x from 7 days, 1.25x from 14, 1.5x from 21, 1.75x from 30, 2x from 66.

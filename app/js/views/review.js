@@ -7,64 +7,8 @@ import { esc, today, addDays, parseYmd, fmtDate, fmtMins, fmtDur, avg, clamp } f
 import { ui, refresh } from '../bus.js';
 import { L } from '../flows.js';
 import { renderNotes } from './notes.js';
+import { weekKey, HALF_AREAS, HALF_QS, halfText, halfOf, halfShift, halfName, halfDefault, halfDue, halfStats } from '../reviewcalc.js';
 
-/** ISO week key, e.g. 2026-W46: ratings are kept per week. */
-function weekKey(date = today()) {
-  const d = parseYmd(date), day = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - day + 3);
-  const first = new Date(d.getFullYear(), 0, 4);
-  const wk = 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getDay() + 6) % 7)) / 7);
-  return `${d.getFullYear()}-W${String(wk).padStart(2, '0')}`;
-}
-
-/* ── HALF-YEAR REVIEW ──
-   Twice a year, January to June and July to December. The numbers come from the
-   dashboard; the writing follows four well-tried methods: a Wheel of Life rating of
-   each area (compared with the half before), an After Action Review (what was meant
-   to happen against what did, and why), Tim Ferriss's Past Year Review (what gave
-   energy and what drained it), and a check that the direction still holds. */
-const HALF_AREAS = ['Work and study', 'Health', 'Relationships', 'Money', 'Growth', 'Fun and rest'];
-const HALF_QS = [
-  ['wins', 'Wins worth remembering', 'What went well, big or small'],
-  ['learn', 'What I know now that I did not six months ago', 'Lessons, about the work and about myself'],
-  ['plan', 'What I set out to do, what actually happened, and why they differ', 'The plan at the start of the half against how it went'],
-  ['more', 'What gave me energy: do more of it', 'The people, work and habits behind the best weeks'],
-  ['less', 'What drained me: do less of it, or stop', 'The people, work and habits behind the worst weeks'],
-  ['next', 'The few things that matter most in the next six months', 'Three at most'],
-  ['dir', 'Is this still the direction I want? What changes?', 'The life this is meant to build, and whether the work still leads there']
-];
-const halfOf = date => `${date.slice(0, 4)}-H${+date.slice(5, 7) <= 6 ? 1 : 2}`;
-const halfRange = key => { const y = key.slice(0, 4), h = key.slice(-1) === '1'; return { from: `${y}-${h ? '01-01' : '07-01'}`, to: `${y}-${h ? '06-30' : '12-31'}` }; };
-const halfShift = (key, n) => { let y = +key.slice(0, 4), h = +key.slice(-1) - 1 + n; y += Math.floor(h / 2); h = ((h % 2) + 2) % 2; return `${y}-H${h + 1}`; };
-const halfName = key => { const y = key.slice(0, 4); return key.slice(-1) === '1' ? `January to June ${y}` : `July to December ${y}`; };
-const halfWritten = r => !!r && (HALF_QS.some(([k]) => (r[k] || '').trim()) || Object.keys(r.ratings || {}).length > 0);
-/** The half to show: the current one, unless the last one ended under a month ago and is not written yet. */
-function halfDefault() {
-  const t = today(), cur = halfOf(t), prev = halfShift(cur, -1);
-  return t <= addDays(halfRange(prev).to, 31) && !halfWritten(S().halfReviews[prev]) ? prev : cur;
-}
-/** Is a half's review due: its last two weeks, or the month after it, with nothing written. */
-function halfDue(key) {
-  const t = today(), { to } = halfRange(key);
-  return t >= addDays(to, -13) && t <= addDays(to, 31) && !halfWritten(S().halfReviews[key]);
-}
-function halfStats(key) {
-  const st = S(), g = st.game, { from, to } = halfRange(key), end = to < today() ? to : today();
-  let focus = 0, tasks = 0, due = 0, done = 0, w = 0, l = 0, days = 0, ms = 0;
-  const sleep = [], months = {};
-  for (let d = from; d <= end; d = addDays(d, 1)) {
-    days++;
-    const f = E.focusMsOn(d); focus += f; months[d.slice(0, 7)] = (months[d.slice(0, 7)] || 0) + f;
-    tasks += E.tasksDoneOn(d);
-    const v = g.days[d]; if (v) { if (v.v === 'W') w++; else if (v.v === 'L') l++; }
-    if (!E.isRest(d)) { const dd = E.habitsDue(d); due += dd.length; done += dd.filter(h => h.history[d] === 'done').length; }
-    const log = st.days[d] || {}; if (log.sleep && log.sleep.hrs) sleep.push(log.sleep.hrs);
-  }
-  st.goals.forEach(gl => (gl.milestones || []).forEach(m => { if (m.doneAt && m.doneAt >= from && m.doneAt <= end) ms++; }));
-  const best = Object.entries(months).sort((a, b) => b[1] - a[1])[0];
-  return { days: Math.max(0, days), focus, tasks, w, l, ms, habitPct: due ? Math.round(done / due * 100) : null,
-    sleep: sleep.length ? Math.round(avg(sleep) * 10) / 10 : null, best: best && best[1] > 0 ? best : null, started: from <= today() };
-}
 function halfHtml() {
   const st = S(), key = ui.halfKey || halfDefault(), r = st.halfReviews[key] || {}, prev = st.halfReviews[halfShift(key, -1)] || {};
   const cur = halfOf(today()), x = halfStats(key), lastR = prev.ratings || {}, rt = r.ratings || {};
@@ -90,15 +34,6 @@ function halfHtml() {
       <div class="half-qs">${HALF_QS.map(([k, label, ph]) => `<div class="field ${k === 'plan' ? 'wide' : ''}"><label for="hq-${key}-${k}">${esc(label)}</label>
         <textarea class="input" id="hq-${key}-${k}" data-change="half.text" data-key="${key}" data-k="${k}" data-fk="hq-${key}-${k}" maxlength="4000" placeholder="${esc(ph)}">${esc(r[k] || '')}</textarea></div>`).join('')}</div>
     </div></section>`;
-}
-function halfText(key) {
-  const st = S(), r = st.halfReviews[key] || {}, x = halfStats(key), rt = r.ratings || {};
-  const lines = [`${st.profile.name || 'Dashboard'}: half-year review, ${halfName(key)}`, '',
-    `Deep focus: ${Math.round(x.focus / 3600000)}h`, `Days won - lost: ${x.w}-${x.l}`, `Habits kept: ${x.habitPct === null ? 'n/a' : x.habitPct + '%'}`,
-    `Tasks done: ${x.tasks}`, `Milestones cleared: ${x.ms}`, `Average sleep: ${x.sleep === null ? 'not logged' : x.sleep + 'h'}`, '',
-    'Where each area stands (1-5): ' + HALF_AREAS.map(a => `${a} ${rt[a] || '-'}`).join(', ')];
-  HALF_QS.forEach(([k, label]) => { if ((r[k] || '').trim()) lines.push('', label, r[k].trim()); });
-  return lines.join('\n');
 }
 
 /* ── a journal entry, opened to read ── */

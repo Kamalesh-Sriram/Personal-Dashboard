@@ -45,3 +45,82 @@ export function sleepPhase(ts, tonight, wake, inBed) {
   const n = nightMinOfTs(ts);
   return n >= tonight - EVENING_LEAD && n < wake ? 'evening' : 'day';
 }
+
+/* ---- the numbers and the ladder ---- */
+const datesBack = (endDate, n) => Array.from({ length: n }, (_, i) => addDays(endDate, i - n + 1));
+const logged = (days, d) => days && days[d] && days[d].sleep && days[d].sleep.start && days[d].sleep.end ? days[d].sleep : null;
+
+// SRI frame: the night of date w runs from noon the day before to noon on w, 1440 minute slots.
+function frame(days, naps, w) {
+  const s = logged(days, w), f = new Uint8Array(1440);
+  if (!s) return f;
+  const a = nightMin(s.start); let b = nightMin(s.end);
+  if (b <= a) b = 1440;
+  for (let m = a; m < b; m++) f[m] = 1;
+  const t0 = tsAtNight(w, 0);
+  for (const nap of naps || []) {
+    if (nap.end - nap.start < 5 * 60000) continue;
+    const from = Math.max(0, Math.round((nap.start - t0) / 60000)), to = Math.min(1440, Math.round((nap.end - t0) / 60000));
+    for (let m = from; m < to; m++) f[m] = 1;
+  }
+  return f;
+}
+export function regularity(days, naps, endDate, n = 7) {
+  const ds = datesBack(endDate, n).filter(d => logged(days, d));
+  if (ds.length < 4) return null;
+  let match = 0, cmp = 0;
+  for (const w of ds) {
+    const next = addDays(w, 1);
+    if (!logged(days, next) || !ds.includes(next)) continue;
+    const a = frame(days, naps, w), b = frame(days, naps, next);
+    for (let m = 0; m < 1440; m++) if (a[m] === b[m]) match++;
+    cmp += 1440;
+  }
+  return cmp ? Math.round(-100 + 200 * match / cmp) : null;
+}
+export function debt(days, endDate, needH, n = 14) {
+  let t = 0;
+  for (const d of datesBack(endDate, n)) { const s = logged(days, d); if (s) t += Math.max(0, needH - (Number(s.hrs) || 0)); }
+  return Math.round(t * 10) / 10;
+}
+const lastLogged = (days, endDate, n) => datesBack(endDate, 14).filter(d => logged(days, d)).slice(-n).map(d => logged(days, d));
+export function usualBed(days, endDate) {
+  const v = lastLogged(days, endDate, 7).map(s => nightMin(s.start)).sort((a, b) => a - b);
+  if (v.length < 3) return null;
+  const h = v.length >> 1;
+  return v.length % 2 ? v[h] : Math.round((v[h - 1] + v[h]) / 2);
+}
+export function manyShortNights(days, endDate) {
+  return lastLogged(days, endDate, 7).filter(s => Number(s.hrs) < 5).length >= 5;
+}
+export function nightRows(days, naps, endDate, step, n = 14) {
+  return datesBack(endDate, n).map(date => {
+    const s = logged(days, date);
+    const hrs = s ? Number(s.hrs) || 0 : null, bed = s ? nightMin(s.start) : null;
+    return {
+      date, bed, up: s ? nightMin(s.end) : null, hrs,
+      good: !!s && hrs >= 7 && bed <= step + 30,
+      nap: (naps || []).some(p => p.end - p.start >= 5 * 60000 && ymd(new Date(p.start)) === date),
+    };
+  });
+}
+export function sleepAdvance(plan, days, night, T, cfg, debtH) {
+  if (!plan || !plan.on || plan.at === night) return { plan, offerGentler: false, reached: false };
+  const seen = Object.keys(days || {}).filter(w => w >= plan.moved && w < night && logged(days, w)).sort().slice(-3);
+  const onPlan = seen.length === 3 && seen.every(w => nightMin(logged(days, w).start) <= plan.step + 30);
+  const base = Math.max(T.bed, plan.step);
+  const next = { ...plan, prev: tonightBed(plan, T), at: night };
+  let reached = false, offerGentler = false;
+  if (onPlan && base > T.bed) {
+    next.step = Math.max(T.bed, base - cfg.stepMin); next.moved = night; next.held = 0;
+    next.last = next.step === T.bed ? 'done' : 'moved'; reached = next.last === 'done';
+  } else if (base <= T.bed) {
+    next.step = T.bed; next.held = 0; next.last = 'target';
+  } else {
+    next.held = (plan.held || 0) + 1; next.last = 'held';
+    if (next.held >= 7 && cfg.stepMin > 10) { offerGentler = true; next.held = 0; }
+  }
+  if (debtH > 4 && (plan.repay || 0) < 3) { next.extra = 30; next.repay = (plan.repay || 0) + 1; }
+  else { next.extra = 0; next.repay = debtH > 4 ? plan.repay || 0 : 0; }
+  return { plan: next, offerGentler, reached };
+}

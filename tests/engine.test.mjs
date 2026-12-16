@@ -663,6 +663,11 @@ test('homeMeasures: six measures in order with everything on', () => {
   finiteAll(ms);
 });
 
+test('homeMeasures: the sleep share follows the sleep need setting', () => {
+  fresh(st => { measureSeed(st); st.settings.sleep.needH = 7.5; });
+  assert.equal(E.homeMeasures(T).find(m => m.key === 'sleep').share, 1);
+});
+
 test('homeMeasures: mission and rank off drop their axes', () => {
   fresh(st => { measureSeed(st); st.settings.modules.mission = false; st.settings.modules.rank = false; });
   assert.deepEqual(E.homeMeasures(T).map(m => m.key), ['habits', 'tasks', 'sleep', 'efficacy']);

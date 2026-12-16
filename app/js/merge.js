@@ -177,6 +177,10 @@ export function mergeStates(local, remote, deviceId = '') {
   out.halfReviews = { ...(s.halfReviews || {}) };
   Object.entries(p.halfReviews || {}).forEach(([k, v]) => { const o = out.halfReviews[k]; if (!o || (v.at || 0) >= (o.at || 0)) out.halfReviews[k] = v; });
 
+  // the copy stamped later wins whole, so "I'm up" on one device beats an older "Going to bed" from another
+  const stamped = (a, b) => (!a ? b || null : !b ? a : (b._m || 0) > (a._m || 0) ? b : a);
+  out.sleep = { now: stamped(p.sleep && p.sleep.now, s.sleep && s.sleep.now), plan: stamped(p.sleep && p.sleep.plan, s.sleep && s.sleep.plan) };
+
   const pg = p.game || {}, sg = s.game || {};
   const pomoLog = mergeById(pg.pomoLog, sg.pomoLog, tomb);
   const open = [pg.pomo, sg.pomo].filter(x => x && !pomoLog.some(l => l.id === x.id));

@@ -1355,7 +1355,7 @@ export function homeMeasures(date = today()) {
   const m = (key, label, tab, t, yv, share, shown) => ({ key, label, tab, today: t, yesterday: yv, share: clamp(Number.isFinite(share) ? share : 0, 0, 1), shown, delta: t == null || yv == null ? null : t - yv });
   const due = habitsDue(date).length, tasks = Math.max(1, Number(tg.tasks) || 5);
   // sleep is the night before the day (days[date].sleep); 8 hours fills its spoke
-  const slept = d => { const v = st.days[d] && st.days[d].sleep && st.days[d].sleep.hrs; return v > 0 ? v : null; }, sleepGoal = 8;
+  const slept = d => { const v = st.days[d] && st.days[d].sleep && st.days[d].sleep.hrs; return v > 0 ? v : null; }, sleepGoal = Number(st.settings.sleep && st.settings.sleep.needH) || 8;
   const out = [
     m('habits', 'Habits', 'habits', done(date), done(y), due ? done(date) / due : 0, done(date) + '/' + due),
     m('tasks', 'Tasks today', 'board', tasksDoneOn(date), tasksDoneOn(y), tasksDoneOn(date) / tasks, tasksDoneOn(date) + '/' + tasks),

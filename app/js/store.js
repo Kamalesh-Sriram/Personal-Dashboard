@@ -92,6 +92,7 @@ export function defaultSettings() {
     sidebarOpen: false,
     tabs: { order: [...ALL_TABS], hidden: [] },
     window: { start: '07:00', end: '23:00' },
+    sleep: { needH: 8, stepMin: 20, windDownMin: 45, push: true, caffeine: false, cafH: 8, napMax: 30, napFrom: '13:00', napBy: '15:00' },   // the sleep plan's settings: see sleepcalc.js
     clock24: true,
     currency: 'EUR',
     targets: { hours: 6, tasks: 4 },
@@ -141,6 +142,7 @@ export function defaultState() {
     days: {},          // date -> { sleep:{start,end,hrs}, efficacy, emojis:[], rest, goals:[{t,done}], tasksArchived }
     journal: {},       // date -> { w, l, f, e, sm, m (mood 1..5), g (three good things), fd (1 or 0: did yesterday's fix happen) }
     weekRatings: {},   // isoWeek -> { category: 1..5, _w, _l, _note, _one, _done ('yes'|'part'|'no', on the week that holds that _one), _wheel: { area: 1..5 }, _gs: { goalId: text } }
+    sleep: { now: null, plan: null },   // now: { at, _m } the bed tap (at null = awake); plan: the bedtime ladder (sleepcalc.js)
     halfReviews: {},   // '2026-H2' -> { ratings: { area: 1..5 }, wins, learn, plan, more, less, next, dir, at }
     game: {
       start: t,                                          // scoreboard start

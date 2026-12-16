@@ -1,44 +1,192 @@
-/* REVIEW: the week in numbers, the journal, and the long record. */
+/* REVIEW: what is due, one figure and one chart, your words read back, past periods, and Journal, Notes and Records folded below. */
 import { S, save } from '../store.js';
 import * as E from '../engine.js';
-import { registerActions, toast, openModal, closeModal } from '../ui.js';
+import { registerActions, toast, openModal, closeModal, segHtml } from '../ui.js';
+import { swHtml } from '../segslide.js';
 import { icon } from '../icons.js';
-import { esc, today, addDays, parseYmd, fmtDate, fmtMins, fmtDur, avg, clamp } from '../util.js';
+import { esc, today, addDays, fmtDate, fmtMins, fmtDur, fmtClock, fmtMinOfDay, minOfDay, safeColor } from '../util.js';
+import { dayOffsetMin } from '../util.js';
 import { ui, refresh } from '../bus.js';
 import { L } from '../flows.js';
 import { renderNotes } from './notes.js';
-import './reviewflow.js';
-import { weekKey, HALF_AREAS, HALF_QS, halfText, halfOf, halfShift, halfName, halfDefault, halfDue, halfStats } from '../reviewcalc.js';
+import { dotsHtml, openForm, startReview, reviewText } from './reviewflow.js';
+import { rollHtml, rollIn } from '../roll.js';
+import { periodBars, dayRing } from '../charts.js';
+import * as Orb from '../orb.js';
+import * as fx from '../fx.js';
+import {
+  weekKey, weekShift, weekRange, fmtRange, HALF_AREAS, HALF_QS, halfOf, halfShift, halfRange, halfName, halfDefault, halfDue, halfWritten, halfText,
+  isDone, firstDue, dueReviews, nowObj, firstDay, periodStats, weekRatingAvg, answerOf
+} from '../reviewcalc.js';
 
-function halfHtml() {
-  const st = S(), key = ui.halfKey || halfDefault(), r = st.halfReviews[key] || {}, prev = st.halfReviews[halfShift(key, -1)] || {};
-  const cur = halfOf(today()), x = halfStats(key), lastR = prev.ratings || {}, rt = r.ratings || {};
-  const monthName = ym => new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1).toLocaleDateString(undefined, { month: 'long' });
-  const cell = (label, value, sub = '') => `<div><span>${label}</span><b class="num">${value}</b>${sub ? `<i>${sub}</i>` : ''}</div>`;
-  return `<section class="card half" style="margin-top:var(--gap)"><div class="card-h"><span class="eyebrow">Half-year review</span>
-      <span class="half-nav"><button class="icon-btn sm" data-act="half.go" data-key="${halfShift(key, -1)}" aria-label="The half before">${icon('left')}</button>
-        <b>${esc(halfName(key))}</b>${halfDue(key) ? '<span class="pill warn tiny-pill">Due</span>' : ''}
-        <button class="icon-btn sm" data-act="half.go" data-key="${halfShift(key, 1)}" ${key >= cur ? 'disabled' : ''} aria-label="The half after">${icon('right')}</button></span>
-      <button class="btn sm ghost" data-act="half.copy" data-key="${key}">${icon('copy')} Copy as text</button></div>
-    <div class="telemetry half-stats">
-      ${cell('Deep focus', Math.round(x.focus / 3600000) + 'h', x.best ? `best month ${monthName(x.best[0])}, ${Math.round(x.best[1] / 3600000)}h` : '')}
-      ${st.settings.modules.shadow ? cell(`vs ${esc(L().shadow)}`, `${x.w}-${x.l}`, 'days won - lost') : ''}
-      ${cell('Habits kept', x.habitPct === null ? '-' : x.habitPct + '%')}
-      ${cell('Tasks done', x.tasks)}
-      ${cell('Milestones cleared', x.ms)}
-      ${cell('Sleep', x.sleep === null ? '-' : x.sleep + 'h', x.sleep === null ? '' : 'average a night')}
-    </div>
-    <div class="half-body">
-      <div class="half-wheel"><div class="label">Where each area stands</div>
-        ${HALF_AREAS.map(a => `<div class="half-area"><span>${esc(a)}</span>
-          <span class="rate big" role="group" aria-label="${esc(a)}">${[1, 2, 3, 4, 5].map(n => `<button class="${(rt[a] || 0) >= n ? 'on' : ''} ${lastR[a] === n ? 'was' : ''}" data-act="half.rate" data-key="${key}" data-a="${esc(a)}" data-v="${n}" aria-label="${n} of 5"${lastR[a] === n ? ' title="Last half"' : ''}></button>`).join('')}</span></div>`).join('')}</div>
-      <div class="half-qs">${HALF_QS.map(([k, label, ph]) => `<div class="field ${k === 'plan' ? 'wide' : ''}"><label for="hq-${key}-${k}">${esc(label)}</label>
-        <textarea class="input" id="hq-${key}-${k}" data-change="half.text" data-key="${key}" data-k="${k}" data-fk="hq-${key}-${k}" maxlength="4000" placeholder="${esc(ph)}">${esc(r[k] || '')}</textarea></div>`).join('')}</div>
-    </div></section>`;
+const h24 = () => S().settings.clock24 !== false;
+const NAMES = { day: 'Day', week: 'Week', half: 'Half-year' };
+const shadowOn = () => S().settings.modules.shadow;
+const shadowName = () => esc(L().shadow);
+const WORD = { yes: ['Done', 'y'], part: ['Partly', 'p'], no: ['Missed', 'n'] };
+
+function scaleNow() { return ui.reviewScale || (firstDue(nowObj()) || {}).scale || 'week'; }
+const keyOf = scale => (scale === 'day' ? today() : scale === 'week' ? weekKey() : (ui.halfKey || halfDefault()));
+const verdict = v => (v === 'W' ? ['Won', 'good'] : v === 'L' ? ['Lost', 'bad'] : v === 'R' ? ['Rest', 'dim'] : null);
+
+/* ── the due window ── */
+function dueHtml(scale) {
+  const now = nowObj(), fd = firstDue(now), sc = fd ? fd.scale : scale, key = fd ? fd.key : keyOf(sc), clock = fmtClock(Date.now(), h24());
+  let say, sub, btns;
+  if (fd) {
+    if (sc === 'day') { say = `It is ${clock}. Time to close the day.`; sub = 'It takes about two minutes.'; }
+    else if (sc === 'week') {
+      const last = key !== weekKey(now.date);
+      say = last ? 'Last week is still open until noon.' : `It is ${fmtDate(now.date, { weekday: 'long' })}. Your week is ready to close.`; sub = 'It takes about ten minutes.';
+    } else { say = 'Your half-year review is open.'; sub = 'Take twenty minutes for it, in as many sittings as you like.'; }
+    btns = `<button class="btn ghost" data-act="review.form" data-scale="${sc}" data-key="${key}">Fill it in myself</button><button class="btn primary" data-act="review.start" data-scale="${sc}" data-key="${key}">Start with the orb</button>`;
+  } else if (isDone(sc, key)) {
+    say = sc === 'day' ? 'Your day is closed.' : sc === 'week' ? 'Your week is done.' : 'Your half-year review is written.'; sub = '';
+    btns = `<button class="btn" data-act="review.open" data-scale="${sc}" data-key="${key}">Open it</button>`;
+  } else {
+    const rv = S().settings.review || {};
+    say = sc === 'day' ? `I will ask you about today at ${fmtMinOfDay(E.debriefMin(), h24())}.`
+      : sc === 'week' ? `I will ask you about this week on ${fmtDate(addDays(weekRange(key).from, ((Number(rv.weekDay) || 0) + 6) % 7), { weekday: 'long' })} at ${rv.weekAt || '18:00'}.`
+      : `Your next half-year review opens on ${fmtDate(addDays(halfRange(halfOf(today())).to, -13), { day: 'numeric', month: 'long' })}.`;
+    sub = '';
+    btns = `<button class="btn ghost" data-act="review.start" data-scale="${sc}" data-key="${key}">Start now</button>`;
+  }
+  return `<section class="card rvw-duew"><span class="m-orb rvw-orb" aria-hidden="true"><canvas class="orb-cv"></canvas></span>
+    <p class="rvw-say">${esc(say)}${sub ? `<span>${esc(sub)}</span>` : ''}</p><div class="rvw-acts">${btns}</div></section>`;
 }
 
+/* ── the numbers window and the chart ── */
+const delta = (cur, prev, vs) => (prev > 0 ? `<div class="rvw-md ${cur >= prev ? 'up' : 'dn'}">${cur >= prev ? '+' : '-'}${fmtDur(Math.abs(cur - prev))}<span>${vs}</span></div>` : '');
+function numbersHtml(scale) {
+  const key = keyOf(scale), c = (l, v, tone = '') => `<div><span>${l}</span><b class="${tone}">${v}</b></div>`, dash = v => (v === null || v === undefined ? '-' : v);
+  if (scale === 'day') {
+    const p = periodStats('day', key), v = verdict(p.v), eff = p.efficacy;
+    return `<section class="card rvw-num"><div class="card-h"><span class="wt">Today</span></div><div class="rvw-fig">${rollHtml('rvw-focus', fmtDur(p.focus))}</div>${delta(p.focus, p.prevFocus, 'vs yesterday')}
+      <div class="rvw-tele">${c('Tasks done', p.tasks)}${c('Habits kept', p.habitsDue ? `${p.habitsDone}/${p.habitsDue}` : '-')}${shadowOn() ? c(`vs ${shadowName()}`, v ? v[0] : (p.rest ? 'Rest' : '-'), v ? v[1] : '') : ''}${c('Efficacy', eff == null ? '-' : eff + '%')}</div></section>`;
+  }
+  if (scale === 'week') {
+    const p = periodStats('week', key);
+    return `<section class="card rvw-num"><div class="card-h"><span class="wt">This week</span></div><div class="rvw-fig">${rollHtml('rvw-focus', fmtDur(p.focus))}</div>${delta(p.focus, p.prevFocus, 'vs last week')}
+      <div class="rvw-tele">${c('Tasks done', p.tasks)}${c('Habits kept', p.habitPct === null ? '-' : p.habitPct + '%')}${shadowOn() ? c('Days won', `${p.w} - ${p.l}`) : ''}${c('Sleep', p.sleep === null ? '-' : p.sleep + 'h')}</div></section>`;
+  }
+  const p = periodStats('half', key);
+  return `<section class="card rvw-num"><div class="card-h"><span class="wt">This half</span></div><div class="rvw-fig">${rollHtml('rvw-focus', fmtDur(p.focus))}</div>${delta(p.focus, p.prevFocus, 'vs the half before')}
+    <div class="rvw-tele">${c('Tasks done', p.tasks)}${c('Habits kept', p.habitPct === null ? '-' : p.habitPct + '%')}${shadowOn() ? c('Days won', `${p.w} - ${p.l}`) : ''}${c('Milestones', p.ms)}</div></section>`;
+}
+function dayRingHtml() {
+  const date = today(), w = E.winMinutes(), len = 1440 + dayOffsetMin();
+  const sessions = E.sessionsOn(date).map(({ a, s }) => {
+    const m0 = minOfDay(s.start, date), m1 = Math.min(len, m0 + s.dur / 60000), tier = E.tierOf(a);
+    return { startMin: m0, endMin: m1, color: safeColor(a.color), opacity: tier === 'deep' ? 1 : tier === 'upkeep' ? 0.8 : 0.5, live: !!s.live, name: E.label(a), range: '', dur: fmtDur(s.dur), title: a.name, id: a.id, start: s.start };
+  });
+  return `<div class="rvw-ring">${dayRing({ sessions, win: w, nowMin: E.nowMinutes(), h24: h24(), sel: null })}</div>`;
+}
+function chartHtml(scale) {
+  if (scale === 'day') return `<section class="card rvw-chart"><div class="card-h"><span class="wt">Your day</span></div>${dayRingHtml()}</section>`;
+  if (scale === 'week') {
+    const p = periodStats('week', keyOf('week'));
+    return `<section class="card rvw-chart"><div class="card-h"><span class="wt">Day by day</span></div>${periodBars(p.days.map(d => ({ label: fmtDate(d.d, { weekday: 'short' }), value: d.focus, text: fmtDur(d.focus), now: d.isToday, future: d.future })))}</section>`;
+  }
+  const p = periodStats('half', keyOf('half'));
+  return `<section class="card rvw-chart"><div class="card-h"><span class="wt">Month by month</span></div>${periodBars(p.months.map(m => ({ label: m.label, value: m.focus, text: fmtDur(m.focus), now: false, future: m.future })))}</section>`;
+}
+
+/* ── in your words ── */
+const part = (h, t, extra = '') => (t && String(t).trim() ? `<div><h3>${h}</h3><p>${esc(t)}${extra}</p></div>` : '');
+function d5col(rows) { return `<div class="rvw-d5s">${rows.map(([n, v, was]) => `<div><span>${esc(n)}</span>${dotsHtml(v, was)}</div>`).join('')}</div>`; }
+function wordsHtml(scale) {
+  const st = S(), t = today();
+  let key, title, cols = '', rat = '', nav = '';
+  if (scale === 'day') {
+    key = isDone('day', t) || E.hasJournal(st.journal[t]) ? t : addDays(t, -1);
+    const j = st.journal[key] || {}, y = st.journal[addDays(key, -1)] || {};
+    title = key === t ? 'Today, in your words' : 'Yesterday, in your words';
+    cols = part('What went right', j.w) + part('Three good things', j.g) + part('What went wrong', j.l) + part('The fix for tomorrow', j.f);
+    rat = d5col([['Energy', j.e, y.e], ['Mood', j.m, y.m]].filter(r => r[1]));
+  } else if (scale === 'week') {
+    const cur = weekKey();
+    key = isDone('week', cur) ? cur : weekShift(cur, -1);
+    const r = st.weekRatings[key] || {}, p = st.weekRatings[weekShift(key, -1)] || {}, tag = WORD[(st.weekRatings[weekShift(key, 1)] || {})._done];
+    title = key === cur ? 'This week, in your words' : 'Last week, in your words';
+    const gs = Object.keys(r._gs || {}).map(id => { const g = st.goals.find(x => x.id === id); return g && r._gs[id] ? `<p>${esc(g.name)}: ${esc(r._gs[id])}</p>` : ''; }).join('');
+    cols = part('Best part', r._w) + part('Got in the way', r._l) + part('Your one thing', r._one, tag ? ` <span class="rvw-tag ${tag[1]}">${tag[0]}</span>` : '') + part('Pushed', r._note) + (gs ? `<div><h3>Goals</h3>${gs}</div>` : '');
+    const names = [...st.settings.ratings, ...Object.keys(r).filter(n => !n.startsWith('_') && !st.settings.ratings.includes(n))].filter(n => +r[n] > 0);
+    rat = d5col(names.map(n => [n, r[n], p[n]]));
+    if (r._wheel) rat += `<h3 class="rvw-wh">Your wheel</h3>` + d5col(Object.keys(r._wheel).map(n => [n, r._wheel[n], 0]));
+  } else {
+    key = keyOf('half');
+    const r = st.halfReviews[key] || {}, prev = (st.halfReviews[halfShift(key, -1)] || {}).ratings || {};
+    title = `${halfName(key)}, in your words`;
+    cols = HALF_QS.map(([k, label]) => part(label, r[k])).join('');
+    rat = d5col(Object.keys(r.ratings || {}).map(n => [n, r.ratings[n], prev[n]]));
+    const cur = halfOf(today());
+    nav = `<span class="half-nav"><button class="icon-btn sm" data-act="half.go" data-key="${halfShift(key, -1)}" aria-label="The half before">${icon('left')}</button><button class="icon-btn sm" data-act="half.go" data-key="${halfShift(key, 1)}" ${key >= cur ? 'disabled' : ''} aria-label="The half after">${icon('right')}</button></span>`;
+  }
+  if (!cols && !rat) return '';
+  return `<section class="card rvw-words" id="rvw-words"><div class="card-h"><span class="wt">${esc(title)}</span>${nav}<div class="end"><button class="btn sm ghost" data-act="review.copy" data-scale="${scale}" data-key="${key}">Copy</button><button class="btn sm ghost" data-act="review.form" data-scale="${scale}" data-key="${key}">Edit</button></div></div>
+    <div class="rvw-wrote ${scale}">${cols}${rat ? `<div class="rvw-rcol">${rat}</div>` : ''}</div></section>`;
+}
+
+/* ── past periods ── */
+const clip = (t, n = 140) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
+function pastHtml(scale) {
+  const st = S(), t = today(), rows = [];
+  if (scale === 'day') {
+    for (let i = 1; i <= 60 && rows.length < 14; i++) {
+      const d = addDays(t, -i), j = st.journal[d]; if (!E.hasJournal(j)) continue;
+      const v = verdict((st.game.days[d] || {}).v);
+      rows.push(`<button class="rvw-pr" data-act="journal.open" data-date="${d}"><span class="k">${esc(fmtDate(d))}</span><span class="vd ${v ? v[1] : ''}">${v ? v[0] : ''}</span><span class="one">${esc(clip(j.g || j.w || j.l || j.f))}</span><span class="chev">${icon('right')}</span></button>`);
+    }
+  } else if (scale === 'week') {
+    for (let i = 1; i <= 40 && rows.length < 8; i++) {
+      const k = weekShift(weekKey(), -i); if (!isDone('week', k)) continue;
+      const r = st.weekRatings[k], avg = weekRatingAvg(r), tag = WORD[(st.weekRatings[weekShift(k, 1)] || {})._done];
+      rows.push(`<button class="rvw-pr" data-act="review.week" data-key="${k}"><span class="k">${k}</span>${dotsHtml(avg || 0)}<span class="one">${esc(clip(r._one))}</span><span class="rvw-tag ${tag ? tag[1] : ''}">${tag ? tag[0] : ''}</span><span class="chev">${icon('right')}</span></button>`);
+    }
+  } else {
+    Object.keys(st.halfReviews).sort().reverse().filter(k => halfWritten(st.halfReviews[k])).forEach(k => {
+      const r = st.halfReviews[k], v = Object.values(r.ratings || {}), avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+      rows.push(`<button class="rvw-pr" data-act="half.go" data-key="${k}"><span class="k">${esc(halfName(k))}</span>${dotsHtml(avg)}<span class="one">${esc(clip(r.next))}</span><span></span><span class="chev">${icon('right')}</span></button>`);
+    });
+  }
+  if (!rows.length) return '';
+  return `<section class="card rvw-past ${scale}"><div class="card-h"><span class="wt">${scale === 'day' ? 'Past days' : scale === 'week' ? 'Past weeks' : 'Past halves'}</span></div>${rows.join('')}</section>`;
+}
+
+/* ── the folds ── */
+function journalFold() {
+  const st = S(), q = ui.journalQuery.toLowerCase();
+  const entries = Object.keys(st.journal).filter(d => E.hasJournal(st.journal[d])).sort().reverse().filter(d => !q || JSON.stringify(st.journal[d]).toLowerCase().includes(q));
+  return `<section class="card rvw-fold-body"><div class="card-h"><span class="wt">Journal</span><div class="end"><button class="btn sm ghost" data-act="journal.export">${icon('download')} Export as Markdown</button></div></div>
+    <input class="input" placeholder="Search your journal" value="${esc(ui.journalQuery)}" data-input="journal.search" data-fk="jq" aria-label="Search your journal">
+    <div class="rvw-jl">${entries.slice(0, 40).map(d => { const e = st.journal[d], v = verdict((st.game.days[d] || {}).v);
+      return `<button class="rvw-pr day" data-act="journal.open" data-date="${d}"><span class="k">${esc(fmtDate(d))}</span><span class="vd ${v ? v[1] : ''}">${v ? v[0] : ''}</span><span class="one">${esc(clip(e.g || e.w || e.l || e.f))}</span><span class="chev">${icon('right')}</span></button>`; }).join('') || '<div class="empty">Nothing written yet. Your day reviews land here.</div>'}</div></section>`;
+}
+function foldsHtml() {
+  const f = ui.reviewFold, tab = (k, label) => `<button class="card rvw-fold ${f === k ? 'open' : ''}" data-act="review.fold" data-k="${k}" aria-expanded="${f === k}"><span class="wt">${label}</span><span class="chev">${icon('right')}</span></button>`;
+  return `<div class="rvw-folds">${tab('journal', 'Journal')}${tab('notes', 'Notes')}${tab('records', 'Records')}</div>${f === 'journal' ? journalFold() : f === 'notes' ? renderNotes() : f === 'records' ? recordsHtml() : ''}`;
+}
+
+function recordsHtml() {
+  const rec = E.records(), sr = E.serviceRecord(), st = S();
+  const fmtD = d => (d ? fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  return `<div class="grid g3" style="margin-top:var(--gap)">
+    <section class="card"><div class="card-h"><span class="eyebrow">Service record</span></div><div class="list">
+      ${[['Focused hours, all time', sr.hours + 'h'], ['Blocks completed', sr.blocks], ['Habit check-offs', sr.habitDays], ['Habits mastered', sr.mastered],
+         ['Days scored', sr.daysScored], ['Lifetime execution', sr.execAvg === null ? '-' : sr.execAvg + '%'], ['Average start delay', fmtMins(sr.ttfbAvg)], ['Campaigns completed', sr.campaigns]]
+        .map(([k, v]) => `<div class="li"><span class="grow muted">${k}</span><b>${v}</b></div>`).join('')}</div></section>
+    <section class="card"><div class="card-h"><span class="eyebrow">Personal records</span></div><div class="list">
+      ${Object.keys(E.RECORD_DEFS).map(k => `<div class="li"><span class="grow muted">${E.RECORD_DEFS[k].label}</span><span style="text-align:right"><b>${rec[k] ? E.fmtRecord(k, rec[k].v) : '-'}</b>${rec[k] && rec[k].d ? `<div class="tiny dim">${fmtD(rec[k].d)}</div>` : ''}</span></div>`).join('')}</div></section>
+    <section class="card"><div class="card-h"><span class="eyebrow">Campaign history</span></div>
+      ${st.game.campaigns.length ? `<div class="list">${st.game.campaigns.slice().reverse().map(c => `<div class="li"><div class="grow"><b>${esc(c.name || 'Campaign')} ${String(c.n).padStart(2, '0')}</b>
+          <div class="tiny dim">${fmtD(c.start)} to ${fmtD(c.end)} · ${c.w}-${c.l} · ${c.execAvg}% exec · ${c.hours}h</div></div><span class="pill ${c.verdict === 'Victory' ? 'good' : 'bad'}">${c.verdict}</span></div>`).join('')}</div>`
+        : `<div class="empty">No campaigns finished yet.${st.game.campaign.on ? '' : '<br><button class="btn sm" data-act="nav.go" data-tab="settings" data-sub="game">Start a campaign</button>'}</div>`}</section>
+  </div>`;
+}
+
+
 /* ── a journal entry, opened to read ── */
-const journalDays = () => Object.keys(S().journal).filter(d => { const e = S().journal[d]; return E.hasJournal(e); }).sort();
+const journalDays = () => Object.keys(S().journal).filter(d => E.hasJournal(S().journal[d])).sort();
 function openEntry(date) {
   const st = S(), e = st.journal[date] || {}, v = st.game.days[date], all = journalDays(), i = all.indexOf(date);
   const older = i > 0 ? all[i - 1] : null, newer = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
@@ -57,169 +205,68 @@ function openEntry(date) {
     footer: `<button type="button" class="icon-btn" data-act="journal.open" data-date="${older || ''}" ${older ? '' : 'disabled'} aria-label="Older entry" title="Older entry">${icon('left')}</button>
       <button type="button" class="icon-btn" data-act="journal.open" data-date="${newer || ''}" ${newer ? '' : 'disabled'} aria-label="Newer entry" title="Newer entry">${icon('right')}</button>
       <span class="grow"></span>
-      <button type="button" class="btn ghost" data-act="journal.edit" data-date="${date}">${icon('edit')} Edit</button>
+      <button type="button" class="btn ghost" data-act="review.form" data-scale="day" data-key="${date}">${icon('edit')} Edit</button>
       <button type="button" class="btn primary" data-act="modal.close">Close</button>`
   });
 }
 
-function weekStats() {
-  const st = S(), g = st.game, t = today(), days = [];
-  for (let i = 6; i >= 0; i--) days.push(addDays(t, -i));
-  let focus = 0, tasks = 0, due = 0, done = 0, w = 0, l = 0, rest = 0;
-  const ex = [], sleep = [], eff = [], tt = [];
-  days.forEach(d => {
-    focus += E.focusMsOn(d); tasks += E.tasksDoneOn(d);
-    if (E.isRest(d)) { rest++; return; }
-    const dd = E.habitsDue(d); due += dd.length; done += dd.filter(h => h.history[d] === 'done').length;
-    const s = g.days[d];
-    if (s) { if (s.v === 'W') w++; else if (s.v === 'L') l++; if (s.ex != null) ex.push(s.ex); if (s.tt != null) tt.push(s.tt); }
-    const log = st.days[d] || {};
-    if (log.sleep && log.sleep.hrs) sleep.push(log.sleep.hrs);
-    const e = E.efficiencyOn(d); if (e !== null) eff.push(e * 100);
-  });
-  return { days, focus, tasks, habitPct: due ? Math.round(done / due * 100) : null, w, l, rest,
-    exec: ex.length ? Math.round(avg(ex)) : null, sleep: sleep.length ? Math.round(avg(sleep) * 10) / 10 : null,
-    eff: eff.length ? Math.round(avg(eff)) : null, ttfb: tt.length ? Math.round(avg(tt)) : null };
-}
-function reportText() {
-  const st = S(), w = weekStats(), lv = E.levelState(), r = st.weekRatings[weekKey()] || {};
-  const lines = [
-    `${st.profile.name || 'Dashboard'}: week to ${fmtDate(today(), { day: 'numeric', month: 'long', year: 'numeric' })}`, '',
-    `Focus: ${(w.focus / 3600000).toFixed(1)}h (target ${st.settings.targets.hours}h/day)`,
-    `Tasks completed: ${w.tasks}`,
-    `Habits kept: ${w.habitPct === null ? 'n/a' : w.habitPct + '%'}`,
-    `Days vs ${L().shadow}: ${w.w} won, ${w.l} lost${w.rest ? `, ${w.rest} rest` : ''}`,
-    `Execution of declared missions: ${w.exec === null ? 'n/a' : w.exec + '%'}`,
-    `Average start delay: ${fmtMins(w.ttfb)}`,
-    `Average sleep: ${w.sleep === null ? 'not logged' : w.sleep + 'h'}`,
-    `Average session efficiency: ${w.eff === null ? 'not rated' : w.eff + '%'}`,
-    `Level ${lv.level}, ${lv.rank.cur.name} (${lv.xp} level XP in total)`, '',
-    'Self-ratings (1-5): ' + (st.settings.ratings.map(c => `${c} ${r[c] || '-'}`).join(', ')), ''
-  ];
-  w.days.forEach(d => { const j = st.journal[d]; if (E.hasJournal(j)) lines.push(`${fmtDate(d)}: right: ${j.w || '-'} | wrong: ${j.l || '-'} | fix: ${j.f || '-'}`); });
-  if (r._note) lines.push('', 'Pushed / re-plan: ' + r._note);
-  return lines.join('\n');
-}
-
-function weekHtml() {
-  const w = weekStats(), st = S();
-  const cell = (label, value, sub = '') => `<div class="hud-cell"><span class="eyebrow">${label}</span><b class="num">${value}</b><span>${sub}</span></div>`;
-  return `<section class="hud" style="margin-bottom:var(--gap)">
-    ${cell('Focus · 7 days', (w.focus / 3600000).toFixed(1) + 'h', `${(w.focus / 3600000 / 7).toFixed(1)}h a day · target ${st.settings.targets.hours}h`)}
-    ${cell('Tasks done', w.tasks, `target ${st.settings.targets.tasks} a day`)}
-    ${cell('Habits kept', w.habitPct === null ? '-' : w.habitPct + '%', w.rest ? `${w.rest} rest day${w.rest > 1 ? 's' : ''} excluded` : 'of everything due')}
-    ${st.settings.modules.shadow ? cell(`vs ${esc(L().shadow)}`, `${w.w}-${w.l}`, 'days won - lost') : ''}
-    ${st.settings.modules.mission ? cell('Execution', w.exec === null ? '-' : w.exec + '%', 'of declared missions') : ''}
-    ${cell('Sleep', w.sleep === null ? '-' : w.sleep + 'h', w.sleep === null ? 'not logged this week' : 'average of logged nights')}
-  </section>`;
-}
-function ratingsHtml() {
-  const st = S(), key = weekKey(), r = st.weekRatings[key] || {};
-  return `<section class="card"><div class="card-h"><span class="eyebrow">Weekly check-in · ${key}</span>
-      <button class="btn sm ghost" data-act="review.copy">${icon('copy')} Copy weekly report</button></div>
-    <div class="col" style="gap:12px">${st.settings.ratings.map(c => `<div class="row between"><span>${esc(c)}</span>
-      <span class="rate big" role="group" aria-label="${esc(c)}">${[1, 2, 3, 4, 5].map(n => `<button class="${(r[c] || 0) >= n ? 'on' : ''}" data-act="review.rate" data-c="${esc(c)}" data-v="${n}" aria-label="${n} of 5"></button>`).join('')}</span></div>`).join('')}</div>
-    <div class="field" style="margin-top:14px"><label>What got pushed, and where it goes next week</label>
-      <textarea class="input" data-change="review.note" maxlength="2000" placeholder="Be specific about what moves and to which day.">${esc(r._note || '')}</textarea></div>
-    <div class="hint" style="margin-top:8px">“Copy weekly report” puts this week's numbers, ratings and journal on the clipboard as plain text: paste it wherever you do your review. Categories are editable in Settings.</div></section>`;
-}
-function journalHtml() {
-  const st = S(), date = ui.journalDate || today(), j = st.journal[date] || {}, q = ui.journalQuery.toLowerCase();
-  const entries = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return E.hasJournal(e); }).sort().reverse()
-    .filter(d => !q || JSON.stringify(st.journal[d]).toLowerCase().includes(q));
-  return `<section class="card"><div class="card-h"><span class="eyebrow">Journal</span>
-      <input class="input" type="date" value="${date}" max="${today()}" data-change="journal.date" style="width:auto" aria-label="Entry date"></div>
-    <form data-journal class="col" style="gap:12px">
-      <div class="form-row"><div class="field"><label>What went right</label><textarea class="input" name="w" maxlength="2000">${esc(j.w || '')}</textarea></div>
-        <div class="field"><label>What went wrong</label><textarea class="input" name="l" maxlength="2000">${esc(j.l || '')}</textarea></div></div>
-      <div class="form-row"><div class="field"><label>The fix for tomorrow</label><input class="input" name="f" value="${esc(j.f || '')}" maxlength="300"></div>
-        <div class="field" style="max-width:140px"><label>Energy 1-5</label><input class="input" type="number" name="e" min="1" max="5" value="${j.e || ''}"></div></div>
-      <div class="row"><button class="btn primary sm" type="submit">Save entry</button><span class="grow"></span>
-        <button class="btn sm ghost" type="button" data-act="journal.export">${icon('download')} Export as Markdown</button></div>
-    </form>
-    <div class="sep"></div>
-    <input class="input" placeholder="Search past entries…" value="${esc(ui.journalQuery)}" data-input="journal.search" data-fk="jq" aria-label="Search journal">
-    <div class="list" style="margin-top:8px">${entries.slice(0, 40).map(d => { const e = st.journal[d], v = st.game.days[d];
-      return `<button class="li jr" data-act="journal.open" data-date="${d}"><span style="min-width:96px"><b>${fmtDate(d)}</b>${v ? `<i class="v ${v.v}"></i>` : ''}</span>
-        <span class="grow muted small" style="text-align:left">${esc([e.w && 'Right: ' + e.w, e.l && 'Wrong: ' + e.l, e.f && 'Fix: ' + e.f].filter(Boolean).join('  ·  ').slice(0, 220))}</span></button>`; }).join('') || '<div class="empty">No entries yet. The night debrief writes here too.</div>'}</div></section>`;
-}
-function recordsHtml() {
-  const rec = E.records(), sr = E.serviceRecord(), st = S();
-  const fmtD = d => (d ? fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-  return `<div class="grid g3" style="margin-top:var(--gap)">
-    <section class="card"><div class="card-h"><span class="eyebrow">Service record</span></div><div class="list">
-      ${[['Focused hours, all time', sr.hours + 'h'], ['Blocks completed', sr.blocks], ['Habit check-offs', sr.habitDays], ['Habits mastered', sr.mastered],
-         ['Days scored', sr.daysScored], ['Lifetime execution', sr.execAvg === null ? '-' : sr.execAvg + '%'], ['Average start delay', fmtMins(sr.ttfbAvg)], ['Campaigns completed', sr.campaigns]]
-        .map(([k, v]) => `<div class="li"><span class="grow muted">${k}</span><b>${v}</b></div>`).join('')}</div></section>
-    <section class="card"><div class="card-h"><span class="eyebrow">Personal records</span></div><div class="list">
-      ${Object.keys(E.RECORD_DEFS).map(k => `<div class="li"><span class="grow muted">${E.RECORD_DEFS[k].label}</span><span style="text-align:right"><b>${rec[k] ? E.fmtRecord(k, rec[k].v) : '-'}</b>${rec[k] && rec[k].d ? `<div class="tiny dim">${fmtD(rec[k].d)}</div>` : ''}</span></div>`).join('')}</div></section>
-    <section class="card"><div class="card-h"><span class="eyebrow">Campaign history</span></div>
-      ${st.game.campaigns.length ? `<div class="list">${st.game.campaigns.slice().reverse().map(c => `<div class="li"><div class="grow"><b>${esc(c.name || 'Campaign')} ${String(c.n).padStart(2, '0')}</b>
-          <div class="tiny dim">${fmtD(c.start)} to ${fmtD(c.end)} · ${c.w}-${c.l} · ${c.execAvg}% exec · ${c.hours}h</div></div><span class="pill ${c.verdict === 'Victory' ? 'good' : 'bad'}">${c.verdict}</span></div>`).join('')}</div>`
-        : `<div class="empty">No campaigns finished yet.${st.game.campaign.on ? '' : '<br><button class="btn sm" data-act="nav.go" data-tab="settings" data-sub="game">Start a campaign</button>'}</div>`}</section>
-  </div>`;
-}
+function journalOpen(date) { closeModal(); openEntry(date); }
+function openWeek(key) { openForm('week', key); }
 
 export default {
+  dueCount() { const d = dueReviews(nowObj()); return [d.day, d.week, d.half].filter(Boolean).length; },
   render() {
-    return `<div class="view-h"><h2>Review</h2></div>${weekHtml()}
-      <div class="grid g2">${ratingsHtml()}${journalHtml()}</div>${halfHtml()}${recordsHtml()}<div style="margin-top:var(--gap)">${renderNotes()}</div>`;
+    const scale = scaleNow(), d = dueReviews(nowObj());
+    let sw = swHtml(segHtml('review.scale', [['day', 'Day'], ['week', 'Week'], ['half', 'Half-year']], scale), 'rvw-scale', { label: 'Review period' });
+    Object.keys(NAMES).forEach(k => { if (d[k]) sw = sw.replace(`>${NAMES[k]}</button>`, `>${NAMES[k]}<span class="rvw-due">Due</span></button>`); });
+    const dt = ui.reviewDate || today();
+    const date = `<div class="rvw-date"><button class="icon-btn sm" data-act="review.day" data-d="-1" ${dt <= firstDay() ? 'disabled' : ''} aria-label="The day before">${icon('left')}</button>
+      <label class="rvw-dl"><span aria-hidden="true">${esc(fmtDate(dt))}</span><input type="date" value="${dt}" max="${today()}" min="${firstDay()}" data-change="review.day" aria-label="Look up a day"></label>
+      <button class="icon-btn sm" data-act="review.day" data-d="1" ${dt >= today() ? 'disabled' : ''} aria-label="The day after">${icon('right')}</button></div>`;
+    return `<div class="view-h rvw-h"><h2>Review</h2>${sw}${date}</div>
+      <div class="rvw-stack">${dueHtml(scale)}<div class="rvw-two">${numbersHtml(scale)}${chartHtml(scale)}</div>${wordsHtml(scale)}${pastHtml(scale)}${foldsHtml()}</div>`;
   },
   mount(root) {
-    const f = root.querySelector('form[data-journal]');
-    if (f) f.addEventListener('submit', e => {
-      e.preventDefault();
-      const st = S(), date = ui.journalDate || today(), prev = st.journal[date] || {}, out = {};
-      ['w', 'l', 'f'].forEach(k => { const v = f.elements[k].value.trim(); if (v) out[k] = v; });
-      const en = clamp(parseInt(f.elements.e.value) || 0, 0, 5); if (en) out.e = en;
-      if (prev.sm) out.sm = prev.sm;
-      st.journal[date] = out;
-      E.invalidate(); save();
-      toast('Entry saved', fmtDate(date), { kind: 'good', ms: 3000 });
-    });
+    const cv = root.querySelector('.rvw-orb canvas'); if (cv) Orb.draw(cv, 2);
+    rollIn(root, { fromZero: !!ui.entering });
+    if (ui.reviewScroll) { const id = ui.reviewScroll; ui.reviewScroll = null; setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }
   }
 };
 
+async function copyText(text, what) {
+  try { await navigator.clipboard.writeText(text); toast(what, 'Paste it wherever you keep your notes.', { kind: 'good', ms: 3000 }); }
+  catch { toast('Could not reach the clipboard', 'Your browser blocked it.', { kind: 'bad' }); }
+}
+const reportText = (scale, key) => {
+  const st = S();
+  if (scale !== 'week') return reviewText(scale, key);
+  const p = periodStats('week', key);
+  return [`${st.profile.name || 'Dashboard'}: week of ${fmtRange(key)}`, '', `Focus: ${(p.focus / 3600000).toFixed(1)}h`, `Tasks completed: ${p.tasks}`, `Habits kept: ${p.habitPct === null ? 'n/a' : p.habitPct + '%'}`,
+    `Days vs ${L().shadow}: ${p.w} won, ${p.l} lost`, `Average sleep: ${p.sleep === null ? 'not logged' : p.sleep + 'h'}`, '', reviewText('week', key)].join('\n');
+};
+
 registerActions({
-  'review.rate': d => {
-    const st = S(), key = weekKey(), r = st.weekRatings[key] || (st.weekRatings[key] = {});
-    r[d.c] = r[d.c] === +d.v ? 0 : +d.v;
-    save();
+  'review.scale': d => { ui.reviewScale = d.v; refresh(); },
+  'review.fold': d => { ui.reviewFold = ui.reviewFold === d.k ? null : d.k; refresh(); },
+  'review.day': (d, e, el) => {
+    const base = ui.reviewDate || today();
+    const next = el && el.type === 'date' ? el.value : addDays(base, +d.d);
+    if (!next || next > today() || next < firstDay()) return;
+    ui.reviewDate = next; refresh(); journalOpen(next);
   },
-  'review.note': (d, e, el) => { const st = S(), key = weekKey(); (st.weekRatings[key] || (st.weekRatings[key] = {}))._note = el.value.trim(); save(); },
-  'review.copy': async () => {
-    try { await navigator.clipboard.writeText(reportText()); toast('Weekly report copied', 'Paste it into your notes or review tool.', { kind: 'good', ms: 4000 }); }
-    catch { toast('Could not reach the clipboard', 'Your browser blocked it.', { kind: 'bad' }); }
-  },
-  'journal.date': (d, e, el) => { ui.journalDate = el.value || null; refresh(); },
-  'journal.open': d => { if (!d.date) return; closeModal(); openEntry(d.date); },
-  'journal.edit': d => {
-    closeModal(); ui.journalDate = d.date; refresh();
-    requestAnimationFrame(() => { const f = document.querySelector('form[data-journal]'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.elements.w.focus({ preventScroll: true }); } });
-  },
-  'half.go': d => { ui.halfKey = d.key; refresh(); },
-  'half.rate': d => {
-    const st = S(), r = st.halfReviews[d.key] || (st.halfReviews[d.key] = {}), rt = r.ratings || (r.ratings = {});
-    if (rt[d.a] === +d.v) delete rt[d.a]; else rt[d.a] = +d.v;
-    r.at = Date.now(); save();
-  },
-  'half.text': (d, e, el) => {
-    const st = S(), r = st.halfReviews[d.key] || (st.halfReviews[d.key] = {}), v = el.value.trim();
-    if ((r[d.k] || '') === v) return;
-    if (v) r[d.k] = v; else delete r[d.k];
-    r.at = Date.now(); save();
-  },
-  'half.copy': async d => {
-    try { await navigator.clipboard.writeText(halfText(d.key)); toast('Half-year review copied', '', { kind: 'good', ms: 3000 }); }
-    catch { toast('Could not reach the clipboard', 'Your browser blocked it.', { kind: 'bad' }); }
-  },
+  'review.week': d => { closeModal(); openWeek(d.key); },
+  'review.open': d => { if (d.scale === 'day') journalOpen(today()); else if (d.scale === 'week') openWeek(d.key); else document.getElementById('rvw-words')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  'review.copy': d => copyText(reportText(d.scale, d.key), 'Copied'),
+  'journal.open': d => { if (d.date) journalOpen(d.date); },
+  'half.go': d => { ui.halfKey = d.key; ui.reviewScale = 'half'; ui.reviewScroll = 'rvw-words'; refresh(); },
+  'half.copy': d => copyText(halfText(d.key), 'Half-year review copied'),
   'journal.search': (d, e, el) => { ui.journalQuery = el.value; refresh(); },
   'journal.export': () => {
-    const st = S(), days = Object.keys(st.journal).filter(d => { const e = st.journal[d]; return E.hasJournal(e); }).sort();
+    const st = S(), days = Object.keys(st.journal).filter(d => E.hasJournal(st.journal[d])).sort();
     if (!days.length) { toast('Nothing to export yet'); return; }
     const md = `# Journal: ${st.profile.name || 'Dashboard'}\n\n` + days.map(d => { const e = st.journal[d], v = st.game.days[d];
       return `## ${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${v ? `: ${v.v === 'W' ? 'won' : v.v === 'L' ? 'lost' : 'rest'}, ${v.x} XP` : ''}\n\n` +
-        (e.w ? `**Right:** ${e.w}\n\n` : '') + (e.l ? `**Wrong:** ${e.l}\n\n` : '') + (e.f ? `**Fix:** ${e.f}\n\n` : '') + (e.e ? `Energy ${e.e}/5\n\n` : ''); }).join('');
+        (e.w ? `**Right:** ${e.w}\n\n` : '') + (e.g ? `**Three good things:** ${e.g}\n\n` : '') + (e.l ? `**Wrong:** ${e.l}\n\n` : '') + (e.f ? `**Fix:** ${e.f}\n\n` : '') + (e.m ? `Mood ${e.m}/5\n\n` : '') + (e.e ? `Energy ${e.e}/5\n\n` : ''); }).join('');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
     a.download = `journal-${today()}.md`;

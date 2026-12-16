@@ -102,7 +102,7 @@ window.addEventListener('resize', place);
 
 registerActions({
   'notes.toggle': toggle,
-  'notes.all': () => { close(); go('review'); setTimeout(() => document.getElementById('review-notes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); },
+  'notes.all': () => { close(); ui.reviewFold = 'notes'; go('review'); setTimeout(() => document.getElementById('review-notes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); },
   'notes.del': d => {
     const el = document.querySelector(`.nt-row[data-id="${CSS.escape(d.id)}"]`);
     if (el) el.classList.add('gone');

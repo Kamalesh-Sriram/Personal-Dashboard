@@ -124,3 +124,68 @@ export function sleepAdvance(plan, days, night, T, cfg, debtH) {
   else { next.extra = 0; next.repay = debtH > 4 ? plan.repay || 0 : 0; }
   return { plan: next, offerGentler, reached };
 }
+
+/* ---- cues, lines and push rows ---- */
+export function sleepState(st, ts) {
+  const T = sleepTargets(st.settings.window, st.settings.sleep);
+  const plan = st.sleep && st.sleep.plan && st.sleep.plan.on ? st.sleep.plan : null;
+  const bedAt = (st.sleep && st.sleep.now && st.sleep.now.at) || null;
+  return { T, night: nightOfTs(ts), tonight: tonightBed(plan, T), plan, inBed: !!bedAt, bedAt, forgot: !!bedAt && ts - bedAt > 16 * 3600000 };
+}
+const clockOf = (n, h24) => fmtMinOfDay((n + 720) % 1440, h24);
+export function routineNames(names) {
+  return names.map(n => {
+    n = String(n).trim().replace(/\.$/, '');
+    return /^[A-Z][A-Z]/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1);
+  }).join(', then ');
+}
+export function windLine(clockMin, bedMin, names, h24) {
+  const head = `It is ${clockOf(clockMin, h24)}. Bed is at ${clockOf(bedMin, h24)}. `;
+  return names.length ? `${head}Time for your before bed routine: ${routineNames(names)}.` : `${head}Dim the lights and put the phone down.`;
+}
+export function sleepCues({ night, tonight, cfg, names, h24 }) {
+  const at = n => tsAtNight(night, n), out = [];
+  if (cfg.caffeine) { const n = tonight - cfg.cafH * 60; out.push({ kind: 'caf', at: at(n), text: `It is ${clockOf(n, h24)}. Have your last coffee now, so it is gone by bed at ${clockOf(tonight, h24)}.`, button: null }); }
+  if (cfg.windDownMin > 0) { const n = tonight - cfg.windDownMin, nm = names.slice(0, 2); out.push({ kind: 'wind', at: at(n), text: windLine(n, tonight, nm, h24), button: nm.length ? 'habits' : null }); }
+  out.push({ kind: 'bed', at: at(tonight), text: 'It is bed time. Tap when you are in.', button: 'bed' });
+  out.push({ kind: 'late', at: at(tonight + 90), text: 'It is late. Going to bed now still beats the plan.', button: 'bed' });
+  return out.sort((a, b) => a.at - b.at);
+}
+export function dueCue(cues, ts, said, night) {
+  const c = cues.filter(x => x.at <= ts).pop();
+  return c && ts < c.at + 3600000 && said[c.kind] !== night ? c : null;
+}
+// shortcut: northern months Nov to Feb, no location; upgrade when the app knows where he is
+export const isWinter = date => { const m = Number(String(date).slice(5, 7)); return m >= 11 || m <= 2; };
+export function upLine(upTs, wakeTs, wakeMin, h24, { rest, winter }) {
+  if (rest) return '';
+  if (upTs <= wakeTs + 30 * 60000) return winter ? 'On time. Switch on the brightest light you have.' : 'On time. Get outside for ten minutes of daylight.';
+  return `You are up. The clock has been running since ${clockOf(wakeMin, h24)}.`;
+}
+export function planSay(s, { debtH, stepMin, h24 }) {
+  const { plan, tonight } = s, bed = clockOf(tonight, h24);
+  if (s.forgot) return `Did you go to bed at ${fmtClock(s.bedAt, h24)}?`;
+  if (s.inBed) return 'Sleep well. I will log you when you are up.';
+  if (!plan) return '';
+  if (plan.extra > 0) return `You are ${debtH} hours short over two weeks, so tonight is 30 minutes earlier.`;
+  switch (plan.last) {
+    case 'moved': return `Three nights on plan. Tonight moves ${stepMin} minutes earlier.`;
+    case 'held': return `Tonight holds at ${bed}. Three nights on plan move it earlier.`;
+    case 'done': return `${bed}. The plan is done.`;
+    case 'target': return 'You are at your target bedtime. Keep it there.';
+    default: return `Your plan starts tonight at ${bed}.`;
+  }
+}
+export const NAP_ALARM_BODY = 'Your 25 minutes are up. Get up now and the afternoon is still yours.';
+export function sleepPushRows(st, ts, names, nap, h24) {
+  const cfg = st.settings.sleep;
+  if (!cfg.push) return [];
+  const s = sleepState(st, ts), rows = [];
+  if (s.plan && !s.inBed) {
+    const night = s.night;
+    sleepCues({ night, tonight: s.tonight, cfg, names, h24 }).filter(c => c.at > ts)
+      .forEach(c => rows.push({ dedupe_key: 'sleep' + c.kind + ':' + night, send_at: new Date(c.at).toISOString(), title: 'Sleep', body: c.text, tag: 'hq-sleep' }));
+  }
+  if (nap && nap.lastStart + NAP_ALARM_MIN * 60000 > ts) rows.push({ dedupe_key: 'napalarm:' + nap.lastStart, send_at: new Date(nap.lastStart + NAP_ALARM_MIN * 60000).toISOString(), title: 'Nap', body: NAP_ALARM_BODY, tag: 'hq-sleep' });
+  return rows;
+}

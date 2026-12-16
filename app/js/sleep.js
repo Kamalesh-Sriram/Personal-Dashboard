@@ -3,10 +3,11 @@
 import { S, save, saveQuiet, touch } from './store.js';
 import * as E from './engine.js';
 import { today, addDays, fmtClock } from './util.js';
-import { registerActions, toast } from './ui.js';
+import { registerActions, toast, runAction } from './ui.js';
 import { openSleep } from './flows.js';
 import { openSleepWindow, openSleepSetup, closeSleepWindows } from './sleep-view.js';
 import * as SC from './sleepcalc.js';
+import { ui } from './bus.js';
 
 const h24 = () => S().settings.clock24 !== false;
 const say = (text, opts = {}) => toast('Sleep', text, { ms: 9000, ...opts });
@@ -36,6 +37,31 @@ export function wakeUp() {
   if (line) say(line);
 }
 
+const BUTTONS = {
+  habits: () => ({ label: 'Show me', run: () => { ui.habScroll = 'bed'; runAction('nav.go', { tab: 'habits' }); } }),
+  bed: () => ({ label: 'Going to bed', run: goToBed })
+};
+/** The wind-down, bed and late lines (one at a time, once a night) and the morning line. The island holds them while a timer runs. */
+function cues(ts) {
+  const st = S(), s = now(ts), cfg = st.settings.sleep, n = st.game.notif;
+  if (!s.plan) return;
+  if (!s.inBed) {
+    const list = SC.sleepCues({ night: s.night, tonight: s.tonight, cfg, names: E.bedRoutine(today()), h24: h24() });
+    const c = SC.dueCue(list, ts, { caf: n.sleepCaf, wind: n.sleepWind, bed: n.sleepBed, late: n.sleepLate }, s.night);
+    if (c) {
+      list.filter(x => x.at <= c.at).forEach(x => { n['sleep' + x.kind[0].toUpperCase() + x.kind.slice(1)] = s.night; });
+      saveQuiet();
+      say(c.text, c.button ? { buttons: [BUTTONS[c.button]()] } : {});
+    }
+  } else if (!s.forgot) {
+    const night = SC.nightOfTs(s.bedAt), wakeAt = SC.tsAtNight(night, s.T.wake);
+    if (ts >= wakeAt && ts < wakeAt + 2 * 3600000 && n.sleepUp !== night) {
+      n.sleepUp = night; saveQuiet();
+      say(`Good morning. It is ${fmtClock(ts, h24())}. Tap I'm up when you are out of bed.`, { buttons: [{ label: "I'm up", run: wakeUp }] });
+    }
+  }
+}
+
 /** Housekeeping, every 20 seconds: the plan moves once a night (the first run after noon). */
 export function tick(ts = Date.now()) {
   const st = S(); if (!st.settings.sleep) return;
@@ -51,6 +77,7 @@ export function tick(ts = Date.now()) {
       }
     }
   }
+  cues(ts);
   const month = today().slice(0, 7);
   if (SC.manyShortNights(st.days, today()) && st.game.notif.sleepDoc !== month) {
     st.game.notif.sleepDoc = month; saveQuiet();

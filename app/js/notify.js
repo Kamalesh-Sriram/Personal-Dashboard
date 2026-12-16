@@ -28,6 +28,7 @@ import * as Sync from './sync.js';
 import * as Pomo from './pomo.js';
 import { pomoAlerts, pomoReminder } from './pomocalc.js';
 import * as fx from './fx.js';
+import { sleepPushRows, nightOfTs } from './sleepcalc.js';
 
 const hasNotif = typeof Notification !== 'undefined';
 const hasSW = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
@@ -330,6 +331,9 @@ function buildPlan() {
       add({ dedupe_key: `sub:${x.id}:${ymd(due)}`, send_at: atMin(at), title: 'Payment tomorrow', body: `${x.name} will charge ${x.amount} ${x.currency || st.settings.currency} tomorrow.`, tag: 'hq-sub' });
     });
   }
+  // sleep cues go out on rest days too; the nap alarm rides along while a planned nap runs
+  const napRun = running && running.name === 'Nap' && running.runPlan === 'nap' ? { lastStart: running.lastStart } : null;
+  sleepPushRows(st, Date.now(), E.bedRoutine(t), napRun, st.settings.clock24 !== false).forEach(r => add(r));
   const pomo = g.pomo;
   if (cfg.pomo && pomo) {
     pomoRows(pomo, Date.now()).forEach(a => add({ dedupe_key: a.key, send_at: new Date(a.at).toISOString(), title: a.title, body: a.body, tag: 'hq-pomo' }));
@@ -362,7 +366,8 @@ function fingerprint() {
     r ? r.id + '@' + r.lastStart + '@' + E.runningTaskName(r) : '-', E.hasMission(t), E.isRest(t), st.game.notif.debrief === t,
     E.habitsDue(t).filter(h => h.history[t] !== 'done').length, Math.round(E.dayXP(t) / 25), st.game.notif.ahead === t, Math.round(E.dayScore(t).combo.mult * 10),
     (st.subs || []).map(x => x.id + ':' + x.anchor + ':' + (x.remind !== false)).join(','),
-    st.game.pomo ? st.game.pomo.id + ':' + st.game.pomo._m + ':' + st.game.pomo.phases.length : '-'].join('|');
+    st.game.pomo ? st.game.pomo.id + ':' + st.game.pomo._m + ':' + st.game.pomo.phases.length : '-',
+    JSON.stringify(st.settings.sleep), st.sleep.plan ? [st.sleep.plan.on, st.sleep.plan.step, st.sleep.plan.extra].join(':') : '-', st.sleep.now && st.sleep.now.at ? 'bed' : '-', nightOfTs(Date.now()), E.bedRoutine(t).join(',')].join('|');
 }
 /** What the last planning run did, for Settings > Notifications. */
 const planInfo = { at: 0, count: 0, error: '', next: null };

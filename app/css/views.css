@@ -459,6 +459,7 @@ html.dragging-on .tier.is-empty { display: block; }
 .hab-sec { margin: 0; }
 .hab-sec-row { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 10px; }
 .hab-cnt { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.hab-grp { scroll-margin-top: 96px; }
 .hab-grp.is-empty { display: none; }
 html.dragging-on .hab-grp.is-empty { display: block; }
 .hab-grp.is-empty .habs { min-height: 64px; border: 1px dashed var(--line-2); border-radius: var(--r-ctl); }

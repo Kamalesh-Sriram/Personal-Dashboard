@@ -96,3 +96,300 @@ export function spokenDur(ms) {
   const h = Math.floor(m / 60), r = m % 60, p = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return h && r ? `${p(h, 'hour')} and ${p(r, 'minute')}` : h ? p(h, 'hour') : p(r, 'minute');
 }
+
+/* ══════════════════════ THE QUESTIONS ══════════════════════
+   One list per scale drives both the orb's flow and the manual form.
+   `ask`/`label` may be a function of the facts. `form: true` = manual form only; `flow: true` = orb flow only. */
+const first = (s, n) => String(s || '').trim().slice(0, n);
+const shadowName = () => S().settings.labels.shadow || 'The Shadow';
+const lowerThe = s => s.replace(/^The /, 'the ');
+const taskWord = n => `${num(n)} ${n === 1 ? 'task' : 'tasks'}`;
+const wholeOrDigits = x => (Number.isInteger(x) ? num(x) : String(x));
+const r1 = x => Math.round(x * 10) / 10;
+const weekdayLong = d => fmtDate(d, { weekday: 'long' });
+const weekdayShort = d => fmtDate(d, { weekday: 'short' });
+/** The day a weekly review is due: the review weekday inside that ISO week. */
+export const reviewDay = key => addDays(weekRange(key).from, ((Number(S().settings.review && S().settings.review.weekDay) || 0) + 6) % 7);
+
+const yesterdayOf = key => S().journal[addDays(key, -1)] || {};
+const missionOn = d => S().game.missions[d] || null;
+
+export const REVIEWS = {
+  day: [
+    { k: 'fd', kind: 'choice2', when: f => !!f.yFix, beat: () => '',
+      ask: f => `Yesterday you said: ${clause(f.yFix)}. Did you do it?`, label: f => `Did you do yesterday's fix: ${clause(f.yFix)}?` },
+    { k: 'me', kind: 'pair', flow: true, ask: 'How did today go?', label: 'Mood and energy', beat: (c) => dayBeat(c.key),
+      pairs: [{ k: 'm', label: 'How did today feel?' }, { k: 'e', label: 'How much energy did you have?' }] },
+    { k: 'e', kind: 'rate', form: true, label: 'Energy, out of five', ask: 'How much energy did you have today, out of five?' },
+    { k: 'm', kind: 'rate', form: true, label: 'Mood, out of five', ask: 'How did the day feel, out of five?' },
+    { k: 'g', kind: 'text', label: 'Three good things, and why one mattered', ask: 'Name three good things from today. Then say why one of them mattered.', ph: 'Say it in a line or two' },
+    { k: 'l', kind: 'text', label: 'What went wrong', ask: 'What went wrong?', ph: 'Say it in a line or two' },
+    { k: 'f', kind: 'line', label: 'The fix for tomorrow', ask: 'What is the one fix for tomorrow?', ph: 'Say it in a line or two' },
+    { k: 'tc', kind: 'line', when: f => f.mission && f.isToday, label: "Tomorrow's critical objective", ask: "What is tomorrow's one critical objective?", ph: 'Say it in a line or two' },
+    { k: 'tf', kind: 'line', form: true, when: f => f.mission && f.isToday, label: "Tomorrow's fallback", ask: "What is tomorrow's fallback?", ph: 'Say it in a line or two' },
+    { k: 'sm', kind: 'num', when: f => f.mission && f.social, label: 'Minutes lost to social media', ask: 'How many minutes did social media take today?', ph: 'Minutes' }
+  ],
+  week: [
+    { k: '_done', kind: 'choice3', when: f => !!f.lastOne, beat: () => '',
+      ask: 'Did it happen?', label: f => `Last week's one thing: ${clause(f.lastOne)}. Did it happen?`,
+      beatFn: f => `Last week you said your one thing was ${clause(f.lastOne)}.` },
+    { k: 'ratings', kind: 'rates', rows: f => f.cats, ask: 'Rate each part of your week out of five.', label: 'Rate each part of your week out of five', beat: c => weekBeat(c.key) },
+    { k: '_wheel', kind: 'rates', when: f => f.firstOfMonth, rows: () => HALF_AREAS, ask: 'Rate each area of your life out of five.', label: 'Your wheel for the new month',
+      beatFn: () => 'It is a new month. Here is your wheel again.' },
+    { k: '_w', kind: 'text', label: 'The best part of the week', ask: 'What was the best part of your week?', ph: 'Say it in a line or two', beat: c => quoteBeat(c.key) },
+    { k: '_l', kind: 'text', label: 'What got in the way', ask: 'What got in the way?', ph: 'Say it in a line or two' },
+    { k: '_note', kind: 'text', label: 'What got pushed, and which day it goes to', ask: 'What got pushed, and which day does it go to next week?', ph: 'Say it in a line or two' },
+    { k: '_gs', kind: 'text', perGoal: true, when: f => f.goals.length > 0, ask: 'What did you move on this goal, and what is its next small step?', ph: 'Say it in a line or two' },
+    { k: '_one', kind: 'line', label: 'The one thing that matters most next week', ask: 'What is the one thing that matters most next week?', ph: 'Say it in a line or two' }
+  ],
+  half: [
+    { k: 'ratings', kind: 'rates', rows: () => HALF_AREAS, ask: 'Rate each area of your life out of five.', label: 'Where each area stands', beat: c => halfBeat(c.key) },
+    ...[['plan', 'What did you set out to do, what actually happened, and why do they differ?'], ['wins', 'What are the wins worth remembering?'],
+        ['learn', 'What do you know now that you did not six months ago?'], ['more', 'What gave you energy? What should you do more of?'],
+        ['less', 'What drained you? What should you do less of, or stop?'], ['next', 'What are the few things that matter most in the next six months? Three at most.'],
+        ['dir', 'Is this still the direction you want? What changes?']]
+      .map(([k, ask]) => { const h = HALF_QS.find(x => x[0] === k); return { k, kind: 'text', ask, label: h[1], ph: h[2] }; })
+  ]
+};
+
+/* ── numbers for a period (day and half join in periodStats below) ── */
+function weekStatsFor(key) {
+  const st = S(), t = today(), { from, to: sun } = weekRange(key), to = sun < t ? sun : t;
+  const n = Math.max(0, daysBetween(from, to) + 1), pFrom = addDays(from, -7);
+  const days = [];
+  let focus = 0, prevFocus = 0, tasks = 0, due = 0, done = 0, w = 0, l = 0, rest = 0;
+  const sleep = [], mood = [], energy = [], pMood = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(from, i), future = d > t, f = future ? 0 : E.focusMsOn(d);
+    days.push({ d, focus: f, future, isToday: d === t });
+    if (future) continue;
+    focus += f; tasks += E.tasksDoneOn(d);
+    const j = st.journal[d] || {}; if (j.m) mood.push(j.m); if (j.e) energy.push(j.e);
+    if (E.isRest(d)) { rest++; continue; }
+    const dd = E.habitsDue(d); due += dd.length; done += dd.filter(h => h.history[d] === 'done').length;
+    const v = st.game.days[d]; if (v) { if (v.v === 'W') w++; else if (v.v === 'L') l++; }
+    const lg = st.days[d] || {}; if (lg.sleep && lg.sleep.hrs) sleep.push(lg.sleep.hrs);
+  }
+  for (let i = 0; i < 7; i++) { const d = addDays(pFrom, i), j = st.journal[d] || {}; if (i < n) prevFocus += E.focusMsOn(d); if (j.m) pMood.push(j.m); }
+  const m = a => (a.length ? r1(avg(a)) : null);
+  const r = st.weekRatings[key] || {};
+  return { from, to, days, focus, prevFocus, tasks, habitPct: due ? Math.round(done / due * 100) : null, w, l, rest,
+    sleep: sleep.length ? r1(avg(sleep)) : null, mood: m(mood), moodN: mood.length, prevMood: m(pMood), prevMoodN: pMood.length,
+    energy: m(energy), energyN: energy.length, w_: r._w };
+}
+export function periodStats(scale, key) {
+  if (scale === 'week') return weekStatsFor(key);
+  throw new Error('periodStats: ' + scale);
+}
+
+/* ── spoken beats ── */
+function dayBeat(key) {
+  const st = S(), t = today();
+  if (key > t) return '';
+  const when = key === t ? 'today' : key === addDays(t, -1) ? 'yesterday' : `on ${weekdayLong(key)}`;
+  const focus = E.focusMsOn(key), tasks = E.tasksDoneOn(key), out = [];
+  if (focus > 0 && tasks > 0) out.push(`You locked in ${spokenDur(focus)} ${when} and finished ${taskWord(tasks)}.`);
+  else if (focus > 0) out.push(`You locked in ${spokenDur(focus)} ${when}.`);
+  else if (tasks > 0) out.push(`You finished ${taskWord(tasks)} ${when}.`);
+  if (st.settings.modules.shadow && !E.isRest(key)) {
+    const v = st.game.days[key], you = v ? v.x : E.dayScore(key).total, sh = v ? v.s : E.shadowXP(key);
+    if (you > 0 || focus > 0 || tasks > 0) {
+      const gap = you - sh, name = shadowName();
+      out.push(gap > 0 ? `You beat ${lowerThe(name)} by ${gap} XP.` : gap < 0 ? `${name} was ${-gap} XP ahead.` : `You and ${lowerThe(name)} finished level.`);
+    }
+  }
+  return out.join(' ');
+}
+function weekBeat(key) {
+  const x = weekStatsFor(key), out = [];
+  if (!x.focus && !x.tasks && x.habitPct === null)
+    return (S().profile.createdAt || '') >= x.from ? 'This is your first week, so there are no numbers yet.' : 'There are no numbers for this week yet.';
+  if (x.focus > 0) {
+    const d = x.focus - x.prevFocus;
+    out.push(`You locked in ${spokenDur(x.focus)}` + (!x.prevFocus ? '.' : d > 0 ? `, ${spokenDur(d)} more than last week.` : d < 0 ? `, ${spokenDur(-d)} less than last week.` : ', the same as last week.'));
+  }
+  if (x.habitPct !== null && x.tasks > 0) out.push(`You kept ${x.habitPct} percent of your habits and finished ${taskWord(x.tasks)}.`);
+  else if (x.habitPct !== null) out.push(`You kept ${x.habitPct} percent of your habits.`);
+  else if (x.tasks > 0) out.push(`You finished ${taskWord(x.tasks)}.`);
+  if (x.moodN >= 3) {
+    const d = x.prevMoodN >= 3 ? r1(x.mood - x.prevMood) : null;
+    out.push(`Your mood averaged ${wholeOrDigits(x.mood)} this week` + (d === null ? '.' : d > 0 ? `, ${wholeOrDigits(d)} up on last week.` : d < 0 ? `, ${wholeOrDigits(-d)} down on last week.` : ', the same as last week.'));
+  }
+  return out.join(' ');
+}
+function quoteBeat(key) {
+  const { from } = weekRange(key), cand = [];
+  for (let i = 0; i < 7; i++) { const d = addDays(from, i), j = S().journal[d] || {}; [j.w, j.g].forEach(t => { if (t && t.trim()) cand.push({ d, t: t.trim() }); }); }
+  if (!cand.length) return '';
+  const best = cand.sort((a, b) => b.t.length - a.t.length)[0];
+  return `On ${weekdayLong(best.d)} you wrote: "${first(best.t, 80)}"`;
+}
+function halfBeat(key) {
+  const x = halfStats(key), { from, to } = halfRange(key);
+  if (!x.focus && !x.tasks && x.habitPct === null && !x.w && !x.l) return '';
+  const st = S(), dm = d => fmtDate(d, { day: 'numeric', month: 'long' });
+  let s = (to < today() ? `From ${dm(from)} to ${dm(to)}` : `Since ${dm(from)}`) + ` you locked in ${spokenDur(x.focus)}`;
+  if (st.settings.modules.shadow && (x.w || x.l)) s += `, won ${x.w} days to ${lowerThe(shadowName())}'s ${x.l}`;
+  if (x.habitPct !== null) s += ` and kept ${x.habitPct} percent of your habits`;
+  s += '.';
+  if (x.best) s += ` Your best month was ${new Date(+x.best[0].slice(0, 4), +x.best[0].slice(5) - 1, 1).toLocaleDateString('en-GB', { month: 'long' })}.`;
+  return s;
+}
+/** The first step's beat: the Day log window's spoken line. */
+export function beatFor(scale, key) { const s = stepsFor(scale, key); return s.length ? (s.find(x => x.beat) || { beat: '' }).beat : ''; }
+
+/* ── facts, steps ── */
+export function factsFor(scale, key) {
+  const st = S();
+  if (scale === 'day') {
+    const y = yesterdayOf(key);
+    return { yFix: y.f && y.fd == null ? y.f : '', mission: !!st.settings.modules.mission, social: (st.settings.xp.socialPerMin || 0) > 0, isToday: key === today() };
+  }
+  if (scale === 'week') {
+    const prev = st.weekRatings[weekShift(key, -1)] || {}, rd = reviewDay(key);
+    const open = st.goals.filter(g => E.goalUnits(g).pct < 100);
+    return { lastOne: prev._one || '', firstOfMonth: +rd.slice(8) <= 7, goals: open.length <= 2 ? open : open.slice(0, 1), cats: st.settings.ratings };
+  }
+  return {};
+}
+export function stepsFor(scale, key) {
+  const f = factsFor(scale, key), ctx = { key }, res = v => (typeof v === 'function' ? v(f) : v), out = [];
+  (REVIEWS[scale] || []).forEach(q => {
+    if (q.form || (q.when && !q.when(f))) return;
+    const base = { q, kind: q.kind, ph: q.ph, label: res(q.label), rows: q.rows ? q.rows(f) : null, pairs: q.pairs || null };
+    if (q.perGoal) { f.goals.forEach(g => out.push({ ...base, k: `_gs:${g.id}`, beat: `${g.name} is at ${E.goalUnits(g).pct} percent.`, ask: q.ask, label: `${g.name}: what moved, and the next small step` })); return; }
+    out.push({ ...base, k: q.k, ask: res(q.ask), beat: q.beatFn ? q.beatFn(f) : q.beat ? q.beat(ctx) : '' });
+  });
+  return out;
+}
+/** The fields of the manual form: every question that holds, goal fields expanded. */
+export function fieldsFor(scale, key) {
+  const f = factsFor(scale, key), res = v => (typeof v === 'function' ? v(f) : v), out = [];
+  (REVIEWS[scale] || []).forEach(q => {
+    if (q.flow || (q.when && !q.when(f))) return;
+    if (q.perGoal) { f.goals.forEach(g => out.push({ k: `_gs:${g.id}`, kind: 'text', label: `${g.name}: what moved, and the next small step`, ph: q.ph })); return; }
+    out.push({ k: q.k, kind: q.kind, label: res(q.label), ph: q.ph, rows: q.rows ? q.rows(f) : null });
+  });
+  return out;
+}
+
+/* ── answers ── */
+const jr = d => S().journal[d] || (S().journal[d] = {});
+const wr = k => S().weekRatings[k] || (S().weekRatings[k] = {});
+const hr = k => S().halfReviews[k] || (S().halfReviews[k] = {});
+export function answerOf(scale, key, k) {
+  const st = S();
+  if (scale === 'day') {
+    if (k === 'fd') return (st.journal[addDays(key, -1)] || {}).fd;
+    if (k === 'tc' || k === 'tf') { const m = missionOn(addDays(key, 1)); return m && m[k === 'tc' ? 'c' : 'f'] ? m[k === 'tc' ? 'c' : 'f'].t || undefined : undefined; }
+    return (st.journal[key] || {})[k];
+  }
+  if (scale === 'week') {
+    const r = st.weekRatings[key] || {};
+    if (k === '_done') return (st.weekRatings[weekShift(key, -1)] || {})._done;
+    if (k === 'ratings') { const o = {}; Object.keys(r).forEach(n => { if (!n.startsWith('_') && +r[n] > 0) o[n] = r[n]; }); return o; }
+    if (k === '_wheel') return r._wheel || {};
+    if (k.startsWith('_gs:')) return (r._gs || {})[k.slice(4)];
+    return r[k];
+  }
+  const r = st.halfReviews[key] || {};
+  return k === 'ratings' ? r.ratings || {} : r[k];
+}
+const isSet = v => v !== undefined && v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length);
+export function setAnswer(scale, key, k, value, sub) {
+  const text = typeof value === 'string' ? value.trim() : value;
+  const same = (a, b) => (a === undefined || a === '' ? b === undefined || b === '' : a === b);
+  if (scale === 'day') {
+    if (k === 'fd') { if (same((S().journal[addDays(key, -1)] || {}).fd, text)) return false; jr(addDays(key, -1)).fd = text; return true; }
+    if (k === 'tc' || k === 'tf') {
+      const day = addDays(key, 1), ex = missionOn(day), slot = k === 'tc' ? 'c' : 'f';
+      if (same(ex && ex[slot] && ex[slot].t, text)) return false;
+      if (!ex) S().game.missions[day] = { c: { t: '', done: false }, p: [], f: { t: '', done: false }, src: 'night', at: Date.now() };
+      const m = S().game.missions[day];
+      m[slot] = { ...(m[slot] || { done: false }), t: text || '' }; m.at = Date.now();
+      return true;
+    }
+    const e = S().journal[key] || {};
+    let v = text;
+    if (k === 'e' || k === 'm') v = clampN(+text || 0, 0, 5);
+    else if (k === 'sm') v = clampN(+text || 0, 0, 1440);
+    if (same(e[k], v || undefined)) return false;
+    if (!v) { delete jr(key)[k]; } else jr(key)[k] = v;
+    return true;
+  }
+  if (scale === 'week') {
+    if (k === '_done') { const p = weekShift(key, -1); if (same((S().weekRatings[p] || {})._done, text)) return false; wr(p)._done = text; return true; }
+    if (k === 'ratings') {
+      const r = S().weekRatings[key] || {}, v = +text || 0; if ((r[sub] || 0) === v && (r[sub] !== undefined || !v)) return false;
+      if (v === 0 && r[sub] === undefined) return false; wr(key)[sub] = v; return true;
+    }
+    if (k === '_wheel') {
+      const cur = (S().weekRatings[key] || {})._wheel || {}, v = +text || 0; if ((cur[sub] || 0) === v) return false;
+      const w = wr(key); w._wheel = { ...(w._wheel || {}) }; if (v) w._wheel[sub] = v; else delete w._wheel[sub]; if (!Object.keys(w._wheel).length) delete w._wheel; return true;
+    }
+    if (k.startsWith('_gs:')) {
+      const id = k.slice(4), cur = ((S().weekRatings[key] || {})._gs || {})[id];
+      if (same(cur, text)) return false;
+      const w = wr(key); w._gs = { ...(w._gs || {}) }; if (text) w._gs[id] = text; else delete w._gs[id]; if (!Object.keys(w._gs).length) delete w._gs; return true;
+    }
+    if (same((S().weekRatings[key] || {})[k], text)) return false;
+    if (text) wr(key)[k] = text; else delete wr(key)[k];
+    return true;
+  }
+  if (k === 'ratings') {
+    const cur = (S().halfReviews[key] || {}).ratings || {}, v = +text || 0; if ((cur[sub] || 0) === v) return false;
+    const r = hr(key); r.ratings = { ...(r.ratings || {}) }; if (v) r.ratings[sub] = v; else delete r.ratings[sub]; r.at = Date.now(); return true;
+  }
+  if (same((S().halfReviews[key] || {})[k], text)) return false;
+  const r = hr(key); if (text) r[k] = text; else delete r[k]; r.at = Date.now(); return true;
+}
+const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+export function isAnswered(scale, key, step) {
+  const k = step.k, a = k === 'me' ? { m: answerOf(scale, key, 'm'), e: answerOf(scale, key, 'e') } : answerOf(scale, key, k);
+  if (k === 'me') return !!(a.m || a.e);
+  if (step.kind === 'rates') return Object.keys(a || {}).length > 0;
+  return isSet(a);
+}
+export function firstOpenStep(scale, key, steps = stepsFor(scale, key)) {
+  return steps.findIndex(s => !isAnswered(scale, key, s));
+}
+export function isDone(scale, key) {
+  const st = S();
+  if (scale === 'day') { const j = st.journal[key] || {}; return ['e', 'm', 'w', 'g', 'l', 'f'].some(k => j[k]); }
+  if (scale === 'week') { const r = st.weekRatings[key] || {}; return Object.keys(r).some(n => !n.startsWith('_') && +r[n] > 0) || ['_w', '_l', '_note', '_one'].some(k => r[k]); }
+  return halfWritten(st.halfReviews[key]);
+}
+export function recallFor(scale, key, k) {
+  const st = S();
+  let label, text;
+  if (scale === 'day' && ['w', 'g', 'l', 'f', 'tc'].includes(k) && k !== 'tc') { label = 'Yesterday'; text = (st.journal[addDays(key, -1)] || {})[k]; }
+  else if (scale === 'week') {
+    const p = st.weekRatings[weekShift(key, -1)] || {};
+    if (['_w', '_l', '_note', '_one'].includes(k)) text = p[k]; else if (k.startsWith('_gs:')) text = (p._gs || {})[k.slice(4)];
+    label = 'Last week';
+  } else if (scale === 'half' && k !== 'ratings') { label = 'Last half'; text = (st.halfReviews[halfShift(key, -1)] || {})[k]; }
+  return text && String(text).trim() ? { label, text: String(text).trim() } : null;
+}
+export function daysList(key) {
+  const { from } = weekRange(key), out = [];
+  for (let i = 0; i < 7; i++) { const d = addDays(from, i), j = S().journal[d] || {}; ['w', 'g', 'l'].forEach(k => { if (j[k] && j[k].trim()) out.push({ d, day: weekdayShort(d), k, text: j[k].trim() }); }); }
+  return out;
+}
+export function lastWheel(before) {
+  const st = S(); let best = null;
+  Object.keys(st.weekRatings).forEach(k => { const w = st.weekRatings[k]._wheel; if (!w || !Object.keys(w).length) return; const d = reviewDay(k); if (d < before && (!best || d > best.d)) best = { d, marks: w, from: 'week' }; });
+  Object.keys(st.halfReviews).forEach(k => { const w = st.halfReviews[k].ratings; if (!w || !Object.keys(w).length) return; const d = halfRange(k).to; if (d < before && (!best || d > best.d)) best = { d, marks: w, from: 'half' }; });
+  return best && { marks: best.marks, from: best.from };
+}
+export function weekRatingAvg(r) {
+  const v = Object.keys(r || {}).filter(n => !n.startsWith('_') && +r[n] > 0).map(n => +r[n]);
+  return v.length ? avg(v) : null;
+}
+/** The mark to ring on a rating row: the last time's answer. */
+export function ringFor(scale, key, k, sub) {
+  if (scale === 'day') { const v = yesterdayOf(key)[k]; return v || null; }
+  if (scale === 'week' && k === 'ratings') { const v = (S().weekRatings[weekShift(key, -1)] || {})[sub]; return v > 0 ? v : null; }
+  const start = scale === 'week' ? reviewDay(key) : halfRange(key).from, w = lastWheel(start);
+  return w && w.marks[sub] ? w.marks[sub] : null;
+}

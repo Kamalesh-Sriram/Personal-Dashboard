@@ -9,13 +9,13 @@
    beside it (`.orb-time`); the timer window grows from that readout instead. */
 import { S, saveQuiet } from './store.js';
 import * as E from './engine.js';
-import { esc, fmtTimer, fmtClock, safeColor } from './util.js';
+import { esc, fmtTimer, fmtClock, safeColor, today } from './util.js';
 import { icon } from './icons.js';
 import { registerActions, runAction, modalOpen } from './ui.js';
 import * as fx from './fx.js';
 import * as Orb from './orb.js';
 import { messages, msgLifeMs, quiet } from './assistant.js';
-import { markOffered } from './reviewcalc.js';
+import { markOffered, reviewOffer } from './reviewcalc.js';
 import { ui } from './bus.js';
 
 const $ = id => document.getElementById(id);
@@ -147,7 +147,16 @@ export function follow(ms) {
   requestAnimationFrame(step);
 }
 /** Once a second: only the running time moves. */
+/** A review that falls due while the app is open (the boot check only sees what was due at load): offered once, checked every 20 s. */
+let rvAt = 0;
+function offerReview() {
+  if (Date.now() - rvAt < 20000) return;
+  rvAt = Date.now();
+  if (msg || held || msgQ.some(m => m.review) || !S().profile.onboarded) return;
+  if (reviewOffer({ date: today(), min: E.nowMinutes() }, '')) say(true);
+}
 export function tick() {
+  offerReview();
   if (!running() && !play && !msg && !note && msgQ.length) { if (onHome()) startPlay(); else { held = msgQ.pop(); msgQ.length = 0; Orb.pulse(); } }   // the timer stopped: queued messages show as normal
   pump();                                                                  // a notice waiting on a window goes up once the window is shut
   const a = running();

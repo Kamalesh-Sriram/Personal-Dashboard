@@ -1627,3 +1627,24 @@ button.met:hover > svg { color: var(--text); transform: translateX(2px); }
 }
 .rvw-past.half .rvw-pr { grid-template-columns: 190px 160px 1fr 70px 18px; }
 .rvw-chart .wb b { white-space: nowrap; }
+/* Day log and Week read-back */
+.rvw-log { display: grid; gap: 18px; }
+.rvw-blk > .label { margin-bottom: 8px; }
+.rvw-blk .rvw-tele { border: 0; padding: 0; }
+.rvw-tele small { display: block; font: 400 11px var(--font-sans); color: var(--text-3); }
+.rvw-tele b.good, .rvw-lr b.good { color: var(--good); } .rvw-tele b.bad, .rvw-lr b.bad { color: var(--bad); }
+.rvw-lr { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.rvw-lr:first-of-type { border-top: 0; }
+.rvw-lr .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; } .rvw-lr .mono { font: 13px var(--font-mono); font-variant-numeric: tabular-nums; } .rvw-lr .dim { color: var(--text-3); }
+.rvw-lr .tier { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; width: 70px; } .rvw-lr .tier.bad { color: var(--bad); } .rvw-lr .tier.acc { color: var(--accent-text); } .rvw-lr .tier.warn { color: var(--warn); }
+.rvw-lr .nm { font-weight: 600; } .rvw-lr.tot { border-top: 1px solid var(--line-2); }
+.rvw-e5 { display: inline-flex; gap: 3px; } .rvw-e5 i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--line-2); } .rvw-e5 i.on { background: var(--accent); border-color: var(--accent); }
+.rvw-ul { margin: 0; padding-left: 18px; line-height: 1.7; font-size: 14px; } .rvw-p { margin: 0 0 6px; font-size: 14px; line-height: 1.55; }
+.cal-chip.miss { opacity: .45; background: none; }
+.rvw-jr h4 { margin: 0 0 4px; font: 500 12px var(--font-sans); color: var(--text-3); } .rvw-jr p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rvw-twin { margin-bottom: 8px; } .rvw-trendbox { min-height: 40px; }
+.rvw-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
+.rvw-legend button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-2); font: 12px var(--font-sans); cursor: pointer; padding: 2px 0; }
+.rvw-legend button[aria-pressed="true"] { color: var(--text); } .rvw-legend i { width: 14px; height: 2px; border-radius: 1px; }
+.rvw-log .rvw-rr { grid-template-columns: 170px 1fr; }
+.modal-f .btn svg { width: 14px; height: 14px; vertical-align: -2px; }

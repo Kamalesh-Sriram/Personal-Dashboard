@@ -11,12 +11,14 @@ import { L } from '../flows.js';
 import { renderNotes } from './notes.js';
 import { dotsHtml, openForm, startReview, reviewText } from './reviewflow.js';
 import { rollHtml, rollIn } from '../roll.js';
-import { periodBars, dayRing } from '../charts.js';
+import { periodBars, dayRing, trendLines } from '../charts.js';
+import * as Gym from '../gym.js';
+import * as Fin from '../fin.js';
 import * as Orb from '../orb.js';
 import * as fx from '../fx.js';
 import {
   weekKey, weekShift, weekRange, fmtRange, HALF_AREAS, HALF_QS, halfOf, halfShift, halfRange, halfName, halfDefault, halfDue, halfWritten, halfText,
-  isDone, firstDue, dueReviews, nowObj, firstDay, periodStats, weekRatingAvg, answerOf
+  isDone, firstDue, dueReviews, nowObj, firstDay, periodStats, weekRatingAvg, answerOf, dayLog, beatFor, stepsFor, daysList, weekRatingTrend, moodTrend
 } from '../reviewcalc.js';
 
 const h24 = () => S().settings.clock24 !== false;
@@ -185,33 +187,84 @@ function recordsHtml() {
 }
 
 
-/* ── a journal entry, opened to read ── */
-const journalDays = () => Object.keys(S().journal).filter(d => E.hasJournal(S().journal[d])).sort();
-function openEntry(date) {
-  const st = S(), e = st.journal[date] || {}, v = st.game.days[date], all = journalDays(), i = all.indexOf(date);
-  const older = i > 0 ? all[i - 1] : null, newer = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
-  const due = E.habitsDue(date), hd = due.filter(h => h.history[date] === 'done').length;
-  const part = (label, text, cls = '') => text ? `<div class="je-part ${cls}"><div class="label">${label}</div><p>${esc(text)}</p></div>` : '';
+/* ── the Day log: everything logged on one day, in one window ── */
+const money = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(v); } catch { return v.toFixed(2); } };
+const eff5 = n => (n == null ? '' : `<span class="rvw-e5" role="img" aria-label="${n} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`);
+const block = (label, inner) => `<div class="rvw-blk"><div class="label">${label}</div>${inner}</div>`;
+function logSection(s) {
+  const st = S(), c = (l, v, cls = '') => `<div><span>${l}</span><b class="${cls}">${v}</b></div>`;
+  if (s.k === 'numbers') {
+    const v = verdict(s.v);
+    return block('The day', `<div class="rvw-tele">${c('Deep focus', fmtDur(s.focus))}${c('XP', s.xp + (shadowOn() && s.shadow ? `<small>${shadowName()} ${s.shadow}</small>` : ''))}${v ? c('Result', v[0], v[1]) : ''}${s.efficacy != null ? c('Efficacy', s.efficacy + '%') : ''}</div>`);
+  }
+  if (s.k === 'mission') return block('Mission', s.items.map(i => `<div class="rvw-lr"><span class="tier ${i.tier === 'Critical' ? 'bad' : i.tier === 'Primary' ? 'acc' : 'warn'}">${i.tier}</span><span class="grow">${esc(i.t)}</span>${i.done ? '<b class="good">Done</b>' : ''}</div>`).join(''));
+  if (s.k === 'timers') return block('Timers', s.items.map(i => `<div class="rvw-lr"><span class="nm" style="color:${safeColor(i.color)}">${esc(i.name)}</span><span class="grow mono">${fmtClock(i.start, h24())} to ${i.live ? 'now' : fmtClock(i.end, h24())}</span><b class="mono">${fmtDur(i.dur)}</b>${eff5(i.eff5)}</div>`).join(''));
+  if (s.k === 'tasks') return block('Tasks you finished', s.items.length ? `<ul class="rvw-ul">${s.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p class="rvw-p">You finished ${s.archived === 1 ? 'one task' : (s.archived <= 10 ? ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][s.archived] : s.archived) + ' tasks'}.</p>`);
+  if (s.k === 'habits') return block('Habits', `<div class="cal-chips">${s.done.map(n => `<span class="cal-chip on">${icon('check')} ${esc(n)}</span>`).join('')}${s.missed.map(n => `<span class="cal-chip miss">${esc(n)}</span>`).join('')}</div>`);
+  if (s.k === 'sleep') return block('Sleep', `<div class="rvw-lr"><b class="mono">${s.hrs}h</b><span class="grow mono">${esc(s.start)} to ${esc(s.end)}</span></div>`);
+  if (s.k === 'journal') return block('Your review', s.items.map(i => `<div class="rvw-jr"><h4>${esc(i.label)}</h4>${i.text ? `<p>${esc(i.text)}</p>` : ''}</div>`).join(''));
+  if (s.k === 'notes') return block('Notes', s.items.map(n => `<div class="rvw-lr"><span class="mono dim">${fmtClock(n.at, h24())}</span><span class="grow">${esc(n.t)}</span></div>`).join(''));
+  if (s.k === 'gym') return block('Gym', s.items.map(g => `<div class="rvw-lr"><span class="grow">${esc(g.title)}</span><span class="dim">${g.n} exercises</span><b class="mono">${fmtMins(Math.round(g.dur / 60000))}</b></div>`).join(''));
+  if (s.k === 'money') { const cur = st.settings.currency || 'EUR'; return block('Money', s.items.map(m => `<div class="rvw-lr"><span class="grow">${esc(m.n)}</span><b class="mono ${m.a < 0 ? 'bad' : ''}">${money(m.a, cur)}</b></div>`).join('') + `<div class="rvw-lr tot"><span class="grow">Total</span><b class="mono ${s.total < 0 ? 'bad' : ''}">${money(s.total, cur)}</b></div>`); }
+  return '';
+}
+async function openEntry(date) {
+  const hidden = S().settings.tabs.hidden; let workouts = [], txs = [];
+  try { if (!hidden.includes('gym')) { await Gym.load(); workouts = Gym.cached().workouts; } } catch { /* the Gym store is optional */ }
+  try { if (!hidden.includes('finance')) { await Fin.load(); txs = Fin.cached().txs; } } catch { /* the Finance store is optional */ }
+  const log = dayLog(date, { workouts, txs }), first = firstDay(), t = today();
   openModal({
-    title: fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), cancel: '',
-    body: `<div class="telemetry je-stats" style="--n:${2 + !!v + !!due.length + !!e.e}">
-        ${v ? `<div><span>The day</span><b class="tone-${v.v === 'W' ? 'good' : v.v === 'L' ? 'bad' : 'info'}">${v.v === 'W' ? 'Won' : v.v === 'L' ? 'Lost' : 'Rest'}</b><i>${v.x} XP</i></div>` : ''}
-        <div><span>Deep focus</span><b>${fmtDur(E.focusMsOn(date))}</b></div>
-        <div><span>Tasks done</span><b>${E.tasksDoneOn(date)}</b></div>
-        ${due.length ? `<div><span>Habits</span><b>${hd}/${due.length}</b></div>` : ''}
-        ${e.e ? `<div><span>Energy</span><b>${e.e}/5</b></div>` : ''}
-      </div>
-      ${part('What went right', e.w, 'good')}${part('What went wrong', e.l, 'bad')}${part('The fix for tomorrow', e.f)}`,
-    footer: `<button type="button" class="icon-btn" data-act="journal.open" data-date="${older || ''}" ${older ? '' : 'disabled'} aria-label="Older entry" title="Older entry">${icon('left')}</button>
-      <button type="button" class="icon-btn" data-act="journal.open" data-date="${newer || ''}" ${newer ? '' : 'disabled'} aria-label="Newer entry" title="Newer entry">${icon('right')}</button>
-      <span class="grow"></span>
-      <button type="button" class="btn ghost" data-act="review.form" data-scale="day" data-key="${date}">${icon('edit')} Edit</button>
+    title: fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), say: beatFor('day', date), cancel: '', wide: true,
+    body: log.sections.length ? `<div class="rvw-log">${log.sections.map(logSection).join('')}</div>` : '<p class="rvw-empty">Nothing was logged on this day.</p>',
+    footer: `<button type="button" class="btn ghost" data-act="journal.open" data-date="${addDays(date, -1)}" ${date <= first ? 'disabled' : ''} aria-label="The day before">${icon('left')} Older day</button>
+      <button type="button" class="btn ghost" data-act="journal.open" data-date="${addDays(date, 1)}" ${date >= t ? 'disabled' : ''} aria-label="The day after">Newer day ${icon('right')}</button>
+      <span class="grow"></span>${date <= t ? `<button type="button" class="btn ghost" data-act="review.form" data-scale="day" data-key="${date}">${icon('edit')} Edit</button>` : ''}
       <button type="button" class="btn primary" data-act="modal.close">Close</button>`
   });
 }
-
 function journalOpen(date) { closeModal(); openEntry(date); }
-function openWeek(key) { openForm('week', key); }
+
+/* ── the Week read-back ── */
+const legendHtml = tr => tr.series.map((s, i) => `<button type="button" data-legend="${esc(s.name)}" aria-pressed="false"><i style="background:oklch(from var(--accent) l c calc(h + ${i * 55}))"></i>${esc(s.name)}</button>`).join('');
+function openWeek(key) {
+  const st = S(), p = periodStats('week', key), r = st.weekRatings[key] || {}, prev = st.weekRatings[weekShift(key, -1)] || {};
+  const beat = (stepsFor('week', key).find(s => s.k === 'ratings') || {}).beat || '';
+  const names = [...st.settings.ratings, ...Object.keys(r).filter(n => !n.startsWith('_') && !st.settings.ratings.includes(n))].filter(n => +r[n] > 0 || st.settings.ratings.includes(n));
+  const tag = WORD[(st.weekRatings[weekShift(key, 1)] || {})._done];
+  const c = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
+  const gs = Object.keys(r._gs || {}).map(id => { const g = st.goals.find(x => x.id === id); return g && r._gs[id] ? `<p class="rvw-p">${esc(g.name)}: ${esc(r._gs[id])}</p>` : ''; }).join('');
+  const written = (h, t, x = '') => (t ? `<div class="rvw-jr"><h4>${h}</h4><p>${esc(t)}${x}</p></div>` : '');
+  const days = daysList(key);
+  const trendBox = () => { const mood = ui.reviewTrend === 'mood', tr = mood ? moodTrend(key) : weekRatingTrend(key); return { tr, html: trendLines(tr.series, { keys: tr.keys }) }; };
+  const draw = () => {
+    const { tr, html } = trendBox();
+    return `<div class="rvw-twin">${swHtml(segHtml('review.trend', [['ratings', 'Ratings'], ['mood', 'Mood and energy']], ui.reviewTrend), 'rvw-trend', { label: 'Trend' })}</div><div class="rvw-trendbox" data-key="${key}">${html}</div>
+      <div class="rvw-legend">${legendHtml(tr)}</div>`;
+  };
+  const m = openModal({
+    title: fmtRange(key), say: beat, cancel: '', wide: true,
+    body: `<div class="rvw-log"><div class="rvw-tele">${c('Locked in', fmtDur(p.focus))}${c('Tasks', p.tasks)}${c('Habits', p.habitPct === null ? '-' : p.habitPct + '%')}${shadowOn() ? c('Days won', `${p.w} - ${p.l}`) : ''}${c('Sleep', p.sleep === null ? '-' : p.sleep + 'h')}</div>
+      ${names.length ? `<div class="rvw-rates">${names.map(n => `<div class="rvw-rr"><span>${esc(n)}</span>${dotsHtml(r[n] || 0, prev[n] || 0)}</div>`).join('')}</div>` : ''}
+      ${written('Best part', r._w)}${written('Got in the way', r._l)}${written('Pushed', r._note)}${written('Your one thing', r._one, tag ? ` <span class="rvw-tag ${tag[1]}">${tag[0]}</span>` : '')}${gs ? `<div class="rvw-jr"><h4>Goals</h4>${gs}</div>` : ''}
+      ${r._wheel ? `<div class="rvw-jr"><h4>Your wheel</h4><div class="rvw-rates">${Object.keys(r._wheel).map(n => `<div class="rvw-rr"><span>${esc(n)}</span>${dotsHtml(r._wheel[n])}</div>`).join('')}</div></div>` : ''}
+      <div class="rvw-trendwin">${draw()}</div>
+      ${days.length ? `<div class="rvw-jr"><h4>Your days</h4>${days.map(d => `<div class="rvw-lr"><span class="mono dim">${esc(d.day)}</span><span class="grow">${esc(d.text)}</span></div>`).join('')}</div>` : ''}</div>`,
+    footer: `<button type="button" class="btn ghost" data-act="review.week" data-key="${weekShift(key, -1)}">${icon('left')} Older week</button>
+      <button type="button" class="btn ghost" data-act="review.week" data-key="${weekShift(key, 1)}" ${key >= weekKey() ? 'disabled' : ''}>Newer week ${icon('right')}</button><span class="grow"></span>
+      <button type="button" class="btn ghost" data-act="review.copy" data-scale="week" data-key="${key}">Copy</button>
+      <button type="button" class="btn ghost" data-act="review.form" data-scale="week" data-key="${key}">Edit</button>
+      <button type="button" class="btn primary" data-act="modal.close">Close</button>`,
+    onMount: el => {
+      el.addEventListener('click', e => {
+        const l = e.target.closest('[data-legend]'); if (!l) return;
+        const on = l.getAttribute('aria-pressed') !== 'true';
+        el.querySelectorAll('[data-legend]').forEach(b => b.setAttribute('aria-pressed', b === l && on));
+        el.querySelectorAll('.rvw-trend g[data-n]').forEach(g => g.classList.toggle('dim', on && g.dataset.n !== l.dataset.legend));
+      });
+    }
+  });
+  openWeek.cur = { key, m, draw };
+}
 
 export default {
   dueCount() { const d = dueReviews(nowObj()); return [d.day, d.week, d.half].filter(Boolean).length; },
@@ -255,6 +308,13 @@ registerActions({
     ui.reviewDate = next; refresh(); journalOpen(next);
   },
   'review.week': d => { closeModal(); openWeek(d.key); },
+  'review.trend': d => {
+    ui.reviewTrend = d.v; const w = openWeek.cur, box = document.querySelector('.rvw-trendbox');
+    if (!w || !box) return;
+    const tr = d.v === 'mood' ? moodTrend(w.key) : weekRatingTrend(w.key);
+    box.innerHTML = trendLines(tr.series, { keys: tr.keys });
+    document.querySelector('.rvw-legend').innerHTML = legendHtml(tr);
+  },
   'review.open': d => { if (d.scale === 'day') journalOpen(today()); else if (d.scale === 'week') openWeek(d.key); else document.getElementById('rvw-words')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'review.copy': d => copyText(reportText(d.scale, d.key), 'Copied'),
   'journal.open': d => { if (d.date) journalOpen(d.date); },

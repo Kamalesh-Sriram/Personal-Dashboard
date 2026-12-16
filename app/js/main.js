@@ -27,6 +27,7 @@ import * as Points from './snapshots.js';
 import * as Pomo from './pomo.js';
 import * as Sleep from './sleep.js';
 import * as Island from './island.js';
+import './campaign-view.js';
 import { redrawSegs, wireSegs } from './segslide.js';
 
 const $ = id => document.getElementById(id);
@@ -114,8 +115,18 @@ function stripSync() {
 function renderStrip() {
   const c = S().game.campaign;
   if (!c.on || ui.tab === 'settings') { $('strip').innerHTML = ''; stripSync(); return; }      // not on Settings
-  const day = Math.max(1, E.campaignDay()), left = Math.max(0, c.len - day), sb = E.scoreboard(), e7 = E.exec7();
-  $('strip').innerHTML = `<div class="strip-clip"><div class="strip" style="--p:${Math.min(100, Math.round(day / c.len * 100))}%">
+  const day = Math.max(1, E.campaignDay()), p = `--p:${Math.min(100, Math.round(day / c.len * 100))}%`;
+  if (c.rules) {
+    const st = E.campaignStanding(), td = E.campaignToday(), used = Math.round(st.used * 10) / 10;
+    $('strip').innerHTML = `<div class="strip-clip"><div class="strip ${c.red ? '' : 'red'}" style="${p}" data-act="campaign.open" role="button" tabindex="0" aria-label="Open the campaign">
+      <span class="st-n">${esc(c.name)}</span><span class="st-d">Day <b>${Math.min(day, c.len)}</b> of ${c.len}</span>
+      <span class="st-m">Held <b>${st.held}</b></span><span class="st-m">Slips <b>${used}</b> of ${c.slips}</span><span class="st-m">Today <b>${td.held}</b> of ${td.total}</span>
+      ${E.canConclude() ? `<button class="btn sm primary" data-act="campaign.conclude">Conclude campaign</button>` : ''}
+      <span class="st-bar"><i></i></span></div></div>`;
+    stripSync(); return;
+  }
+  const left = Math.max(0, c.len - day), sb = E.scoreboard(), e7 = E.exec7();
+  $('strip').innerHTML = `<div class="strip-clip"><div class="strip" style="${p}">
     <span class="st-n">${esc(c.name)}</span><span class="st-d">Day <b>${day}</b> of ${c.len}</span>
     <span class="st-m">Record <b>${sb.w}-${sb.l}</b></span>${e7 !== null ? `<span class="st-m">Exec 7d <b>${e7}%</b></span>` : ''}
     ${day > c.len ? `<button class="btn sm primary" data-act="campaign.conclude">Conclude campaign</button>` : ''}

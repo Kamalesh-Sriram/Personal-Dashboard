@@ -7,6 +7,7 @@
    at most) and saved as WebP, or JPEG where WebP cannot be encoded. That
    strips any EXIF/location metadata; the camera's orientation is applied first.
    ══════════════════════════════════════════════════════════════════════ */
+import * as E from './engine.js';
 import { S } from './store.js';
 import { onColor, safeColor, clamp, hexToRgb } from './util.js';
 import { BG_KEYS, checkBgFile, videoShouldPlay, bgSize } from './bgmedia.js';
@@ -33,7 +34,7 @@ export function resolvedTheme() { return 'dark'; }
 
 export function applyTheme() {
   const st = S(), s = st.settings, root = document.documentElement;
-  const campaign = !!st.game.campaign.on;
+  const campaign = E.campaignRed();
   root.dataset.theme = resolvedTheme();
   root.dataset.campaign = campaign ? 'on' : 'off';
   root.dataset.font = s.font;

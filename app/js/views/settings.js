@@ -29,6 +29,9 @@ const toggle = (path, on) => switchHtml('set.toggle', on, `data-path="${path}"`)
 const seg = (path, options, cur) => swHtml(segHtml('set.pick', options, cur).replace(/data-act="set.pick"/g, `data-act="set.pick" data-path="${path}"`), 'set-' + path);
 const range = (path, value, min, max, unit = '') => `<div class="row" style="min-width:210px"><input type="range" min="${min}" max="${max}" value="${value}" data-input="set.range" data-change="set.rangeDone" data-path="${path}" aria-label="${path}"><span class="tiny dim" style="width:42px;text-align:right" data-out="${path}">${value}${unit}</span></div>`;
 
+/** While a signed campaign holds this setting still: the control is off and says why. */
+const lk = (path, html) => (E.lockedPath(path) ? html.replace(/<(input|button)\b/g, '<$1 disabled') + '<span class="pill">Locked by your campaign</span>' : html);
+
 function getPath(path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), S()); }
 function setPath(path, value) {
   const keys = path.split('.'), last = keys.pop();
@@ -38,7 +41,7 @@ function setPath(path, value) {
 
 /* ── sections ── */
 function lookHtml() {
-  const s = set(), st = S(), camp = st.game.campaign.on;
+  const s = set(), st = S(), camp = E.campaignRed();
   return `<section class="card"><div class="card-h"><span class="eyebrow">Identity</span></div>
       ${row('Dashboard name', 'Shown at the top of every page and in the browser tab.', text('profile.name', st.profile.name, 'maxlength="40"'))}
     </section>
@@ -108,7 +111,7 @@ function focusCard() {
       ${row('Ladder long break minutes', '', num('settings.focus.ladder.longBrk', f.ladder.longBrk, 0, 60))}` : ''}
       ${pomo ? `${row('Grace minutes', 'How far a break can run over before it counts as an escape.', num('settings.focus.grace', f.grace, 0, 15))}
       ${row('Keep the screen on', '', toggle('settings.focus.keepScreenOn', f.keepScreenOn))}` : ''}
-      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before you can hide or stop. Default 90. 0 lets you stop at once.`, num('settings.lockSecs', s.lockSecs, 0, 3600, 15))}
+      ${row(`How long ${esc(s.labels.lockIn)} holds`, `Seconds before you can hide or stop. Default 90. 0 lets you stop at once.`, lk('settings.lockSecs', num('settings.lockSecs', s.lockSecs, 0, 3600, 15)))}
     </section>`;
 }
 function dayHtml() {
@@ -117,12 +120,12 @@ function dayHtml() {
   return `${focusCard()}
     <section class="card"><div class="card-h"><span class="eyebrow">Your day</span></div>
       ${row('Productive window', `The hours you plan to work. The rival paces himself across them, and start delay counts from when they open. ${dayOffsetMin() ? `These hours run past midnight, so a new day starts at ${fmtMinOfDay(dayOffsetMin(), s.clock24 !== false)}, and anything earlier counts for the day before.` : 'To run past midnight, set the end earlier than the start, for example 07:00 to 01:00.'}`,
-        `<div class="row"><input class="input" type="time" value="${esc(s.window.start)}" data-change="set.window" data-path="settings.window.start" aria-label="Window start"><span>to</span><input class="input" type="time" value="${esc(s.window.end)}" data-change="set.window" data-path="settings.window.end" aria-label="Window end"></div>`)}
+        lk('settings.window.start', `<div class="row"><input class="input" type="time" value="${esc(s.window.start)}" data-change="set.window" data-path="settings.window.start" aria-label="Window start"><span>to</span><input class="input" type="time" value="${esc(s.window.end)}" data-change="set.window" data-path="settings.window.end" aria-label="Window end"></div>`))}
       ${row('Sleep plan', 'Your bedtime moves earlier in small steps until it fits your day. This is not a treatment for insomnia. If you find it hard to sleep, talk to a doctor.', `<button class="btn sm" data-act="sleep.setup">${S().sleep.plan && S().sleep.plan.on ? 'Edit the plan' : 'Set it up'}</button>`)}
       ${row('24-hour clock', '', toggle('settings.clock24', s.clock24 !== false))}
       ${row('Empty the Done column each morning', 'Clears yesterday\'s finished tasks from the Tasks tab each morning. They still count for the day they were finished.', toggle('settings.autoClearDone', s.autoClearDone))}
-      ${row('Target focus hours a day', 'The reference your day is drawn against, not a bar you are judged by.', num('settings.targets.hours', s.targets.hours, 1, 16, 0.5))}
-      ${row('Target tasks a day', '', num('settings.targets.tasks', s.targets.tasks, 0, 30))}
+      ${row('Target focus hours a day', 'The reference your day is drawn against, not a bar you are judged by.', lk('settings.targets.hours', num('settings.targets.hours', s.targets.hours, 1, 16, 0.5)))}
+      ${row('Target tasks a day', '', lk('settings.targets.tasks', num('settings.targets.tasks', s.targets.tasks, 0, 30)))}
       ${row('Currency', 'Three-letter code, used in Subscriptions.', text('settings.currency', s.currency, 'maxlength="3" style="width:96px;text-transform:uppercase"'))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">How XP is paid</span><button class="btn sm ghost" data-act="set.xpReset">Reset to defaults</button></div>
@@ -150,8 +153,8 @@ function gameHtml() {
   const info = E.shadowInfo(today());
   const lvRow = (k, label, hint, min, max) => row(label, hint, num('settings.level.' + k, s.level[k], min, max));
   return `<section class="card"><div class="card-h"><span class="eyebrow">Parts of the game</span></div>
-      ${row(`The rival (${esc(s.labels.shadow)})`, 'A daily target built from your recent performance. Each day ends in a win or a loss.', toggle('settings.modules.shadow', s.modules.shadow))}
-      ${row('Missions and execution', 'Say what today is for, then get scored on how much of it you kept.', toggle('settings.modules.mission', s.modules.mission))}
+      ${row(`The rival (${esc(s.labels.shadow)})`, 'A daily target built from your recent performance. Each day ends in a win or a loss.', lk('settings.modules.shadow', toggle('settings.modules.shadow', s.modules.shadow)))}
+      ${row('Missions and execution', 'Say what today is for, then get scored on how much of it you kept.', lk('settings.modules.mission', toggle('settings.modules.mission', s.modules.mission)))}
       ${row('Level and rank', 'A level from 1 to 100 that only goes up, shown at the top of every page. Ranks are bands of levels.', toggle('settings.modules.rank', s.modules.rank))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Names</span></div>
@@ -187,22 +190,21 @@ function gameHtml() {
       <p class="hint" style="margin-top:12px">Edit every line he and the notifications say under Settings > Notifications > What they say.</p>
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Breaks</span></div>
-      ${row('Challenge a break before it starts', 'Asks you to work 15 minutes before a break starts. Either answer is recorded, and the count resets weekly. It stays quiet within 30 minutes of a Deep block or finished task, once your focus target is met, and for 45 minutes after you held the line.', seg('settings.breakCheck', [['always', 'Always'], ['campaign', 'During a campaign'], ['off', 'Off']], s.breakCheck || 'always'))}
+      ${row('Challenge a break before it starts', 'Asks you to work 15 minutes before a break starts. Either answer is recorded, and the count resets weekly. It stays quiet within 30 minutes of a Deep block or finished task, once your focus target is met, and for 45 minutes after you held the line.', lk('settings.breakCheck', seg('settings.breakCheck', [['always', 'Always'], ['campaign', 'During a campaign'], ['off', 'Off']], s.breakCheck || 'always')))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Rest days</span></div>
-      ${row('Allowed in any 7 days', 'A rest day is not scored: no win or loss, and habit streaks freeze instead of breaking. The limit stops it becoming an escape.', num('settings.restPerWeek', s.restPerWeek, 0, 7))}
+      ${row('Allowed in any 7 days', 'A rest day is not scored: no win or loss, and habit streaks freeze instead of breaking. The limit stops it becoming an escape.', lk('settings.restPerWeek', num('settings.restPerWeek', s.restPerWeek, 0, 7)))}
     </section>
     <section class="card"><div class="card-h"><span class="eyebrow">Campaign</span>${c.on ? `<span class="pill accent">Day ${Math.max(1, E.campaignDay())} of ${c.len}</span>` : ''}</div>
-      <p class="hint" style="margin-bottom:12px">A campaign is a fixed-length push. The dashboard switches to the red tactical theme and the win-loss record counts from day one. Ending it archives the result under Review.</p>
-      ${row('Name', '', text('game.campaign.name', c.name, 'maxlength="30"'))}
-      ${c.on
-        ? `${row('Started', 'Changing this restarts the scoreboard from the new date.', `<input class="input" type="date" value="${c.start}" max="${today()}" data-change="set.campStart" aria-label="Campaign start">`)}
-           ${row('Length (days)', '', num('game.campaign.len', c.len, 1, 730))}
-           <div class="row" style="margin-top:14px"><button class="btn danger" data-act="campaign.conclude">${icon('crosshair')} Conclude campaign</button></div>`
-        : `<form class="row wrap" data-campaign style="margin-top:8px;align-items:flex-end">
-             <div class="field"><label>Start</label><input class="input" type="date" name="start" value="${today()}" max="${today()}" required></div>
-             <div class="field"><label>Length (days)</label><input class="input" type="number" name="len" value="${c.len}" min="1" max="730" style="width:110px" required></div>
-             <button class="btn primary" type="submit">${icon('crosshair')} Start campaign</button></form>`}
+      ${c.on && c.rules ? `<p class="hint" style="margin-bottom:12px">${esc(c.name)} is locked until it ends. These are the rules you signed.</p>
+        ${Object.keys(E.campaignRules()).filter(id => id !== 'lock').map(id => row(esc(E.ruleStatus(id).label), '', '')).join('')}
+        <div class="row" style="margin-top:14px"><button class="btn primary" data-act="campaign.open">${icon('crosshair')} Open the campaign</button>${E.canConclude() ? `<button class="btn danger" data-act="campaign.conclude">${icon('crosshair')} Conclude campaign</button>` : ''}</div>`
+      : c.on ? `<p class="hint" style="margin-bottom:12px">A campaign is a fixed-length push. The dashboard switches to the red tactical theme and the win-loss record counts from day one. Ending it archives the result under Review.</p>
+        ${row('Name', '', text('game.campaign.name', c.name, 'maxlength="30"'))}
+        ${row('Length (days)', '', num('game.campaign.len', c.len, 1, 730))}
+        <div class="row" style="margin-top:14px"><button class="btn danger" data-act="campaign.conclude">${icon('crosshair')} Conclude campaign</button></div>`
+      : `<p class="hint" style="margin-bottom:12px">A campaign is a set of rules you sign for a fixed number of days. They lock until it ends, and every day is judged against them.</p>
+        <div class="row"><button class="btn primary" data-act="campaign.new">${icon('crosshair')} Start a campaign</button></div>`}
     </section>`;
 }
 function notifyHtml() {
@@ -405,8 +407,6 @@ const view = {
       <div class="settings">${body}</div>`;
   },
   mount(root) {
-    const cf = root.querySelector('form[data-campaign]');
-    if (cf) cf.addEventListener('submit', e => { e.preventDefault(); E.startCampaign({ name: S().game.campaign.name, start: cf.elements.start.value || today(), len: parseInt(cf.elements.len.value) || 60 }); toast(`${S().game.campaign.name} has begun`, 'The red theme is on until it ends.', { ms: 6000 }); });
     const sc = root.querySelector('form[data-synccfg]');
     if (sc) sc.addEventListener('submit', e => { e.preventDefault(); try { Sync.setManualConfig(sc.elements.url.value, sc.elements.key.value); toast('Saved', 'Now sign in or create an account below.', { kind: 'good' }); } catch (err) { toast('Check the URL', err.message, { kind: 'bad' }); } });
     root.querySelectorAll('details.lines').forEach(dt => dt.addEventListener('toggle', () => { dt.open ? linesOpen.add(dt.dataset.k) : linesOpen.delete(dt.dataset.k); }));
@@ -432,6 +432,7 @@ registerActions({
   },
   'set.tab': d => { ui.settingsTab = d.v; if (d.v === 'data') pointsCache = null; refresh(); window.scrollTo(0, 0); },
   'set.text': (d, e, el) => {
+    if (E.lockedPath(d.path)) return;
     let v = el.value;
     if (d.path === 'profile.name') v = v.trim().slice(0, 40) || 'Dashboard';
     if (d.path === 'settings.currency') v = v.trim().toUpperCase().slice(0, 3) || 'EUR';
@@ -441,6 +442,7 @@ registerActions({
   // Changing the hours can move where the day turns over. If that puts "today"
   // back onto a day that was already closed, it is opened again.
   'set.window': (d, e, el) => {
+    if (E.lockedPath(d.path)) return;
     if (!/^\d\d:\d\d$/.test(el.value)) return;
     const before = today();
     setPath(d.path, el.value); E.invalidate(); save();
@@ -453,15 +455,17 @@ registerActions({
   // an optional time: emptied, it goes back to following the window
   'set.time': (d, e, el) => { setPath(d.path, /^\d\d:\d\d$/.test(el.value) ? el.value : null); E.invalidate(); save(); },
   'set.num': (d, e, el) => {
+    if (E.lockedPath(d.path)) return;
     // the focus timer's minutes (ladder breaks, grace) are whole numbers
     const v = /^settings\.focus\./.test(d.path) ? wholeIn(el.value, +el.min, +el.max) : clamp(parseFloat(el.value), +el.min, +el.max);
     if (!isFinite(v)) return;
     setPath(d.path, v); E.invalidate(); save();
   },
-  'set.toggle': d => { setPath(d.path, !getPath(d.path)); E.invalidate(); save(); },
-  'set.pick': d => { setPath(d.path, d.v); if (d.path === 'settings.motion') S().settings.reduceMotion = false; save(); },
+  'set.toggle': d => { if (E.lockedPath(d.path)) return; setPath(d.path, !getPath(d.path)); E.invalidate(); save(); },
+  'set.pick': d => { if (E.lockedPath(d.path)) return; setPath(d.path, d.v); if (d.path === 'settings.motion') S().settings.reduceMotion = false; save(); },
   'set.soundTry': () => { fx.sound('tick', { force: true }); setTimeout(() => fx.sound('done', { force: true }), 420); setTimeout(() => fx.sound('win', { force: true }), 950); },
-  'set.range': (d, e, el) => {                        // live preview while dragging; saved on release
+  'set.range': (d, e, el) => {
+    if (E.lockedPath(d.path)) return;                     // live preview while dragging; saved on release
     setPath(d.path, +el.value);
     const out = document.querySelector(`[data-out="${d.path}"]`); if (out) out.textContent = el.value + out.textContent.replace(/^[\d.]+/, '');
     applyTheme();
@@ -489,7 +493,6 @@ registerActions({
   'set.rankDel': d => { set().ranks.splice(+d.i, 1); E.invalidate(); save(); },
   'set.levelReset': () => { set().level = { ...DEFAULT_LEVEL }; E.invalidate(); save(); },
   'set.rankReset': () => { set().ranks = deepClone(DEFAULT_RANKS); E.invalidate(); save(); },
-  'set.campStart': (d, e, el) => { if (!el.value || el.value > today()) return; const c = S().game.campaign; E.startCampaign({ name: c.name, start: el.value, len: c.len }); },
   'set.lines': (d, e, el) => {
     const s = set(), list = el.value.split('\n').map(x => x.trim().slice(0, 240)).filter(Boolean).slice(0, 60);
     const builtIn = E.voicePreset(s.shadow.voice === 'harsh' ? 'harsh' : 'cold', d.k);

@@ -225,3 +225,14 @@ test('a cue is said once a day', () => {
   assert.equal(E.campaignCue(at(T, 9, 22)).kind, 'campaign-risk');
   const next = E.campaignCue(at(T, 9, 22)); assert.ok(!next || next.kind !== 'campaign-risk');
 });
+
+test('settings writes to locked paths are refused while signed', () => {
+  fresh(setup); sign(addDays(T, -3));
+  for (const p of E.LOCKED_PATHS) assert.equal(E.lockedPath(p), true, p);
+  assert.equal(E.LOCKED_PATHS.length, 9); assert.equal(E.lockedPath('settings.currency'), false);
+  fresh(setup); sign(addDays(T, -3)); S().game.campaign.red = false;
+  assert.equal(E.campaignRed(), false);
+  fresh(setup); sign(addDays(T, -3)); assert.equal(E.campaignRed(), true);
+  fresh(st => { setup(st); st.game.campaign = { on: true, name: 'War Mode', start: Y, len: 60, no: 1 }; });
+  assert.equal(E.campaignRed(), true); assert.equal(E.lockedPath('settings.window.start'), false);
+});

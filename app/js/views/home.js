@@ -288,7 +288,7 @@ export default {
       <section class="card home-goals${foldOpen('goals') ? ' fold-open' : ''}" aria-label="Main goals">${goalsHtml()}</section>
       <section class="card home-duel${foldOpen('duel') ? ' fold-open' : ''}" aria-label="Today's score">
         <div class="card-h"><span class="eyebrow wt">${st.settings.modules.shadow ? `You vs ${esc(L().shadow)}` : 'Today'}</span>
-          <button class="btn sm ghost" data-act="home.campaign" aria-label="${st.game.campaign.on ? 'End campaign' : 'Start a campaign'}" title="${st.game.campaign.on ? `End ${esc(st.game.campaign.name)}` : 'Start a campaign'}">${icon('crosshair')}<span class="lbl">${st.game.campaign.on ? 'End campaign' : 'Campaign'}</span></button>
+          <button class="btn sm ghost" data-act="home.campaign" aria-label="${st.game.campaign.on ? (st.game.campaign.rules ? 'Open the campaign' : 'End campaign') : 'Start a campaign'}" title="${st.game.campaign.on ? (st.game.campaign.rules ? `Open ${esc(st.game.campaign.name)}` : `End ${esc(st.game.campaign.name)}`) : 'Start a campaign'}">${icon('crosshair')}<span class="lbl">${st.game.campaign.on && !st.game.campaign.rules ? 'End campaign' : 'Campaign'}</span></button>
           <button class="btn sm ${rest ? 'primary' : 'ghost'}" data-act="rest.toggle" aria-label="${rest ? 'Rest day on' : 'Rest day'}" title="A rest day is not scored. You have ${b.left} of ${b.allowed} left this week.">${icon('moon')}<span class="lbl">${rest ? 'Rest day on' : 'Rest day'}</span></button>
           ${st.settings.modules.shadow ? `<button class="icon-btn sm" data-act="home.shadowInfo" title="Today's numbers" aria-label="Today's numbers">${icon('help')}</button>` : ''}</div>
         <div id="home-duel">${duelHtml()}</div>
@@ -394,21 +394,10 @@ registerActions({
     S().settings.focus = { ...applyPreset(fs, d.v), ladder: { ...fs.ladder, on: false } };
     save();
   },
-  // start a campaign from Home, or end the one running (the same steps as Settings > Game)
+  // start a campaign from Home; with one running, the Campaign window (a legacy campaign still concludes at once)
   'home.campaign': () => {
     const c = S().game.campaign;
-    if (c.on) { runAction('campaign.conclude'); return; }
-    openModal({
-      title: 'Start a campaign', submit: 'Start campaign',
-      body: `<div class="field"><label>Name</label><input class="input" name="name" value="${esc(c.name || 'War Mode')}" maxlength="30" required autofocus></div>
-        <div class="form-row"><div class="field"><label>Start</label><input class="input" type="date" name="start" value="${today()}" max="${today()}" required></div>
-          <div class="field"><label>Length (days)</label><input class="input" type="number" name="len" value="${c.len || 60}" min="1" max="730" required></div></div>`,
-      onSubmit: d => {
-        const name = d.name.trim(); if (!name) return false;
-        E.startCampaign({ name, start: d.start && d.start <= today() ? d.start : today(), len: Math.max(1, Math.min(730, parseInt(d.len) || 60)) });
-        toast(`${name} has begun`, 'The red theme is on until it ends.', { ms: 6000 });
-      }
-    });
+    runAction(!c.on ? 'campaign.new' : c.rules ? 'campaign.open' : 'campaign.conclude');
   },
   // Picking a task patches the rows and the Lock in line in place (no redraw), so the ring fades and the text swaps instead of restarting.
   'home.select': (d, e) => {

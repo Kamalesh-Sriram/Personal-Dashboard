@@ -1133,6 +1133,8 @@ export function logFriction() {
 
 /* ── campaign v2: a signed set of rules, judged each day (campcalc.js has the rules; the spec is campaign-mode-design.md) ── */
 export const isV2 = () => { const c = S().game.campaign; return !!(c.on && c.rules); };
+/** Is the red theme on? Legacy campaigns always; a signed one when its preset is Hard or War (Normal and Custom keep your own theme). */
+export const campaignRed = () => { const c = S().game.campaign; return !!c.on && (!c.rules || !!c.red); };
 export const campEnd = (c = S().game.campaign) => addDays(c.start, c.len - 1);
 export const campCovers = date => { const c = S().game.campaign; return !!(c.on && c.rules && date >= c.start && date <= campEnd(c)); };
 /** What the start flow may offer: the target hours the campaign was signed with, and which modules exist. */

@@ -118,7 +118,7 @@ export function openSleepSetup() {
         else if (k === 'more') d.needH = Math.min(9, d.needH + .5);
         else if (k === 'seven') d.needH = 7;
         else if (k === 'keep') d.keep = true;
-        else if (k === 'endday') { S().settings.window.end = SC.nightClock(T().bed); E.invalidate(); resyncClock(); save(); }
+        else if (k === 'endday') { if (E.lockedPath('settings.window.end')) return; S().settings.window.end = SC.nightClock(T().bed); E.invalidate(); resyncClock(); save(); }
         else if (k === 'days') { closeModal(); runAction('nav.go', { tab: 'settings' }); return; }
         else if (k === 'pick') d.pick = true;
         else if (k === 'usual') d.pick = false;

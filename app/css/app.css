@@ -169,6 +169,9 @@ a { color: var(--accent-text); }
 .top, .strip, .isl { pointer-events: auto; }
 .strip { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 18px; width: fit-content; max-width: min(560px, calc(100% - 28px)); margin: -1px auto 0; padding: 8px 18px 12px; overflow: hidden; background: #040507; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px;
   transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1), opacity 280ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
+/* a signed campaign that keeps his own theme (Normal, Custom) still reads red on the strip */
+.strip.red { --accent: #FF3B30; }
+.strip[data-act] { cursor: pointer; }
 #strip.tucked .strip { transform: translateY(-100%); opacity: 0; visibility: hidden; transition-duration: 240ms, 240ms, 0s; transition-delay: 0s, 0s, 240ms; }
 #top.stuck ~ #strip .strip { background: rgb(4 5 7 / .9); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25); }
 @media (prefers-reduced-motion: reduce) { #strip.tucked ~ .isl-wrap { transition: none; } .strip, #strip.tucked .strip { transform: none !important; transition: opacity 150ms linear, visibility 0s !important; } #strip.tucked .strip { transition-delay: 0s, 150ms !important; } }

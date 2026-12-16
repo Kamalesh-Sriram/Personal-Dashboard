@@ -11,7 +11,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 import { S, save, saveQuiet, touch, tombstone, onChange } from './store.js';
 import * as CC from './campcalc.js';
-import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur, fmtMins } from './util.js';
+import { today, ymd, addDays, parseYmd, daysBetween, clamp, avg, hmToMin, uid, slug, dateOf, dayStartTs, dayEndTs, minOfDay, clockToDayMin, fmtDur, fmtMins, fmtMinOfDay } from './util.js';
 
 /* ── constants ── */
 export const TIERS = {
@@ -25,7 +25,7 @@ export const MAX_RUN_MS = 12 * 3600000;        // a forgotten timer is capped, n
 export const FOCUS_GATE_MS = 25 * 60000;       // focus needed before a break goes unchallenged
 export const LOCK_MIN_MS = 90 * 1000;          // lock-in minimum before exit unlocks (the default; see lockMs)
 /** How long a Lock in holds before Stop unlocks. Settings > Day & scoring. */
-export const lockMs = () => clamp(Number(S().settings.lockSecs ?? 90), 0, 3600) * 1000;
+export const lockMs = () => Math.max(clamp(Number(S().settings.lockSecs ?? 90), 0, 3600), isV2() ? campaignRules().lock || 0 : 0) * 1000;
 /** Ms until Stop and Hide unlock, derived from when the run started (never from when a window was opened). */
 export const lockLeftMs = (start, now = Date.now(), lock = lockMs()) => Math.max(0, lock - (now - start));
 /** From this day on, a deep block pays in proportion to how focused it was
@@ -337,12 +337,32 @@ export const HOLD_GRACE_MS = 45 * 60000;        // after which the break is your
  *  while after holding the line for the 15 minutes asked. */
 export const EARNED_MS = 30 * 60000;           // a break this soon after real work is earned, not an escape
 export function needsEscapeChallenge(a) {
-  const st = S(), mode = st.settings.breakCheck || 'always', t = today(), now = Date.now();
-  if (!isEscape(a) || isRest(t) || mode === 'off') return false;
-  if (mode === 'campaign' && !st.game.campaign.on) return false;
+  const st = S(), t = today(), now = Date.now();
+  if (!isEscape(a) || isRest(t) || !breakCheckOn() || fmDay(t)) return false;
+  if (foodOpen()) return true;                                            // a campaign's food rule challenges even an earned break
   const until = st.game.notif.holdUntil || 0;
   if (now >= until && now < until + HOLD_GRACE_MS) return false;          // held the line: the break is yours
   return !breakEarned();
+}
+/** Is the break check on? Settings > Game says always, during a campaign or off; a signed campaign with a fold limit or the food rule forces it on. */
+export function breakCheckOn() {
+  const st = S(), mode = st.settings.breakCheck || 'always';
+  if (mode === 'always' || (mode === 'campaign' && st.game.campaign.on)) return true;
+  if (!campCovers(today())) return false;
+  const r = campaignRules();
+  return 'folds' in r || 'food' in r;
+}
+/** The food rule is still open: a campaign day with no real Deep block of 15 minutes yet. */
+export function foodOpen() {
+  const t = today();
+  return campCovers(t) && 'food' in campaignRules(t) && !sessionsOn(t).some(({ a, s }) => isDeep(a) && !s.manual && s.dur >= HOLD_MS);
+}
+/** A fold: took the break anyway. Counts for the week, the day and the campaign. The caller saves. */
+export function addFold() {
+  const g = S().game, t = today();
+  g.folds = (g.folds || 0) + 1; breakWeek().folds++;
+  if (!g.foldDay) g.foldDay = {};
+  g.foldDay[t] = (g.foldDay[t] || 0) + 1;
 }
 /** Is a break earned right now? When the day's focus target is reached, or
  *  within 30 minutes of finishing a Deep block (five minutes or longer, the
@@ -1190,15 +1210,103 @@ export function startCampaign({ preset, rules, len, start, name, pledge }, now =
   settlePending();
   return '';
 }
-/** Archive the campaign and return to the owner's own theme. */
+export const LOCKED_PATHS = ['settings.targets.hours', 'settings.targets.tasks', 'settings.window.start', 'settings.window.end', 'settings.restPerWeek', 'settings.lockSecs', 'settings.breakCheck', 'settings.modules.shadow', 'settings.modules.mission'];
+/** A setting a signed campaign holds still until it ends. */
+export const lockedPath = path => isV2() && LOCKED_PATHS.includes(path);
+const fmDay = date => !!(campCovers(date) && (S().game.campaign.fmUsed || {})[date]);
+
+/** Rest days inside a campaign: never for a past day, declared before a third of the window has gone, and capped. '' = allowed. */
+export function restBlock(date, on, now = Date.now()) {
+  if (!campCovers(date)) return '';
+  const c = S().game.campaign, t = today(), w = winMinutes();
+  if (date < t) return 'A campaign day that has ended cannot change.';
+  if (!on) return '';
+  if (date === t) {
+    const by = w.start + w.total / 3;
+    if (minOfDay(now, t) >= by) return `In a campaign, rest days are declared before ${fmtMinOfDay(by, S().settings.clock24 !== false)}. Today counts.`;
+  }
+  const cap = Math.min(c.snap ? c.snap.restPerWeek : S().settings.restPerWeek, c.restCap);
+  return restBudget(date).used >= cap ? 'You have no rest days left this week' : '';
+}
+export const fmLeft = () => (isV2() ? Math.max(0, (S().game.campaign.fm || 0) - Object.keys(S().game.campaign.fmUsed || {}).length) : 0);
+/** Yesterday may be excused only until today's start deadline has passed. */
+export function fmYesterdayOpen(now = Date.now()) {
+  const t = today(), w = winMinutes();
+  return minOfDay(now, t) <= w.start + (campaignRules(t).start || 60);
+}
+/** Excuse a day for a real emergency. It never costs a slip and never uses the weekly rest cap. Returns '' or the reason it was refused. */
+export function declareForceMajeure(date, reason, now = Date.now()) {
+  const g = S().game, c = g.campaign, t = today(), why = String(reason || '').trim();
+  if (!isV2()) return 'No campaign is running.';
+  if (date !== t && date !== addDays(t, -1)) return 'Force majeure covers today or yesterday.';
+  if (date !== t && !fmYesterdayOpen(now)) return 'Yesterday can only be excused until your start deadline today.';
+  if (!campCovers(date)) return 'That day is outside your campaign.';
+  if (c.fmUsed[date]) return 'That day is already excused.';
+  if (fmLeft() <= 0) return 'No force majeure left';
+  if (why.length < 3) return 'Write what happened first.';
+  c.fmUsed[date] = why.slice(0, 140);
+  if (date !== t) delete g.days[date];
+  invalidate(); save(); settlePending();
+  return '';
+}
+/** Ask to change the rules. Harder takes effect now; easier, removing a rule, or ending early after the delay. */
+export function requestChange(changes, end, now = Date.now()) {
+  const c = S().game.campaign, t = today(), no = (err, harder = false) => ({ err, eff: null, harder });
+  if (!isV2()) return no('No campaign is running.');
+  const cur = campaignRules(t), next = { ...cur }, list = [];
+  Object.keys(changes || {}).forEach(id => {
+    const to = changes[id], r = CC.rule(id), was = cur[id];
+    if (!r || to === was) return;
+    if (to === false) { delete next[id]; list.push({ id, to, harder: false }); return; }
+    next[id] = to;
+    list.push({ id, to, harder: was === undefined || (typeof to === 'number' && r.dir * (to - was) > 0) });
+  });
+  if (!list.length && !end) return no('Change something first.');
+  if (list.length) { const bad = CC.validate(next, campCtx()); if (bad) return no(bad); }
+  const soon = CC.easeEffective({ today: t, now, signedAt: c.pledge.at, end: campEnd(c), past: campaignStanding().past });
+  const out = [...list.map(x => ({ id: x.id, to: x.to, at: now, eff: x.harder ? t : soon })), ...(end ? [{ id: 'end', to: true, at: now, eff: soon }] : [])];
+  out.forEach((e, i) => { e.at += i; c.eased.push(e); });
+  invalidate(); save();
+  return { err: '', eff: out.some(e => e.eff > t) ? soon : t, harder: !end && list.every(x => x.harder) };
+}
+export function canConclude() {
+  const c = S().game.campaign;
+  if (!c.on) return false;
+  if (!c.rules) return campaignDay() > c.len;
+  const e = CC.endEff(c);
+  return today() > campEnd(c) || !!(e && e <= today());
+}
+/** Archive the campaign and return to the owner's own theme. Returns the outcome. */
 export function concludeCampaign() {
-  const g = S().game, s = campaignStats();
-  const verdict = s.w > s.l && s.execAvg >= 50 ? 'Victory' : 'Defeat';
-  g.campaigns.push({ n: g.campaign.no, name: g.campaign.name, start: g.campaign.start, end: today(), w: s.w, l: s.l, execAvg: s.execAvg, hours: s.hours, verdict });
-  g.campaign.on = false; g.campaign.no++;
+  const g = S().game, c = g.campaign, s = campaignStats();
+  if (!c.rules) {
+    const verdict = s.w > s.l && s.execAvg >= 50 ? 'Victory' : 'Defeat';
+    g.campaigns.push({ n: c.no, name: c.name, start: c.start, end: today(), w: s.w, l: s.l, execAvg: s.execAvg, hours: s.hours, verdict });
+    g.campaign.on = false; g.campaign.no++;
+    g.start = today();
+    invalidate(); save();
+    return verdict;
+  }
+  const st = campaignStanding(), last = [campEnd(c), addDays(today(), -1)].sort()[0], byRule = {};
+  let w = 0, l = 0, hours = 0; const ex = [];
+  for (let d = c.start; d <= last; d = addDays(d, 1)) {
+    const row = g.days[d];
+    if (!row || !row.cr) continue;
+    hours += row.h || 0;
+    if (row.ex != null) ex.push(row.ex);
+    if (row.v === 'W') w++; else if (row.v === 'L') l++;
+    if (row.v === 'R') continue;
+    Object.keys(CC.rulesOn(c, d)).forEach(id => { if (id === 'lock') return; const r = byRule[id] || (byRule[id] = { held: 0, n: 0 }); r.n++; if (!row.cr.b.includes(id)) r.held++; });
+  }
+  const outcome = st.past ? 'Defeat' : today() <= campEnd(c) ? 'Stood down' : 'Victory';
+  g.campaigns.push({ n: c.no, name: c.name, start: c.start, end: today(), w, l, execAvg: ex.length ? Math.round(avg(ex)) : 0, hours: Math.round(hours * 10) / 10,
+    verdict: outcome === 'Victory' ? 'Victory' : 'Defeat', len: c.len, preset: c.preset, rules: { ...c.rules }, slips: { allowed: c.slips, used: st.used },
+    held: st.held, half: st.half, broken: st.broken, rest: st.rest, fm: st.fm, best: st.best, byRule, pledge: { ...c.pledge }, outcome,
+    eased: (c.eased || []).map(e => ({ ...e })), fmUsed: { ...c.fmUsed }, day: Math.min(c.len, Math.max(1, campaignDay())) });
+  g.campaign = { on: false, name: c.name, start: today(), len: c.len, no: c.no + 1 };
   g.start = today();
   invalidate(); save();
-  return verdict;
+  return outcome;
 }
 
 /** Identity as cumulative evidence rather than affirmation. */

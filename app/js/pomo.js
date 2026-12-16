@@ -252,6 +252,5 @@ function overrun(p, now) {
 /** Mark the break overrun. A fold counts only with the rival on, off a rest day, and when a break challenge applies. */
 function overran(st, ph) {
   ph.over = true;
-  const bc = st.settings.breakCheck || 'always';
-  if (st.settings.modules.shadow && !E.isRest(today()) && (bc === 'always' || (bc === 'campaign' && st.game.campaign.on))) { st.game.folds = (st.game.folds || 0) + 1; E.breakWeek().folds++; }
+  if (st.settings.modules.shadow && !E.isRest(today()) && E.breakCheckOn()) E.addFold();
 }

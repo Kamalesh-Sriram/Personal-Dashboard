@@ -124,3 +124,71 @@ test('legacy campaign settles as before', () => {
   const d = settle()[Y];
   assert.ok(d); assert.equal(d.cr, undefined); assert.equal(E.isV2(), false);
 });
+
+/* ── the law ── */
+test('the lock rule raises the exit gate and locked paths refuse while signed', () => {
+  fresh(setup); sign(addDays(T, -3));
+  assert.equal(E.lockMs(), 300000);
+  assert.equal(E.lockedPath('settings.targets.hours'), true); assert.equal(E.lockedPath('settings.currency'), false);
+  fresh(setup); assert.equal(E.lockMs(), 90000); assert.equal(E.lockedPath('settings.targets.hours'), false);
+  fresh(st => { setup(st); st.game.campaign = { on: true, name: 'War Mode', start: Y, len: 60, no: 1 }; });
+  assert.equal(E.lockMs(), 90000); assert.equal(E.lockedPath('settings.window.start'), false);
+});
+test('the campaign forces the break challenge on, and food challenges even an earned break', () => {
+  fresh(st => { setup(st); st.settings.breakCheck = 'off'; });
+  const brkAct = () => S().activities.find(x => x.id === 'brk');
+  assert.equal(E.needsEscapeChallenge(brkAct()), false);
+  sign(addDays(T, -3));
+  assert.equal(E.needsEscapeChallenge(brkAct()), true);
+  S().game.notif.lastTaskAt = Date.now(); E.invalidate();                              // a task just done: normally an earned break
+  assert.equal(E.foodOpen(), true); assert.equal(E.needsEscapeChallenge(brkAct()), true);
+  work(T, 0, 0, 0, 20); E.invalidate();                                                 // a real 15 minute block ends the food rule, and the earned break stands
+  assert.equal(E.foodOpen(), false); assert.equal(E.needsEscapeChallenge(brkAct()), false);
+  assert.equal(E.breakCheckOn(), true);                                               // folds is a rule
+});
+test('a fold counts for the day and the week', () => {
+  fresh(setup); E.addFold(); E.addFold();
+  assert.equal(S().game.foldDay[T], 2); assert.equal(S().game.folds, 2); assert.equal(E.breakWeek().folds, 2);
+});
+test('rest in a campaign: not for past days, not late, capped', () => {
+  fresh(setup); sign(addDays(T, -3));
+  assert.match(E.restBlock(Y, true), /cannot change/);
+  assert.match(E.restBlock(T, true, at(T, 15)), /declared before 13:40/);
+  assert.equal(E.restBlock(T, true, at(T, 10)), '');
+  S().days[addDays(T, -2)] = { rest: true }; E.invalidate();                          // one rest in the last 7 days is the Hard cap
+  assert.match(E.restBlock(T, true, at(T, 10)), /no rest days left/);
+  fresh(setup); assert.equal(E.restBlock(Y, true), '');                                // outside a campaign nothing changes
+});
+test('force majeure excuses yesterday until the start deadline, once on Hard', () => {
+  fresh(setup); sign(addDays(T, -3));
+  assert.equal(E.declareForceMajeure(Y, 'Fever', at(T, 9, 20)), '');
+  const d = S().game.days[Y]; assert.equal(d.cr.fm, 1); assert.equal(d.v, 'R');
+  assert.notEqual(E.declareForceMajeure(T, 'Again', at(T, 9, 20)), '');               // a second is refused: Hard allows one
+  fresh(setup); sign(addDays(T, -3));
+  assert.notEqual(E.declareForceMajeure(Y, 'Fever', at(T, 9, 40)), '');               // past today's 09:30 start deadline
+  assert.notEqual(E.declareForceMajeure(Y, 'no', at(T, 9, 20)), '');                  // a reason is needed
+});
+test('easing waits seven days, hardening is instant, ending early is allowed', () => {
+  fresh(setup); sign(addDays(T, -3));
+  assert.equal(E.requestChange({ breaks: 90 }).eff, addDays(T, 7));
+  const h = E.requestChange({ floor: 420 });
+  assert.equal(h.harder, true); assert.equal(E.campaignRules().floor, 420); assert.equal(E.campaignRules().breaks, 60);
+  assert.match(E.requestChange({ floor: 100 }).err, /softer/);
+  E.requestChange({}, true); assert.equal(E.canConclude(), false);
+});
+test('concluding judges by what was signed', () => {
+  const build = (fullSlips, early) => {
+    fresh(st => { setup(st); st.game.days = {}; });
+    sign(addDays(T, -30));
+    const c = S().game.campaign; let d = c.start, i = 0;
+    for (; d < T; d = addDays(d, 1), i++) S().game.days[d] = i < fullSlips ? { v: 'L', x: 0, s: 1, h: 1, cr: { b: ['floor'], c: 1 } } : { v: 'W', x: 9, s: 1, h: 5, cr: { b: [], c: 0 } };
+    E.invalidate();
+  };
+  build(4); assert.equal(E.canConclude(), true);
+  let o = E.concludeCampaign(); assert.equal(o, 'Victory');
+  let e = S().game.campaigns[0]; assert.equal(e.slips.used, 4); assert.equal(e.outcome, 'Victory'); assert.equal(e.verdict, 'Victory'); assert.equal(e.w, 26); assert.equal(e.l, 4); assert.equal(e.byRule.floor.n, 30);
+  assert.equal(S().game.campaign.on, false); assert.equal(S().game.campaign.no, 2);
+  build(5); assert.equal(E.concludeCampaign(), 'Defeat'); assert.equal(S().game.campaigns[0].verdict, 'Defeat');
+  fresh(setup); sign(addDays(T, -3)); S().game.campaign.eased.push({ id: 'end', to: true, at: 1, eff: T }); E.invalidate();
+  assert.equal(E.canConclude(), true); assert.equal(E.concludeCampaign(), 'Stood down');
+});

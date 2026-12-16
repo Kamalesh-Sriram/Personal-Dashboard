@@ -259,6 +259,8 @@ function escapeChallenge(a) {
 /* ══════════════════════ REST DAY ══════════════════════ */
 async function toggleRest(date = today()) {
   const on = !E.isRest(date), b = E.restBudget(date);
+  const why = E.restBlock(date, on);
+  if (why) { toast(why, '', { kind: 'bad' }); return; }
   if (on && b.left <= 0) {
     toast('You have no rest days left this week', `You get ${b.allowed} every 7 days. You can change that in Settings > Game.`, { kind: 'bad' });
     return;
@@ -423,7 +425,7 @@ registerActions({
     toast('Good call', 'Do 15 minutes of work, then the break is yours.', { kind: 'good', ms: 5000 });
   },
   'escape.fold': d => {
-    closeModal(); const g = S().game; g.folds++; E.breakWeek().folds++; save();
+    closeModal(); E.addFold(); save();
     E.logFriction();
     E.startActivity(d.id);
     toast('Break started', 'Your combo has been reset.', { ms: 5000 });
